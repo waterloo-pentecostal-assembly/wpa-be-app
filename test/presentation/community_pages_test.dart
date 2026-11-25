@@ -194,6 +194,7 @@ void main() {
 
       final join = find.widgetWithText(FilledButton, 'Join');
       await tester.ensureVisible(join);
+      await tester.pump();
       await tester.tap(join);
       await settle(tester);
       expect(groups.joinedCodes, ['OWL234']);
@@ -211,6 +212,7 @@ void main() {
 
       final delete = find.byTooltip('Delete group');
       await tester.ensureVisible(delete);
+      await tester.pump();
       await tester.tap(delete);
       await settle(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Yes'));
@@ -411,6 +413,8 @@ void main() {
       await tester.pump();
       expect(find.text('Owner'), findsOneWidget);
 
+      await tester.ensureVisible(find.byTooltip('Options for u2'));
+      await tester.pump();
       await tester.tap(find.byTooltip('Options for u2'));
       await settle(tester);
       await tester.tap(find.text('Remove from group'));
@@ -421,6 +425,8 @@ void main() {
       await settle(tester);
       expect(groups.removedMembers, ['u2']);
 
+      await tester.ensureVisible(find.byTooltip('Options for u3'));
+      await tester.pump();
       await tester.tap(find.byTooltip('Options for u3'));
       await settle(tester);
       await tester.tap(find.text('Make owner'));

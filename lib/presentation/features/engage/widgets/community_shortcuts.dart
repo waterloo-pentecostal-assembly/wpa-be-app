@@ -5,7 +5,7 @@ import '../../../foundation/navigation/app_navigator.dart';
 import '../../community_posts/new_post_form.dart';
 import '../../community_posts/post_copy.dart';
 
-/// Home section with VIEW ALL / VIEW MY / + shortcuts for a post kind.
+/// Home card with VIEW ALL / VIEW MY / + shortcuts for a post kind.
 class CommunityShortcuts extends StatelessWidget {
   const CommunityShortcuts.prayerRequests({super.key})
       : copy = PostCopy.prayerRequests;
@@ -21,87 +21,135 @@ class CommunityShortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.grey.shade100,
-      child: Column(
-        children: [
-          SectionHeader(title: copy.title),
-          SizedBox(
-            height: MediaQuery.textScalerOf(context)
-                .scale(AppSizes.homeButtonHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  Flexible(
-                    flex: 2,
-                    child: _Tile(
-                      lines: ['VIEW ALL', copy.shortcutNoun],
-                      onTap: () => _open(context, PostsTab.all),
-                    ),
-                  ),
-                  Flexible(
-                    flex: 2,
-                    child: _Tile(
-                      lines: ['VIEW MY', copy.shortcutNoun],
-                      onTap: () => _open(context, PostsTab.mine),
-                    ),
-                  ),
-                  Flexible(
-                    child: Semantics(
-                      button: true,
-                      label: copy.newPostHint,
-                      child: GestureDetector(
-                        onTap: () => showNewPostForm(context, copy),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: const BoxDecoration(
-                            color: Colors.black38,
-                            borderRadius: BorderRadius.all(Radius.circular(40)),
-                          ),
-                          child: Icon(Icons.add,
-                              color: Colors.grey.shade100, size: 40),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
+    final prayer = copy.isPrayerRequest;
+    final icon = IconTile(
+      icon:
+          prayer ? Icons.favorite_border_rounded : Icons.auto_awesome_outlined,
+      color: prayer ? AppColors.sage : AppColors.amberDeep,
+      background: prayer ? AppColors.sagePale : AppColors.amberPale,
+    );
+    final titles = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(copy.title, style: context.text.titleLarge),
+        const SizedBox(height: 2),
+        Text(
+          prayer
+              ? 'Carry one another in prayer.'
+              : 'Celebrate what God is doing.',
+          style: context.text.bodySmall,
+        ),
+      ],
+    );
+    final add = AddCircleButton(
+      tooltip: copy.newPostHint,
+      onTap: () => showNewPostForm(context, copy),
+    );
+    final viewAll = _ShortcutTile(
+      lead: 'VIEW ALL',
+      noun: copy.shortcutNoun,
+      onTap: () => _open(context, PostsTab.all),
+    );
+    final viewMine = _ShortcutTile(
+      lead: 'VIEW MY',
+      noun: copy.shortcutNoun,
+      onTap: () => _open(context, PostsTab.mine),
+    );
+    return AppCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Narrow for the current text size: title under the icon row and
+          // the two shortcuts stacked, so nothing is cut off.
+          final narrow = constraints.maxWidth <
+              MediaQuery.textScalerOf(context).scale(300);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (narrow) ...[
+                Row(children: [icon, const Spacer(), add]),
+                const SizedBox(height: AppSpacing.md),
+                titles,
+              ] else
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: titles),
+                    const SizedBox(width: AppSpacing.sm),
+                    add,
+                  ],
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              if (narrow) ...[
+                viewAll,
+                const SizedBox(height: AppSpacing.sm),
+                viewMine,
+              ] else
+                Row(
+                  children: [
+                    Expanded(child: viewAll),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: viewMine),
+                  ],
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.lines, required this.onTap});
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({
+    required this.lead,
+    required this.noun,
+    required this.onTap,
+  });
 
-  final List<String> lines;
+  final String lead;
+  final String noun;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.grey[300],
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadii.lg)),
-        ),
-        padding: const EdgeInsets.all(AppSpacing.xs),
-        alignment: Alignment.center,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
+    return Material(
+      color: AppColors.sagePale,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
             children: [
-              for (final line in lines)
-                Text(line,
-                    textAlign: TextAlign.center,
-                    style: context.text.labelLarge),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lead,
+                      style: context.textStyles.eyebrow.copyWith(
+                        fontSize: 10,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      noun,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textStyles.buttonSmall
+                          .copyWith(fontSize: 13, letterSpacing: 0.6),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 16,
+                color: AppColors.sage,
+              ),
             ],
           ),
         ),

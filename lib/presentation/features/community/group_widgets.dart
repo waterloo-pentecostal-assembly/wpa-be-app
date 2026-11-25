@@ -2,53 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/components.dart';
 
-/// Overlapping avatars of the first few people of a group.
-class AvatarStack extends StatelessWidget {
-  const AvatarStack({
-    super.key,
-    required this.imageUrls,
-    this.max = 4,
-    this.size = AppSizes.avatar,
-  });
-
-  final List<String?> imageUrls;
-  final int max;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = imageUrls.take(max).toList();
-    if (shown.isEmpty) return const SizedBox.shrink();
-    final step = size * 0.65;
-    return SizedBox(
-      height: size,
-      width: size + step * (shown.length - 1),
-      child: Stack(
-        children: [
-          for (final (i, url) in shown.indexed)
-            Positioned(
-              left: step * i,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
-                child: AppAvatar(imageUrl: url, size: size),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Horizontal progress bar with an optional target marker.
 class GroupProgressBar extends StatelessWidget {
   const GroupProgressBar({
     super.key,
     required this.progress,
     this.target,
-    this.color = AppColors.wpaBlue,
+    this.color = AppColors.sage,
   });
 
   /// 0-100, or `null` when unknown (empty bar).
@@ -60,46 +20,94 @@ class GroupProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const height = 8.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final fraction = ((progress ?? 0) / 100).clamp(0.0, 1.0);
-        final target = this.target;
-        return SizedBox(
-          height: height + 4,
-          child: Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              Container(
-                height: height,
-                decoration: BoxDecoration(
-                  color: AppColors.placeholderGrey,
-                  borderRadius: BorderRadius.circular(height / 2),
-                ),
-              ),
-              Container(
-                height: height,
-                width: width * fraction,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(height / 2),
-                ),
-              ),
-              if (target != null)
-                Positioned(
-                  left: (width * (target / 100).clamp(0.0, 1.0) - 1)
-                      .clamp(0.0, width - 2),
-                  child: Container(
-                    width: 2,
-                    height: height + 4,
-                    color: AppColors.black.withValues(alpha: 0.6),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+    final target = this.target;
+    return AppProgressBar(
+      value: (progress ?? 0) / 100,
+      target: target == null ? null : target / 100,
+      color: color,
+      markerColor: AppColors.sageDark,
+      height: 6,
+    );
+  }
+}
+
+/// Small spinner used in place of buttons while an action runs.
+class SmallSpinner extends StatelessWidget {
+  const SmallSpinner({super.key, this.color, this.box = 40});
+
+  final Color? color;
+
+  /// Size of the square the spinner is centred in.
+  final double box;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: box,
+      child: Center(
+        child: SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(strokeWidth: 2, color: color),
+        ),
+      ),
+    );
+  }
+}
+
+/// The amber "trophy" badge of challenge groups.
+class GroupBadge extends StatelessWidget {
+  const GroupBadge({
+    super.key,
+    this.icon = Icons.emoji_events_outlined,
+    this.size = 54,
+  });
+
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => IconTile(
+        icon: icon,
+        size: size,
+        color: AppColors.sageDark,
+        background: AppColors.amberPale,
+      );
+}
+
+/// Sheet title block: optional badge, serif title and a muted intro.
+class SheetTitle extends StatelessWidget {
+  const SheetTitle({
+    super.key,
+    required this.title,
+    this.intro,
+    this.icon,
+    this.eyebrow,
+  });
+
+  final String title;
+  final String? intro;
+  final IconData? icon;
+  final String? eyebrow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (icon != null) ...[
+          GroupBadge(icon: icon!, size: 46),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (eyebrow != null) ...[
+          Eyebrow(eyebrow!),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        Text(title, style: context.text.headlineSmall),
+        if (intro != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(intro!, style: context.textStyles.muted),
+        ],
+      ],
     );
   }
 }

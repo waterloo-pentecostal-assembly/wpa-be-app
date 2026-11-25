@@ -3,35 +3,171 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 
-/// Round user photo with the placeholder image as fallback.
+/// Colour pairs (background, foreground) for initials avatars.
+const _tones = [
+  (AppColors.sageSoft, AppColors.sage),
+  (AppColors.amberPale, AppColors.amberDeep),
+  (AppColors.lavender, AppColors.lavenderDeep),
+  (AppColors.mist, AppColors.mistDeep),
+];
+
+/// Up to two initials from a display name ("Ada Lovelace" -> "AL").
+String initialsOf(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  final letters = parts.take(2).map((p) => p.characters.first.toUpperCase());
+  return letters.join();
+}
+
+/// Round user photo.
+///
+/// Without a photo it shows the [name]'s initials on a soft tone (stable per
+/// name), or the placeholder image when there is no name either.
 class AppAvatar extends StatelessWidget {
-  const AppAvatar({super.key, this.imageUrl, this.size = AppSizes.avatar});
+  const AppAvatar({
+    super.key,
+    this.imageUrl,
+    this.size = AppSizes.avatar,
+    this.name,
+    this.borderColor,
+  });
 
   final String? imageUrl;
   final double size;
 
+  /// Used for the initials fallback.
+  final String? name;
+
+  /// Optional ring (e.g. in overlapping stacks).
+  final Color? borderColor;
+
   @override
   Widget build(BuildContext context) {
-    final placeholder = Image.asset(AppAssets.profilePlaceholder);
     final url = imageUrl;
-    return ClipOval(
+    final fallback = _fallback();
+    final avatar = ClipOval(
       child: SizedBox(
         height: size,
         width: size,
         child: url == null || url.isEmpty
-            ? placeholder
+            ? fallback
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
-                placeholder: (_, __) => placeholder,
-                errorWidget: (_, __, ___) => placeholder,
+                placeholder: (_, __) => fallback,
+                errorWidget: (_, __, ___) => fallback,
               ),
+      ),
+    );
+    final ring = borderColor;
+    if (ring == null) return avatar;
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: ring, width: 2),
+      ),
+      child: avatar,
+    );
+  }
+
+  Widget _fallback() {
+    final initials = initialsOf(name ?? '');
+    if (initials.isEmpty) {
+      return Image.asset(AppAssets.profilePlaceholder, fit: BoxFit.cover);
+    }
+    final (bg, fg) = _tones[name!.hashCode.abs() % _tones.length];
+    return ColoredBox(
+      color: bg,
+      child: Center(
+        child: Text(
+          initials,
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontFamily: 'DM Sans',
+            fontWeight: FontWeight.w700,
+            fontSize: size * 0.32,
+            color: fg,
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Network image with a grey placeholder while loading.
+/// Overlapping avatars ("faces"), with a `+N` bubble for the rest.
+class FacePile extends StatelessWidget {
+  const FacePile({
+    super.key,
+    required this.people,
+    this.size = 30,
+    this.max = 4,
+    this.ringColor = AppColors.surface,
+    this.overflowCount,
+  });
+
+  /// (photo url, name) pairs.
+  final List<(String?, String?)> people;
+  final double size;
+  final int max;
+  final Color ringColor;
+
+  /// Shown as `+N` after the faces. Defaults to the people not shown.
+  final int? overflowCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.take(max).toList();
+    final rest = overflowCount ?? (people.length - shown.length);
+    final step = size * 0.72;
+    final count = shown.length + (rest > 0 ? 1 : 0);
+    if (count == 0) return const SizedBox.shrink();
+    final outer = size + 4;
+    return SizedBox(
+      height: outer,
+      width: outer + step * (count - 1),
+      child: Stack(
+        children: [
+          for (var i = 0; i < shown.length; i++)
+            Positioned(
+              left: step * i,
+              child: AppAvatar(
+                imageUrl: shown[i].$1,
+                name: shown[i].$2,
+                size: size,
+                borderColor: ringColor,
+              ),
+            ),
+          if (rest > 0)
+            Positioned(
+              left: step * shown.length,
+              child: Container(
+                width: outer,
+                height: outer,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.sagePale,
+                  border: Border.all(color: ringColor, width: 2),
+                ),
+                child: Text(
+                  '+$rest',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    fontFamily: 'DM Sans',
+                    fontWeight: FontWeight.w700,
+                    fontSize: size * 0.3,
+                    color: AppColors.sage,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Network image with a soft placeholder while loading.
 class AppNetworkImage extends StatelessWidget {
   const AppNetworkImage({
     super.key,
@@ -48,19 +184,24 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget grey(BuildContext _, String __) => Container(
+    Widget placeholder(BuildContext _, String __) => Container(
           height: height,
           width: width,
-          color: AppColors.placeholderGrey,
+          color: AppColors.placeholder,
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.menu_book_outlined,
+            color: AppColors.inkFaint,
+          ),
         );
-    if (url.isEmpty) return grey(context, url);
+    if (url.isEmpty) return placeholder(context, url);
     return CachedNetworkImage(
       imageUrl: url,
       height: height,
       width: width,
       fit: fit,
-      placeholder: grey,
-      errorWidget: (c, u, _) => grey(c, u),
+      placeholder: placeholder,
+      errorWidget: (c, u, _) => placeholder(c, u),
     );
   }
 }

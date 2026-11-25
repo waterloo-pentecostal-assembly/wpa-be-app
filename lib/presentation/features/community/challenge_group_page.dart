@@ -9,7 +9,6 @@ import '../../../domain/challenge_groups/policies.dart';
 import '../../../domain/challenge_groups/rules.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
 import '../../foundation/navigation/app_navigator.dart';
 import 'group_forms.dart';
 import 'group_widgets.dart';
@@ -18,6 +17,9 @@ enum _GroupAction { edit, invite, copyCode, leave, delete }
 
 /// One challenge group: its code, members' series progress (with nudges)
 /// and pending invites. Expects a [ChallengeGroupCubit] above it.
+///
+/// Phones stack everything; wider screens put the group (hero, code) on the
+/// left and the members on the right.
 class ChallengeGroupPage extends StatelessWidget {
   const ChallengeGroupPage({super.key});
 
@@ -39,12 +41,14 @@ class ChallengeGroupPage extends StatelessWidget {
       ],
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: BlocBuilder<ChallengeGroupCubit, ChallengeGroupState>(
             builder: (context, state) {
               final group = state.group;
               return Column(
                 children: [
                   AppHeader(
+                    eyebrow: 'Challenge group',
                     title: group?.name ?? 'Challenge Group',
                     trailing: group == null || !state.status.isSuccess
                         ? null
@@ -68,58 +72,79 @@ class ChallengeGroupPage extends StatelessWidget {
     if (state.status.isLoading || group == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+    final hero = _GroupHero(state: state, group: group);
+    final code = _CodeCard(code: group.code);
+    final members = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ContentConstraint(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Column(
+        SectionHeader(
+          eyebrow: 'Group progress',
+          title: 'Members (${group.members.length}/'
+              '$kMaxChallengeGroupMembers)',
+          padding: const EdgeInsets.only(bottom: 12),
+          trailing: state.canInvite
+              ? TextButton.icon(
+                  onPressed: () =>
+                      context.navigator.openInviteMembers(group.id),
+                  icon: const Icon(Icons.person_add_alt_rounded, size: 18),
+                  label: const Text('Invite'),
+                )
+              : null,
+        ),
+        _Leaderboard(state: state),
+        if (state.showsProgress && state.rows.any((r) => r.canNudge)) ...[
+          const SizedBox(height: AppSpacing.md),
+          const _NudgeNote(),
+        ],
+        if (group.invites.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(
+            eyebrow: 'Pending',
+            title: 'Invited',
+            padding: EdgeInsets.only(bottom: 12),
+          ),
+          RowGroup(
+            children: [
+              for (final invite in group.invites) _InviteeTile(invite: invite),
+            ],
+          ),
+        ],
+      ],
+    );
+    return PageScrollView(
+      safeTop: false,
+      padding: EdgeInsets.fromLTRB(
+        context.pageGutter,
+        AppSpacing.xl,
+        context.pageGutter,
+        AppSpacing.xxxl,
+      ),
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (TwoColumn.isWide(constraints.maxWidth)) {
+              return TwoColumn(
+                startFlex: 3,
+                endFlex: 5,
+                start: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [hero, const SizedBox(height: AppSpacing.lg), code],
+                ),
+                end: members,
+              );
+            }
+            // Phones: members right after the hero, the code last.
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _GroupAbout(group: group),
-                _CodeCard(code: group.code),
-                const SizedBox(height: AppSpacing.lg),
-                _SeriesSummary(
-                  activeSeries: state.activeSeries,
-                  target: state.target,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Members (${group.members.length}/'
-                        '$kMaxChallengeGroupMembers)',
-                        style: context.text.titleMedium,
-                      ),
-                    ),
-                    if (state.canInvite)
-                      TextButton.icon(
-                        onPressed: () =>
-                            context.navigator.openInviteMembers(group.id),
-                        icon: const Icon(Icons.person_add_alt),
-                        label: const Text('Invite'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                for (final row in state.rows)
-                  MemberProgressTile(
-                    row: row,
-                    target: state.target,
-                    showProgress: state.showsProgress,
-                  ),
-                if (group.invites.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  Text('Invited', style: context.text.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  for (final invite in group.invites)
-                    _InviteeTile(invite: invite),
-                ],
+                hero,
+                const SizedBox(height: AppSpacing.xl),
+                members,
+                const SizedBox(height: AppSpacing.xl),
+                code,
               ],
-            ),
-          ),
+            );
+          },
         ),
       ],
     );
@@ -156,6 +181,7 @@ class _GroupMenu extends StatelessWidget {
       message: isLast
           ? "You're the last member. Leaving deletes ${group.name}."
           : 'Leave ${group.name}? You can rejoin with the group code.',
+      destructive: true,
     );
     if (confirmed) await cubit.leave();
   }
@@ -174,6 +200,7 @@ class _GroupMenu extends StatelessWidget {
               'pending invites are cancelled. This cannot be undone.',
       cancelLabel: 'Cancel',
       confirmLabel: 'Delete',
+      destructive: true,
     );
     if (confirmed) await cubit.delete();
   }
@@ -196,12 +223,35 @@ class _GroupMenu extends StatelessWidget {
     );
   }
 
+  PopupMenuItem<_GroupAction> _item(
+    _GroupAction value,
+    IconData icon,
+    String label, {
+    Color color = AppColors.ink,
+  }) =>
+      PopupMenuItem(
+        value: value,
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: AppSpacing.md),
+            Text(label, style: TextStyle(color: color)),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final group = state.group!;
     return PopupMenuButton<_GroupAction>(
       tooltip: 'Group options',
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(Icons.more_horiz_rounded, size: 20),
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(AppSizes.headerButton),
+        backgroundColor: AppColors.surface,
+        side: const BorderSide(color: AppColors.line),
+        shape: const CircleBorder(),
+      ),
       enabled: !state.isBusy,
       onSelected: (action) => switch (action) {
         _GroupAction.edit => _edit(context),
@@ -212,72 +262,174 @@ class _GroupMenu extends StatelessWidget {
       },
       itemBuilder: (_) => [
         if (state.canEdit)
-          const PopupMenuItem(
-            value: _GroupAction.edit,
-            child: Text('Edit group'),
-          ),
+          _item(_GroupAction.edit, Icons.edit_outlined, 'Edit group'),
         if (state.canInvite)
-          const PopupMenuItem(
-            value: _GroupAction.invite,
-            child: Text('Invite people'),
+          _item(
+            _GroupAction.invite,
+            Icons.person_add_alt_rounded,
+            'Invite people',
           ),
-        const PopupMenuItem(
-          value: _GroupAction.copyCode,
-          child: Text('Copy group code'),
-        ),
-        const PopupMenuItem(
-          value: _GroupAction.leave,
-          child: Text('Leave group'),
-        ),
+        _item(_GroupAction.copyCode, Icons.copy_rounded, 'Copy group code'),
+        _item(_GroupAction.leave, Icons.logout_rounded, 'Leave group'),
         if (state.canDelete)
-          const PopupMenuItem(
-            value: _GroupAction.delete,
-            child: Text(
-              'Delete group',
-              style: TextStyle(color: AppColors.error),
-            ),
+          _item(
+            _GroupAction.delete,
+            Icons.delete_outline_rounded,
+            'Delete group',
+            color: AppColors.error,
           ),
       ],
     );
   }
 }
 
-/// The description (if any) and whether the group is public.
-class _GroupAbout extends StatelessWidget {
-  const _GroupAbout({required this.group});
+/// Dark hero: the running series and today's target, the group's
+/// description and whether it is public, and a few counts.
+class _GroupHero extends StatelessWidget {
+  const _GroupHero({required this.state, required this.group});
 
+  final ChallengeGroupState state;
   final ChallengeGroup group;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+    final target = state.target;
+    final soft = Colors.white.withValues(alpha: 0.72);
+    final none = state.activeSeries == ActiveSeries.none;
+    return HeroCard(
+      padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (group.description.isNotEmpty) ...[
-            Text(group.description, style: context.text.bodyMedium),
+          const GroupBadge(),
+          const SizedBox(height: AppSpacing.md),
+          if (target != null) ...[
+            const Eyebrow('This series', color: AppColors.sageSoft),
             const SizedBox(height: AppSpacing.xs),
+            Text(
+              target.seriesTitle,
+              textAlign: TextAlign.center,
+              style: context.text.headlineMedium?.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              "Today's target: ${target.expectedProgress.toInt()}% "
+              '(day ${target.startedDays} of ${target.totalDays})',
+              textAlign: TextAlign.center,
+              style: context.text.bodyMedium?.copyWith(color: soft),
+            ),
+          ] else ...[
+            Text(
+              'Better together.',
+              textAlign: TextAlign.center,
+              style: context.text.headlineMedium?.copyWith(color: Colors.white),
+            ),
+            if (none) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'No Bible series is running right now. Progress shows here '
+                'once the next series starts.',
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium?.copyWith(color: soft),
+              ),
+            ],
           ],
+          if (group.description.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              group.description,
+              textAlign: TextAlign.center,
+              style: context.textStyles.quote.copyWith(
+                color: Colors.white,
+                fontSize: 17,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 group.isPublic ? Icons.public : Icons.lock_outline,
                 size: 16,
-                color: Colors.grey.shade600,
+                color: soft,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Expanded(
+              Flexible(
                 child: Text(
                   group.isPublic
                       ? 'Public: anyone can find and join this group'
                       : 'Private: join by invite or group code',
-                  style: context.textStyles.muted,
+                  style: context.text.bodySmall?.copyWith(color: soft),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            padding: const EdgeInsets.only(top: AppSpacing.lg),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+              ),
+            ),
+            child: Row(
+              children: [
+                _Stat(value: '${group.members.length}', label: 'Members'),
+                _Stat(
+                  value: '${group.invites.length}',
+                  label: 'Invited',
+                  divider: true,
+                ),
+                _Stat(
+                  value: target == null
+                      ? '—'
+                      : '${target.expectedProgress.toInt()}%',
+                  label: 'Target',
+                  divider: true,
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label, this.divider = false});
+
+  final String value;
+  final String label;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        decoration: divider
+            ? BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+                ),
+              )
+            : null,
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: context.textStyles.stat.copyWith(
+                color: Colors.white,
+                fontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Eyebrow(
+              label,
+              color: Colors.white.withValues(alpha: 0.55),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -291,17 +443,16 @@ class _CodeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      margin: EdgeInsets.zero,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      radius: AppRadii.md,
-      color: AppColors.cardOverlayGrey,
       child: Row(
         children: [
+          const IconTile(icon: Icons.vpn_key_outlined),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Group code', style: context.text.labelMedium),
+                const Eyebrow('Group code'),
+                const SizedBox(height: AppSpacing.xxs),
                 SelectableText(
                   code,
                   style: context.text.headlineSmall?.copyWith(letterSpacing: 4),
@@ -313,10 +464,11 @@ class _CodeCard extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
+          CircleIconButton(
+            icon: Icons.copy_rounded,
             tooltip: 'Copy group code',
+            variant: CircleIconButtonVariant.soft,
             onPressed: () => _copyCode(context, code),
-            icon: const Icon(Icons.copy),
           ),
         ],
       ),
@@ -324,34 +476,31 @@ class _CodeCard extends StatelessWidget {
   }
 }
 
-class _SeriesSummary extends StatelessWidget {
-  const _SeriesSummary({required this.activeSeries, required this.target});
+/// Members ranked by progress, in one card.
+class _Leaderboard extends StatelessWidget {
+  const _Leaderboard({required this.state});
 
-  final ActiveSeries activeSeries;
-  final SeriesTarget? target;
+  final ChallengeGroupState state;
 
   @override
   Widget build(BuildContext context) {
-    if (activeSeries == ActiveSeries.none) {
-      return Text(
-        'No Bible series is running right now. Progress shows here once '
-        'the next series starts.',
-        style: context.textStyles.muted,
-      );
-    }
-    final target = this.target;
-    if (target == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(target.seriesTitle, style: context.text.titleSmall),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          "Today's target: ${target.expectedProgress.toInt()}% "
-          '(day ${target.startedDays} of ${target.totalDays})',
-          style: context.textStyles.muted,
-        ),
-      ],
+    final rows = state.rows;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) const Divider(height: 1),
+            MemberProgressTile(
+              row: row,
+              target: state.target,
+              showProgress: state.showsProgress,
+              rank: state.showsProgress ? i + 1 : null,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -364,11 +513,15 @@ class MemberProgressTile extends StatelessWidget {
     required this.row,
     this.target,
     this.showProgress = true,
+    this.rank,
   });
 
   final GroupMemberRow row;
   final SeriesTarget? target;
   final bool showProgress;
+
+  /// Position in the progress ranking, when shown.
+  final int? rank;
 
   String get _status {
     final progress = row.progress;
@@ -384,13 +537,43 @@ class MemberProgressTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final member = row.member;
     final behind = row.pace == MemberPace.behind;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    final rank = this.rank;
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _build(context, behind, rank, compact: constraints.maxWidth < 420),
+    );
+  }
+
+  Widget _build(
+    BuildContext context,
+    bool behind,
+    int? rank, {
+    required bool compact,
+  }) {
+    final member = row.member;
+    return Container(
+      color: row.isMe ? AppColors.sagePale : null,
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
       child: Row(
         children: [
-          AppAvatar(imageUrl: member.thumbnailUrl, size: 40),
+          if (rank != null)
+            SizedBox(
+              width: 22,
+              child: Text(
+                '$rank',
+                textAlign: TextAlign.center,
+                style: context.text.labelMedium?.copyWith(
+                  color: AppColors.inkFaint,
+                ),
+              ),
+            ),
+          const SizedBox(width: AppSpacing.xs),
+          AppAvatar(
+            imageUrl: member.thumbnailUrl,
+            name: member.fullName,
+            size: 38,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -411,29 +594,29 @@ class MemberProgressTile extends StatelessWidget {
                 ),
                 if (showProgress) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  GroupProgressBar(
-                    progress: row.progress,
-                    target: target?.expectedProgress,
-                    color: behind ? AppColors.late : AppColors.wpaBlue,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: GroupProgressBar(
+                      progress: row.progress,
+                      target: target?.expectedProgress,
+                      color: behind ? AppColors.amber : AppColors.sage,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xxs),
-                  Text(_status, style: context.text.bodySmall),
+                  Text(
+                    _status,
+                    style: context.text.bodySmall?.copyWith(
+                      color: behind ? AppColors.amberDeep : null,
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          if (!row.isMe) _NudgeButton(row: row),
+          if (!row.isMe) _NudgeButton(row: row, compact: compact),
           if (row.isUpdating)
-            const SizedBox.square(
-              dimension: 40,
-              child: Center(
-                child: SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
+            const SmallSpinner()
           else if (row.canRemove || row.canMakeOwner)
             _MemberMenu(row: row),
         ],
@@ -443,39 +626,78 @@ class MemberProgressTile extends StatelessWidget {
 }
 
 class _NudgeButton extends StatelessWidget {
-  const _NudgeButton({required this.row});
+  const _NudgeButton({required this.row, this.compact = false});
 
   final GroupMemberRow row;
 
+  /// Icon only (narrow tiles).
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
-    if (row.isNudging) {
-      return const SizedBox.square(
-        dimension: 48,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
-    }
+    if (row.isNudging) return const SmallSpinner(box: 44);
     if (row.wasNudged) {
       return Semantics(
         label: 'Nudged ${row.member.firstName}',
         child: const SizedBox.square(
-          dimension: 48,
-          child: Icon(Icons.check_circle, color: AppColors.success),
+          dimension: 44,
+          child: Icon(Icons.check_circle, color: AppColors.sage),
         ),
       );
     }
-    return IconButton(
-      tooltip: 'Nudge ${row.member.firstName}',
-      onPressed: row.canNudge
-          ? () => context.read<ChallengeGroupCubit>().nudge(row.member.userId)
-          : null,
-      icon: const Icon(Icons.waving_hand_outlined),
-      color: AppColors.wpaBlue,
+    final enabled = row.canNudge;
+    void nudge() =>
+        context.read<ChallengeGroupCubit>().nudge(row.member.userId);
+    if (compact) {
+      return CircleIconButton(
+        icon: Icons.waving_hand_outlined,
+        tooltip: 'Nudge ${row.member.firstName}',
+        variant: CircleIconButtonVariant.soft,
+        size: 38,
+        iconSize: 18,
+        onPressed: enabled ? nudge : null,
+      );
+    }
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: SoftButton(
+        label: 'Nudge',
+        icon: Icons.waving_hand_outlined,
+        tooltip: 'Nudge ${row.member.firstName}',
+        onPressed: enabled ? nudge : null,
+      ),
+    );
+  }
+}
+
+/// Decorative reminder of what a nudge is.
+class _NudgeNote extends StatelessWidget {
+  const _NudgeNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.inputLine),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.favorite_border_rounded,
+            size: 18,
+            color: AppColors.sage,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Nudges are gentle reminders, not call-outs.',
+              style: context.text.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -488,16 +710,20 @@ class _InviteeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          AppAvatar(imageUrl: invite.thumbnailUrl, size: 32),
+          AppAvatar(
+            imageUrl: invite.thumbnailUrl,
+            name: invite.fullName,
+            size: 34,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(invite.fullName, style: context.text.bodyMedium),
+                Text(invite.fullName, style: context.text.titleSmall),
                 if (invite.invitedByName.isNotEmpty)
                   Text(
                     'Invited by ${invite.invitedByName}',
@@ -505,6 +731,11 @@ class _InviteeTile extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          const Icon(
+            Icons.schedule_rounded,
+            size: 18,
+            color: AppColors.inkFaint,
           ),
         ],
       ),
@@ -518,16 +749,18 @@ class _OwnerBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: AppSpacing.xs),
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
+      margin: const EdgeInsets.only(left: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.wpaBlue.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadii.sm),
+        color: AppColors.amberPale,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         'Owner',
-        style: context.text.labelSmall?.copyWith(color: AppColors.wpaBlue),
+        style: context.text.labelSmall?.copyWith(
+          color: AppColors.amberDeep,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -548,6 +781,7 @@ class _MemberMenu extends StatelessWidget {
       context,
       title: 'Remove member',
       message: 'Remove ${row.member.fullName} from $groupName?',
+      destructive: true,
     );
     if (confirmed) await cubit.removeMember(row.member.userId);
   }
@@ -567,7 +801,7 @@ class _MemberMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<_MemberAction>(
       tooltip: 'Options for ${row.member.firstName}',
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(Icons.more_vert_rounded, color: AppColors.inkSoft),
       onSelected: (action) => switch (action) {
         _MemberAction.makeOwner => _makeOwner(context),
         _MemberAction.remove => _remove(context),
@@ -581,7 +815,10 @@ class _MemberMenu extends StatelessWidget {
         if (row.canRemove)
           const PopupMenuItem(
             value: _MemberAction.remove,
-            child: Text('Remove from group'),
+            child: Text(
+              'Remove from group',
+              style: TextStyle(color: AppColors.error),
+            ),
           ),
       ],
     );
@@ -624,45 +861,56 @@ class _ChooseNextOwnerSheetState extends State<ChooseNextOwnerSheet> {
   @override
   Widget build(BuildContext context) {
     final maxListHeight = MediaQuery.sizeOf(context).height * 0.5;
+    final gutter = context.pageGutter;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Choose the next owner', style: context.text.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            "You're the only owner of ${widget.groupName}. Choose who will "
-            'own it after you leave.',
-            style: context.textStyles.muted,
+          SheetTitle(
+            icon: Icons.manage_accounts_outlined,
+            title: 'Choose the next owner',
+            intro: "You're the only owner of ${widget.groupName}. Choose who "
+                'will own it after you leave.',
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.lg),
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxListHeight),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final member in widget.candidates)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: AppAvatar(imageUrl: member.thumbnailUrl, size: 36),
+            child: AppCard(
+              padding: EdgeInsets.zero,
+              shadow: false,
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: widget.candidates.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, i) {
+                  final member = widget.candidates[i];
+                  final selected = _selected == member.userId;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    tileColor: selected ? AppColors.sagePale : null,
+                    leading: AppAvatar(
+                      imageUrl: member.thumbnailUrl,
+                      name: member.fullName,
+                      size: 36,
+                    ),
                     title: Text(member.fullName),
                     trailing: Icon(
-                      _selected == member.userId
+                      selected
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
-                      color:
-                          _selected == member.userId ? AppColors.wpaBlue : null,
+                      color: selected ? AppColors.sage : AppColors.inkFaint,
                     ),
-                    selected: _selected == member.userId,
+                    selected: selected,
                     onTap: () => setState(() => _selected = member.userId),
-                  ),
-              ],
+                  );
+                },
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -672,6 +920,11 @@ class _ChooseNextOwnerSheetState extends State<ChooseNextOwnerSheet> {
               ),
               const SizedBox(width: AppSpacing.sm),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  disabledBackgroundColor:
+                      AppColors.error.withValues(alpha: 0.3),
+                ),
                 onPressed: _selected == null
                     ? null
                     : () => Navigator.of(context).pop(_selected),

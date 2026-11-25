@@ -7,7 +7,7 @@ import '../../../application/completions/content_detail_cubit.dart';
 import '../../../domain/bible_series/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
+import '../../foundation/formatting/dates.dart';
 import 'bodies/audio_body.dart';
 import 'bodies/image_input_body.dart';
 import 'bodies/link_body.dart';
@@ -21,6 +21,10 @@ import 'scripture/verse_action_bar.dart';
 /// A content of a series day (READ, REFLECT, ...). Expects a
 /// [ContentDetailCubit] and a [ScriptureCubit] above it; the scripture is
 /// loaded once the content is. [contentType] is shown while loading.
+///
+/// One reading column (max [kReadingMaxWidth]) centred on every width, with
+/// the "when you're ready" completion section at the end and the verse
+/// actions as the bottom bar while verses are selected.
 class ContentDetailPage extends StatelessWidget {
   const ContentDetailPage({super.key, required this.contentType});
 
@@ -67,21 +71,35 @@ class ContentDetailPage extends StatelessWidget {
         child: Scaffold(
           bottomNavigationBar: const VerseActionBar(),
           body: SafeArea(
+            bottom: false,
             child: BlocBuilder<ContentDetailCubit, ContentDetailState>(
-              buildWhen: (a, b) => a.status != b.status,
+              buildWhen: (a, b) => a.status != b.status || a.series != b.series,
               builder: (context, state) {
-                final title = state.content?.contentType ?? contentType;
+                final content = state.content;
                 return Column(
                   children: [
                     AppHeader(
-                      title: title,
+                      title: _displayType(content?.contentType ?? contentType),
+                      eyebrow: content == null ? null : _eyebrow(state),
                       small: true,
                       onBack: () => _back(context),
                     ),
                     if (state.status.isFailure)
-                      Text('Error: ${state.errorMessage}')
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.pageGutter,
+                          vertical: AppSpacing.lg,
+                        ),
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: Text(
+                            'Error: ${state.errorMessage}',
+                            style: context.textStyles.muted,
+                          ),
+                        ),
+                      )
                     else if (state.status.isSuccess)
-                      Expanded(child: _ContentBodies(content: state.content!)),
+                      Expanded(child: _ContentBodies(content: content!)),
                   ],
                 );
               },
@@ -90,6 +108,27 @@ class ContentDetailPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// `REFLECT` -> `Reflect`, for the serif header.
+  static String _displayType(String type) {
+    final t = type.trim();
+    if (t.isEmpty) return t;
+    return t
+        .toLowerCase()
+        .split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
+  /// `DAY 1 · 2 MAR 2026 · GOSPEL OF JOHN` from what is loaded.
+  static String _eyebrow(ContentDetailState state) {
+    final content = state.content!;
+    return [
+      content.title,
+      DateFormats.shortDate(content.date),
+      state.series?.title ?? '',
+    ].where((p) => p.trim().isNotEmpty).join(' · ');
   }
 
   static void _showEffect(BuildContext context, ContentDetailState state) {
@@ -125,12 +164,23 @@ class _ContentBodies extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
+    final gutter = context.pageGutter;
+    return PageScrollView(
+      maxWidth: kReadingMaxWidth,
+      safeTop: false,
+      padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, 48),
       children: [
         for (var i = 0; i < content.body.length; i++)
-          ContentConstraint(child: _body(i, content.body[i])),
-        const ContentConstraint(child: CompletionButton()),
+          if (content.body[i] is! EmptyBody)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              // Fill the reading column (children get loose widths).
+              child: SizedBox(
+                width: double.infinity,
+                child: _body(i, content.body[i]),
+              ),
+            ),
+        const SizedBox(width: double.infinity, child: CompletionButton()),
       ],
     );
   }
@@ -144,7 +194,10 @@ class _ContentBodies extends StatelessWidget {
         LinkBody() => LinkBodyView(body: body),
         VideoBody() => VideoBodyView(body: body),
         TitleBody() => TitleBodyView(body: body),
-        DividerBody() => const Divider(),
+        DividerBody() => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Divider(),
+          ),
         EmptyBody() => const SizedBox.shrink(),
       };
 }

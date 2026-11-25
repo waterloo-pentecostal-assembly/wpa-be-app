@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/authentication/authentication_cubit.dart';
 import '../../presentation/features/shell/app_shell.dart';
-import '../constants.dart';
 import 'redirect_policy.dart';
 import 'routes.dart';
 import 'screen_registry.dart';
@@ -22,6 +21,7 @@ class RouteScreens {
     this.allBibleSeries = ScreenRegistry.allBibleSeries,
     this.bibleSeriesDetail = ScreenRegistry.bibleSeriesDetail,
     this.contentDetail = ScreenRegistry.contentDetail,
+    this.featuredContent = ScreenRegistry.featuredContent,
     this.forum = ScreenRegistry.forum,
     this.threadDetail = ScreenRegistry.threadDetail,
     this.prayerRequests = ScreenRegistry.prayerRequests,
@@ -47,6 +47,7 @@ class RouteScreens {
   final Widget Function() allBibleSeries;
   final Widget Function(BibleSeriesRoute) bibleSeriesDetail;
   final Widget Function(ContentRoute) contentDetail;
+  final Widget Function(FeaturedContentRoute) featuredContent;
   final Widget Function(ForumRoute) forum;
   final Widget Function(ThreadDetailRoute) threadDetail;
   final Widget Function(PrayerRequestsRoute) prayerRequests;
@@ -77,7 +78,6 @@ class RouteScreens {
         onSelectBranch: (branch, reselected) =>
             shell.goBranch(branch, initialLocation: reselected),
         isAdmin: isAdmin,
-        fallbackGiveUrl: kWpaGiveUrl,
         child: shell,
       );
 }
@@ -142,6 +142,12 @@ GoRouter buildAppRouter({
                         s.pathParameters,
                         s.uri.queryParameters,
                       ),
+                    ),
+                  ),
+                  leaf(
+                    Paths.featuredContent,
+                    (s) => screens.featuredContent(
+                      FeaturedContentRoute.parse(s.pathParameters),
                     ),
                   ),
                   leaf(

@@ -80,6 +80,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
       context,
       title: 'Delete note',
       message: 'Delete this note? The verses stay saved.',
+      destructive: true,
     );
     if (!confirmed || !mounted) return;
     await _run(widget.onDelete!);
@@ -90,51 +91,66 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
     final canSave = !_busy && _controller.text.trim().isNotEmpty;
     return Padding(
       padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+        left: AppSpacing.xl,
+        right: AppSpacing.xl,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.title, style: context.text.titleMedium),
+            const Eyebrow('Private note'),
+            const SizedBox(height: 4),
+            Text(widget.title, style: context.text.headlineSmall),
             if (widget.quote.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              Container(
+                margin: const EdgeInsets.only(top: AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.sagePale,
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadii.md)),
+                  border: Border(
+                    left: BorderSide(color: AppColors.sage, width: 3),
+                  ),
+                ),
                 child: Text(
                   widget.quote,
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
-                  style: context.textStyles.muted,
+                  style: context.textStyles.reading.copyWith(
+                    fontSize: 16,
+                    height: 1.45,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.lg),
             TextField(
               controller: _controller,
               autofocus: widget.initialNote.isEmpty,
               minLines: 4,
               maxLines: 10,
+              style: context.textStyles.input,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Write a note',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(hintText: 'Write a note'),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
                 if (widget.onDelete != null)
                   IconButton(
                     tooltip: 'Delete note',
                     onPressed: _busy ? null : _delete,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline_rounded),
                     color: AppColors.error,
                   ),
                 const Spacer(),
                 TextButton(
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.inkSoft,
+                  ),
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: AppSpacing.sm),

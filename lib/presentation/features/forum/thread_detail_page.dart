@@ -7,8 +7,8 @@ import '../../../application/forum/thread_cubit.dart';
 import '../../../domain/forum/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
 import 'comment_input_area.dart';
+import 'comment_length.dart';
 import 'thread_widgets.dart';
 
 /// Comments of a forum thread. Expects a [ThreadCubit] above it.
@@ -48,7 +48,8 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
 
   Future<void> _send(ThreadCubit cubit) async {
     final text = _input.text;
-    if (text.isEmpty) return;
+    // Over the limit only when editing an older comment; its counter shows it.
+    if (text.isEmpty || !fitsInComment(text)) return;
     _input.clear();
     FocusScope.of(context).unfocus();
     await cubit.submit(text);
@@ -81,6 +82,7 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
       ],
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: BlocBuilder<ThreadCubit, ThreadState>(
             builder: (context, state) {
               return Column(
@@ -88,21 +90,28 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
                   AppHeader(
                     title: state.title,
                     small: true,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (state.isHidden)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Icon(
-                              Icons.visibility_off,
-                              color: Colors.grey.shade600,
-                              semanticLabel: 'Hidden',
+                    eyebrow: 'Discussion',
+                    trailing: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSizes.headerButton,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (state.isHidden)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: Icon(
+                                Icons.visibility_off,
+                                color: AppColors.inkSoft,
+                                semanticLabel: 'Hidden',
+                              ),
                             ),
-                          ),
-                        if (state.status.isSuccess && state.user != null)
-                          ThreadMenu(state: state),
-                      ],
+                          if (state.status.isSuccess && state.user != null)
+                            ThreadMenu(state: state),
+                        ],
+                      ),
                     ),
                   ),
                   Expanded(child: _comments(context, state)),
@@ -113,14 +122,7 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
                             focusNode: _focus,
                             onSend: () => _send(cubit),
                           )
-                        : Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              'This thread is read-only.',
-                              style: context.text.bodyMedium
-                                  ?.copyWith(color: Colors.grey),
-                            ),
-                          ),
+                        : const _ReadOnlyNotice(),
                 ],
               );
             },
@@ -139,16 +141,58 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
     }
     final visible = state.visibleComments;
     if (visible.isEmpty) {
-      return const EmptyState('No comments yet. Be the first!');
+      return const EmptyState(
+        'No comments yet. Be the first!',
+        icon: Icons.chat_bubble_outline_rounded,
+      );
     }
     _maybeFocusComment(visible);
+    final gutter = context.pageGutter;
     return ScrollablePositionedList.builder(
       itemScrollController: _scroll,
       itemCount: visible.length,
-      itemBuilder: (context, i) => ContentConstraint(
-        child: Padding(
-          padding: EdgeInsets.only(left: visible[i].parentId == null ? 0 : 32),
-          child: CommentTile(comment: visible[i]),
+      padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 16),
+      itemBuilder: (context, i) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kReadingMaxWidth),
+          child: Padding(
+            padding:
+                EdgeInsets.only(left: visible[i].parentId == null ? 0 : 44),
+            child: CommentTile(comment: visible[i]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown instead of the composer on frozen threads.
+class _ReadOnlyNotice extends StatelessWidget {
+  const _ReadOnlyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline, size: 16, color: AppColors.inkSoft),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'This thread is read-only.',
+                style: context.textStyles.muted,
+              ),
+            ),
+          ],
         ),
       ),
     );

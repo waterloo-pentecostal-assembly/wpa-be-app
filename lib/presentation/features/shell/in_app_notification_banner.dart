@@ -26,58 +26,58 @@ class InAppNotificationBanner extends StatelessWidget {
           if ((details.primaryVelocity ?? 0) < -100) onDismiss();
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
+          constraints: const BoxConstraints(maxWidth: 560),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppRadii.xl),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              border: Border.all(color: AppColors.line),
+              boxShadow: AppShadows.raised,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(title, style: context.text.titleMedium)),
-                    GestureDetector(
-                      onTap: onDismiss,
-                      child:
-                          Icon(Icons.close, size: 20, color: Colors.grey[400]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(body, style: context.text.bodyMedium),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: AppColors.wpaBlue.withValues(alpha: 0.8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.xl),
+                const IconTile(
+                    icon: Icons.notifications_none_rounded, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                title,
+                                style: context.text.titleMedium,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Dismiss',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: onDismiss,
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 20,
+                              color: AppColors.inkFaint,
+                            ),
+                          ),
+                        ],
                       ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 8),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: onView,
-                    child: Text(
-                      'VIEW',
-                      style: context.text.labelMedium
-                          ?.copyWith(color: Colors.white),
-                    ),
+                      Text(body, style: context.textStyles.muted),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: PillButton(label: 'VIEW', onPressed: onView),
+                      ),
+                    ],
                   ),
                 ),
               ],

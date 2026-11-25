@@ -3,6 +3,7 @@
 > **Status:** this describes the refactored code at the head of branch `refactor/ui-readiness` (Phase 7 docs commit). Every route, state field, method and copy string here was checked against `lib/`.
 > **Purpose:** this is the blueprint for rebuilding `lib/presentation/features/**` without touching business logic. Route paths and params (`lib/app/router/routes.dart`), cubits and states (`lib/application/**`), the deep-link mapping and analytics names are fixed. A rebuild replaces the widget classes that `lib/app/router/screen_registry.dart` creates. It keeps the cubit creation in that file.
 > **Copy strings** are quoted **exactly**, typos included (e.g. `uplaod`). If a string comes from the application, domain or infrastructure layer, the doc says so. A rebuilt UI must show those strings as given and must not write its own.
+> **Redesign (November 2026):** the visual design changed (see [`REDESIGN_NOTES.md`](REDESIGN_NOTES.md)). Behaviour, states and copy below remain authoritative; colour/size details that predate it (e.g. "`wpaBlue`", "grey pill") are superseded by the [styles appendix](#appendix--styles-theme-roles-and-tokens), and the few deliberate behaviour/copy deltas are listed in the redesign notes.
 > **Defects:** B1…B15 are the items in `docs/specs/refactor-and-ui-readiness.md` §5. **[DEFECT]** marks a problem that is still open in the current code. "Fixed (Bn)" or "Fixed:" appears only where the fix changes what the UI must do.
 
 Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
@@ -10,9 +11,8 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 ## Contents
 - [How screens are wired](#how-screens-are-wired-read-first)
 - Root: [Splash](#splash) · [Sign in](#sign-in) · [Sign up](#sign-up) · [Password reset](#password-reset) · [Main shell](#main-shell-tabs)
-- Engage branch: [Engage home](#engage-home) · [All Bible series](#all-bible-series) · [Bible series detail](#bible-series-detail) · [Series content detail](#series-content-detail) · [Prayer requests](#prayer-requests) · [Testimonies](#testimonies) · [New prayer request / New testimony form](#new-prayer-request--new-testimony-form-overlay) · [Forum](#forum-thread-list) · [Thread form](#thread-form-overlay) · [Thread detail](#thread-detail)
+- Engage branch: [Engage home](#engage-home) · [All Bible series](#all-bible-series) · [Bible series detail](#bible-series-detail) · [Series content detail](#series-content-detail) · [Featured content](#featured-content) · [Prayer requests](#prayer-requests) · [Testimonies](#testimonies) · [New prayer request / New testimony form](#new-prayer-request--new-testimony-form-overlay) · [Forum](#forum-thread-list) · [Thread form](#thread-form-overlay) · [Thread detail](#thread-detail)
 - Community branch: [Community (incl. Find a group)](#community) · [Create / Edit group and Join with code sheets](#create-group--join-with-code-sheets) · [Challenge group](#challenge-group) · [Invite people](#invite-people)
-- Give: [Give](#give-no-screen)
 - Profile branch: [Profile](#profile) · [Notes & saved verses](#notes--saved-verses) · [Notification settings](#notification-settings) · [Terms of use](#terms-of-use-external-link-only) · [Notifications tab](#notifications-tab-planned-not-implemented)
 - Admin branch: [Admin home](#admin-home) · [Admin queues (User verification, Prayer request approval, Testimony approval)](#admin-queues)
 - Global: [Foreground push banner](#foreground-push-banner) · [Toasts](#toasts) · [Snackbars](#snackbars) · [Loader](#loader) · [Dialogs](#dialogs-catalogue) · [Photo viewer](#photo-viewer)
@@ -167,42 +167,35 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
   - `currentBranch`: 0 Engage, 1 Community, 2 Profile, 3 Admin
   - `onSelectBranch(branch, reselected)` → `shell.goBranch(branch, initialLocation: reselected)`
   - `isAdmin`
-  - `fallbackGiveUrl` = `kWpaGiveUrl` (`https://www.canadahelps.org/en/dne/15479`)
 - **State holder(s):** all app scope.
   - `AuthenticationCubit`: `isAdmin`.
-  - `LinksCubit`: `LinksState{status, links: AppLinks{giveLink, privacyPolicyLink, termsOfUseLink, helpEmail, reportEmail}, errorMessage}`.
   - `NotificationsCubit`: `NotificationsState{latest: PushNotification?, id}`.
-- **States → what is shown:** `AdaptiveShell` with these destinations:
-  - `HOME` (`Icons.home`)
-  - `COMMUNITY` (`Icons.groups`)
-  - `GIVE` (`Icons.favorite`)
-  - `PROFILE` (`Icons.person`)
-  - `ADMIN` (`Icons.admin_panel_settings`), only when `isAdmin`
+- **States → what is shown:** `AdaptiveShell` with these destinations (outlined icon, filled when selected):
+  - `Home` (`Icons.home_outlined` / `home_rounded`)
+  - `Community` (`Icons.people_outline_rounded` / `people_rounded`)
+  - `Profile` (`Icons.person_outline_rounded` / `person_rounded`)
+  - `Admin` (`Icons.shield_outlined` / `shield_rounded`), only when `isAdmin`
 
   Below the branch content, the **mini player** (`features/audio/mini_player.dart`) while a track is loaded (hidden while the keyboard is open): 2 px progress bar, 40 px artwork (or a headphones icon), title and subtitle (one line each), play/pause (spinner while loading) and `Stop` (✕ → `AudioPlayerCubit.stop()`, removes it and the notification). Tapping it → `openContent(origin)`.
 
   The layout depends on width:
-  - compact (< 600) → bottom `NavigationBar`
-  - medium (600–839) → `NavigationRail` with labels
-  - expanded+ (≥ 840) → extended rail
+  - compact (< 600) → bottom `NavigationBar` with a hairline above it
+  - medium (600–839) → `NavigationRail` with labels, headed by the WPA mark (sage book tile)
+  - expanded+ (≥ 840) → extended rail, headed by the mark plus `WPA` / `BIBLE ENGAGEMENT`. A `«` icon button (tooltip `Collapse menu`) at its foot collapses it to the medium rail (the mark alone, labels under the icons), animating its width; `»` (tooltip `Expand menu`) at the foot of the collapsed rail extends it again. Both sit in line with the destination icons, with no label. The choice is kept while the window resizes (e.g. rotating the tablet) but not across app launches. Medium rails have no such control.
 
-  Styling comes from the theme:
-  - selected: `wpaBlue@60%`, 11/600
-  - unselected: `grey[500]`, 10/400
-  - no indicator
+  Styling comes from the theme: paper background; selected destination sage (12/600 label) on a `sageSoft` rounded indicator; unselected `inkFaint`.
 
-  Selected destination: branch 0 → HOME, 1 → COMMUNITY, 2 → PROFILE, 3 → ADMIN. If the Admin branch is current but the user isn't an admin, HOME is selected.
+  Destination indices are the branch indices: 0 Home, 1 Community, 2 Profile, 3 Admin. If the Admin branch is current but the user isn't an admin, Home is selected. There is no Give destination: giving is the [Give card](#give-card) on Engage home.
 - **User actions → methods:**
-  - HOME / COMMUNITY / PROFILE / ADMIN → `onSelectBranch`. Each branch keeps its own stack.
+  - Home / Community / Profile / Admin → `onSelectBranch`. Each branch keeps its own stack.
   - Re-tapping the current destination returns to that branch's root (`initialLocation: true`).
-  - `GIVE` → `openExternal(links.giveLink, or kWpaGiveUrl if missing or links not loaded)`. The branch doesn't change. If the link can't be opened → toast `Error opening page`.
   - Android back: `PopScope(canPop: false)` wraps the shell. Routes inside the branch pop; at a branch root nothing happens, so the app never exits with back.
 - **Permissions/visibility rules:**
-  - The ADMIN destination appears iff `AuthenticationState.isAdmin`.
+  - The Admin destination appears iff `AuthenticationState.isAdmin`.
   - Every `/admin` path is redirected to `/engage` for non-admins (`RedirectPolicy._authorised`).
 - **Navigation out:** branch switches; deep links (see [map](#deep-link--screen-map)).
 - **Side effects:** a `BlocListener<NotificationsCubit>` (`listenWhen: b.latest != null && a.id != b.id`) shows the [Foreground push banner](#foreground-push-banner). It only works while the shell is mounted.
-- **Responsive notes:** bar → rail → extended rail via `AdaptiveShell`. No drawer.
+- **Responsive notes:** bar → rail → extended rail (collapsible) via `AdaptiveShell`. No drawer.
 
 ---
 
@@ -211,26 +204,28 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 All routes below are children of `/engage` in branch 0. Each builds its own cubit(s) from its path and query params. No Engage-wide providers remain: the old `EngagePage` blocs are gone, and Fixed (B7) means there is now one Bible-series state holder per route scope.
 
 ### Engage home
-- **Route:** `/engage` (`Paths.engage`, `Routes.engage`). Root of branch 0. `ScreenRegistry.engageHome()` → `BlocProvider(EngageHomeCubit(...)..load())` + `EngageHomePage`.
+- **Route:** `/engage` (`Paths.engage`, `Routes.engage`). Root of branch 0. `ScreenRegistry.engageHome()` → `MultiBlocProvider(EngageHomeCubit(...)..load(), FeaturedContentCubit(...)..load())` + `EngageHomePage(fallbackGiveUrl: kWpaGiveUrl)`.
 - **Entry points:**
-  - the HOME destination, re-tapping HOME, and the landing page after sign-in
+  - the Home destination, re-tapping Home, and the landing page after sign-in
   - the fallback for admin deep links opened by non-admins
   - the fallback for incomplete notification payloads
   - back from screens that were opened by a deep link
-- **Inputs:** none.
+- **Inputs:** `fallbackGiveUrl` = `kWpaGiveUrl` (`https://www.canadahelps.org/en/dne/15479`), for the Give card.
 - **State holder(s):** `EngageHomeCubit` (route scope). It is the **only** series state on the home screen (Fixed B7: replaces the app-scope, Engage-scope and home-scope `BibleSeriesBloc`s). `EngageHomeState` has:
   - `status`: decides the layout. It stays loading until `hasActiveBibleSeries()` resolves; an error there counts as "no active series".
   - `firstName`: from `ISession`
+  - `dayPart`: `DayPart.morning` before 12:00, `evening` from 12:00 (`dayPartOf`, from the cubit's clock). Set on every load and refresh, so it doesn't change while the screen stays open.
   - `hasActiveSeries`
   - `seriesStatus`, `series`, `seriesError`. When a series is active this is up to 15 active series (`activeSeriesLimit`); otherwise up to 3 past series (`pastSeriesLimit`).
   - `seriesProgress`: int 0–100, from the achievements stream
-  - `mediaStatus`, `media`, `mediaError`
   - getter `currentSeries` (the first series when one is active)
+  - `FeaturedContentCubit` (route scope: everything featured now). `FeaturedContentState{status, items: List<FeaturedContent>, errorMessage}` (items are kept when a refresh fails); `scriptureFor(item)` is the `ScriptureCubit` (source `FeaturedContentScripture`) that reads that item's passage, created when it loads.
+  - App scope: `LinksCubit` (`LinksState{status, links: AppLinks{giveLink, …}, errorMessage}`), read by the Give card when tapped.
 - **States → what is shown:**
   - `status.isLoading` → `LoadingState`
   - otherwise a pull-to-refresh `ListView` with these sections in order:
-    1. `PageHeading` `Hello, <firstName>!` (`headlineLarge`)
-    2. if `hasActiveSeries`: the [Current series card](#current-series-card); otherwise the [Past Bible Series carousel](#past-bible-series-carousel)
+    1. `PageHeading` `Good morning, <firstName>!` before noon, `Good evening, <firstName>!` from noon (local time, `EngageHomeState.dayPart`). With an empty first name: `Good morning!` / `Good evening!`. (`headlineLarge`)
+    2. if `hasActiveSeries`: the [Current series card](#current-series-card) (with the Pray & celebrate cards beside it on tablets), then [Featured](#featured-section); otherwise the Pray & celebrate shortcuts (3 and 4), then Featured, then the [Past Bible Series carousel](#past-bible-series-carousel)
     3. **Prayer Requests** shortcuts (`CommunityShortcuts.prayerRequests`, `grey.shade100` background):
        - section title `Prayer Requests`
        - a row of tiles, height 50 scaled by text scale:
@@ -238,24 +233,38 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
          - `VIEW MY` / `REQUESTS` (flex 2)
          - a round `+` (flex 1, `black38`, add icon 40 in `grey.shade100`, semantics label `Prayer Request`)
     4. **Testimonies** shortcuts: title `Testimonies`; tiles `VIEW ALL` / `TESTIMONIES`, `VIEW MY` / `TESTIMONIES`, `+` (semantics label `Testimony`)
-    5. **Media**: `SectionHeader` `Media`, then:
-       - `mediaStatus == failure` → left-aligned `ErrorState(mediaError)`, i.e. `Unable to load media`
-       - loading/initial → 3 grey placeholders (150×75)
-       - success → a horizontal list of tiles, 150 wide: thumbnail 75 high (radius 15), `platform` (`labelLarge`, 1 line), `description` (`bodyMedium`, 1 line, ellipsis)
-       - an empty list shows an empty strip with no copy
+    5. the **Give card** (`GiveCard`, `widgets/give_card.dart`): a small white card with an amber `Icons.volunteer_activism_outlined` tile, `Give` (`titleLarge`), `Support the ministry with a gift.` (`bodySmall`) and an `Icons.open_in_new_rounded` hint. Full width on every layout.
+  - There is no media section (removed with the `media` feature).
   - **Not present** (checked against spec §4.2):
     - The recent prayer-request and testimony lists don't exist. Fixed (B8): the unused fetch was removed, which matches the old visible behaviour.
     - There is no forum entry on home. The forum is only reachable from Bible series detail → `Discussion`.
 - **User actions → methods / navigation:**
-  - pull to refresh → `refresh()` (same as `load()`): re-reads first name, active flag, series and media, and restarts the achievements watch
+  - pull to refresh → `refresh()` (same as `load()`): re-reads first name, active flag and series, and restarts the achievements watch; and `FeaturedContentCubit.load()` (an item's reader is kept while its passage is unchanged)
   - `VIEW ALL` → `openPrayerRequests(tab: PostsTab.all)` → `/engage/prayer-requests`
   - `VIEW MY` → `openPrayerRequests(tab: PostsTab.mine)` → `/engage/prayer-requests?tab=mine`
   - prayer `+` → `showNewPostForm(context, PostCopy.prayerRequests)` ([form](#new-prayer-request--new-testimony-form-overlay))
   - the testimony tiles do the same with `openTestimonies(...)` and `PostCopy.testimonies`
-  - media tile → `openExternal(link, inAppWebView: true)`. On failure → toast `Error opening page`.
+  - <a id="give-card"></a>**Give card** → `openExternal(links.giveLink, or fallbackGiveUrl if it is missing or unparsable)`, outside the app. If the link can't be opened → toast `Error opening page`. (This replaces the old Give shell destination.)
 - **Permissions/visibility:** —
 - **Side effects:** none besides loading.
-- **Responsive notes:** a vertical feed of sections. Past series and media are horizontal carousels, which could become grids on wide screens. Shortcut and carousel heights scale with the text scale factor.
+- **Responsive notes:** a vertical feed of sections. Past series are a horizontal carousel, which could become a grid on wide screens. Shortcut and carousel heights scale with the text scale factor.
+
+#### Featured section
+- Widgets: `FeaturedContentSection` (`engage/widgets/featured_content_section.dart`) → a `FeaturedContentCard` per item (`engage/widgets/featured_content_cards.dart`), each with its item's `ScriptureCubit` provided below it.
+- Hidden entirely (no header, no space) while loading, when nothing is featured now, or when it fails to load.
+- Otherwise `SectionHeader(eyebrow: 'A moment to pause')`, titled `Featured verse` or `Pastor's encouragement` for a single item, else `Featured`; then:
+  - one item: its card, full width;
+  - several: a horizontal **carousel** that snaps card by card. Phones show one card with the next peeking in (28 px); from 640 px of width two cards sit side by side. Every card is as tall as the tallest, with the reference and Save at its foot. Below, a dot per position (the current one a longer sage pill); no dots when every card fits.
+- **Featured verse card** (`FeaturedVerseCard`): a `sagePale` card with a `sageLine` border (no shadow):
+  - a large pale `“` in the top-right corner (decorative)
+  - the passage's verses as one text without verse numbers (serif 22, at most 4 lines, ellipsis), in the version the reader resolves (preferred, else the running series', else KJV); two placeholder bars while it loads; nothing if it fails
+  - the note (`bodyMedium`, `inkSoft`, at most 2 lines), if any
+- **Pastor's encouragement card** (`PastorsEncouragementCard`): an `amberPale` card with an `amberLine` border (no shadow):
+  - `PastorByline`: the pastor's avatar (photo or initials, `amberLine` ring) beside `PASTOR'S ENCOURAGEMENT` (amber eyebrow) over their name; just the eyebrow when the pastor is unknown
+  - the title (`headlineSmall`, at most 2 lines), then the message (`bodyMedium`, `inkSoft`, at most 3 lines)
+- Both cards end with the reference as an eyebrow (sage) and the **Save** button: white `+ Save`, or sage `✓ Saved` when every verse of the passage is saved for this item; hidden until the passage loads.
+- Tap a card → `openFeaturedContent(item.id)` → `/engage/featured/<id>`.
+- **Save** → `ScriptureCubit.toggleSaveAll()`: saves the whole passage as one saved verse (toast `Saved <reference>`), or removes every saved verse of this item that overlaps it (toast `Removed from saved`). If one of those has a note → `showConfirmDialog('Remove saved verses', 'Your note on <references> will be deleted too.', destructive)` first. Errors: `Unable to save verses` / `Unable to remove saved verses`.
 
 #### Current series card
 - Shown when `hasActiveSeries`. Widgets: `CurrentSeriesSection` → `CurrentSeriesCard`.
@@ -322,15 +331,19 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
         - month `JAN…DEC` (`labelLarge`)
         - day `dd` (`headlineLarge`)
         - the status icon: `Icons.done` if completed, `Icons.edit` if draft, otherwise blank
-    - **Day contents**: a `TabBarView` with, for each day, a list of `ContentRow`s (each in a `ContentConstraint`):
+    - **Day contents** (`_DayBody`: day intro, `ContentRow`s, `DayCompletionNote`). Tablets: a `TabBarView` with one scrolling page per day. Phones: only the selected day, inside the page's single scroll (see Scrolling below). Each `ContentRow`:
       - box: `grey.shade100`, radius 8, min height 60 (scaled)
       - content type label (`titleLarge`, e.g. `READ`)
       - `Icons.play_arrow_outlined` when `AudioPlayerCubit.state.isPlayingContent(contentId)`
       - status icon (size 18)
+    - **Scrolling (phones):** one `CustomScrollView` holds the hero, the day tabs and the selected day, so the page scrolls as one and stops once the last card is on screen (it doesn't scroll at all when the day fits). Back and `Discussion` are pinned above it (`_PinnedActions`):
+      - while the hero is under them, they sit in the hero's top corner on a see-through bar, and touches on the bar's empty space reach the scroll;
+      - once the hero's bottom edge passes under the bar, the bar turns `paper` with a `line` hairline and blocks touches, the back button becomes `outlined`, `Discussion` gets a border, and both move to the page gutter.
+    - **Scrolling (tablets):** the hero, with back and `Discussion`, stays fixed in the left column; the day tabs stay fixed and only the day's cards scroll.
 - **User actions → methods / navigation:**
   - back → `Navigator.maybePop`
   - `Discussion` → `openForum(series.id)`. The series id is the forum id.
-  - tap a day → switch tab
+  - tap a day, or swipe sideways on the day's content (phones: a fling over 300 px/s; tablets: the `TabBarView`) → switch day
   - content row → `openContent(seriesId, contentId, contentType: seriesContentType)` → `/engage/series/<id>/content/<cid>?type=READ`. When the user returns, the row's status has already been updated through `CompletionChanged`.
 - **Permissions/visibility:** day colour rules live in `dayStatusFor()` (`domain/bible_series/progress.dart`):
   - completed if any content of the day is completed
@@ -340,10 +353,10 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
 - **Validation & messages:** —
 - **Navigation out:** Forum, Series content detail.
 - **Side effects:** `bible_series_viewed` is logged at the start of `load()`, when the route's cubit is created. It is logged even if loading fails.
-- **Responsive notes:** the hero height is a fraction of the *screen* height. This page is the detail of All Bible series and the list for Content detail. On wide screens the day strip and the content list could be split.
+- **Responsive notes:** the hero height is a fraction of the *screen* height. This page is the detail of All Bible series and the list for Content detail. On wide screens they are split: hero on the left, day strip and cards on the right.
 
 ### Series content detail
-- **Route:** `/engage/series/:seriesId/content/:contentId`, with optional query `type` (`Paths.content`, helper `ContentRoute(seriesId:, contentId:, contentType:)`). Branch 0. `ScreenRegistry.contentDetail(route)` → `MultiBlocProvider(ContentDetailCubit(bibleSeriesId:, contentId:, ...)..load(), ScriptureCubit(bibleSeriesId:, contentId:, ...))` + `ContentDetailPage(contentType: route.contentType ?? '')`. The page calls `ScriptureCubit.load(content.scripturePassageIds)` when the content has loaded.
+- **Route:** `/engage/series/:seriesId/content/:contentId`, with optional query `type` (`Paths.content`, helper `ContentRoute(seriesId:, contentId:, contentType:)`). Branch 0. `ScreenRegistry.contentDetail(route)` → `MultiBlocProvider(ContentDetailCubit(bibleSeriesId:, contentId:, ...)..load(), ScriptureCubit(source: SeriesDayScripture(seriesId:, contentId:), ...))` + `ContentDetailPage(contentType: route.contentType ?? '')`. The page calls `ScriptureCubit.load(content.scripturePassageIds)` when the content has loaded.
 - **Entry points:** a content row on Bible series detail.
 - **Inputs:**
   - `seriesId`, `contentId` (path, required)
@@ -402,6 +415,24 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - Firestore completion/response writes; Storage uploads and deletes
 - **Note:** content with an image body but no question body is not "response possible". Completing it doesn't check for an image, and leaving it doesn't save a draft. This was the same before the refactor.
 - **Responsive notes:** a reading column with max width 720. It is the detail of Bible series detail.
+
+### Featured content
+- **Route:** `/engage/featured/:featuredId` (`Paths.featuredContent`, helper `FeaturedContentRoute(featuredId:)`). Branch 0. `ScreenRegistry.featuredContent(route)` → `BlocProvider(FeaturedContentDetailCubit(featuredId: route.featuredId, ...)..load())` + `FeaturedContentPage`.
+- **Entry points:** a card of the home [Featured section](#featured-section); **Open reading** on a verse saved from featured content (My Notes). Works for items no longer featured.
+- **Inputs:** `featuredId` (path).
+- **State holder(s):** `FeaturedContentDetailCubit` (`FeaturedContentDetailState{status, content: FeaturedContent?, errorMessage}`), and its `ScriptureCubit` (source `FeaturedContentScripture(featuredContentId:)`), provided to the page once the item loads. The reader works exactly as on a series day, except:
+  - the version without a preference is the running series' `scripture_bible_id`, else KJV (`kFallbackBibleId`); the version picker's "Series version" row appears only when a series is running;
+  - saved verses are this item's (`featured_content_id`), and new ones are saved to it.
+- **States → what is shown:**
+  - loading → `AppHeader('Featured')` + `LoadingState`
+  - failure → `AppHeader` + `ErrorState(errorMessage)` with Retry (`This is no longer available` for a missing item)
+  - loaded, one reading column (max 720):
+    - a **featured verse**: `AppHeader(eyebrow: 'A moment to pause', title: 'Featured verse', small)`; the passage in the Bible reader (`ScriptureBodyView`: BIBLE READER toolbar with the version pill, the tap hint, the passage with verse numbers, highlights and note icons, copyright); then the note, if any, in a `sagePale` card under the eyebrow `Note` (selectable text)
+    - a **pastor's encouragement**: `AppHeader(eyebrow: "Pastor's encouragement", title: <title>, small)`; the pastor's avatar (44) and name, if known; the full message (serif 19, selectable); then the passage in the Bible reader
+    - `VerseActionBar` at the bottom while verses are selected (Note, Save/Unsave, Compare, Copy)
+- **User actions:** as in the reader of [Series content detail](#series-content-detail): tap verses to select, version pill → picker, Note / Save / Compare / Copy, tap a note icon to open the note. Back (header or system) first clears a selection, then pops.
+- **Side effects:** reader toasts (`Saved <reference>`, `Note saved`, …). Saves here and on the home card update each other (`SavedVerseChanged` / `SavedVerseDeleted`).
+- **Responsive notes:** the same centred reading column on every width.
 
 ### Prayer requests
 One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies. All copy that differs between them comes from `PostCopy` (`features/community_posts/post_copy.dart`).
@@ -556,10 +587,11 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
     - right-aligned `Icons.comment` + `<n> Comments` (`bodySmall`; plural even for 1)
 - **User actions → methods:**
   - back → `maybePop`
-  - `+` → [thread form](#thread-form-overlay) with `onSave: cubit.createThread`. `createThread(title)`:
+  - `+` → [thread form](#thread-form-overlay); its `onSave(title, comment)` calls `cubit.createThread(title, comment: comment)`:
     - no user → snackbar `You must be signed in to create a thread.`
-    - otherwise the thread is created and **auto-followed** (bell shown, `ThreadFollowChanged` emitted)
-    - errors → snackbar with `userMessageFor` text
+    - otherwise the thread is created, then the first comment is added (when the trimmed comment is not blank), then the thread is **auto-followed** (bell shown, `ThreadFollowChanged` emitted)
+    - the comment fails → the thread stays; snackbar `Your thread was posted, but its first comment wasn't. Open the thread to add it.`
+    - other errors → snackbar with `userMessageFor` text
   - card → `openThread(forumId:, threadId:)`
 - **Permissions/visibility:** hidden threads are listed for everyone. The repository doesn't filter them (unchanged behaviour), and the hidden marker is also shown to everyone. **[DEFECT]** inconsistency: `ForumState.isAdmin` is documented as "Admins see the hidden-thread marker" but nothing uses it for that. See [Open issues](#open-issues-summary).
 - **Navigation out:** Thread detail.
@@ -567,13 +599,13 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
 - **Responsive notes:** the list pane of the forum list/detail pair.
 
 ### Thread form (overlay)
-- **Presentation:** `showThreadForm(context, {initialTitle, saveLabel = 'POST', onSave})` (`features/forum/thread_form.dart`) → `showOverlayForm`. It is the same `OverlayFormCard` visual as the new-post form.
+- **Presentation:** `showThreadForm(context, {initialTitle, saveLabel = 'POST', required ThreadFormSave onSave})` (`features/forum/thread_form.dart`) → `showOverlayForm`. It is the same `OverlayFormCard` visual as the new-post form.
 - **Entry points:** Forum `+` (create, `POST`); Thread detail menu `EDIT THREAD` (`SAVE`, prefilled with the current title).
-- **Inputs:** `initialTitle?`, `saveLabel` (`POST` | `SAVE`), `onSave(String)`.
-- **State holder(s):** none. `ThreadForm` is a `StatefulWidget` that keeps only a `TextEditingController`, which is purely visual state. Submission goes to `ForumCubit.createThread` or `ThreadCubit.updateTitle`.
-- **States → what is shown:** an autofocused multiline field (hint `Thread Title`) and the buttons `CANCEL` / `POST`|`SAVE`. The save button is disabled while the trimmed text is empty.
-- **User actions:** save → closes the overlay, then `onSave(text)` with the **raw** (untrimmed) text. Cancel or backdrop → close.
-- **Validation & messages:** non-blank required; no other rule.
+- **Inputs:** `initialTitle?`, `saveLabel` (`POST` | `SAVE`), `onSave(String title, String comment)` (`ThreadFormSave`).
+- **State holder(s):** none. `ThreadForm` is a `StatefulWidget` that keeps only its `TextEditingController`s, which are purely visual state. Submission goes to `ForumCubit.createThread` or `ThreadCubit.updateTitle`.
+- **States → what is shown:** an autofocused multiline field (hint `Thread Title`) with a `n/120` counter under it; for a new thread only, a second field (hint `First comment (optional)`, 3 to 8 lines, sentence capitalisation, at most 2000 characters like any comment, with the counter only in the last 200); and the buttons `CANCEL` / `POST`|`SAVE`. Typing stops at 120 characters (`kMaxThreadTitleLength`). The save button is disabled while the trimmed text is empty or longer than 120 characters (an older, longer title being edited shows the field in error until shortened).
+- **User actions:** save → closes the overlay, then `onSave(title, comment)` with the **raw** (untrimmed) title and comment (`''` when editing). Cancel or backdrop → close.
+- **Validation & messages:** a non-blank title of at most 120 characters is required; the first comment is optional.
 - Fixed (B12): the `dispose` signature is correct; no focus calls happen in `build()`.
 
 ### Thread detail
@@ -621,7 +653,7 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
     - if `canComment` → `CommentInputArea`, pinned and max 720 wide:
       - `Replying to <name>` banner (`grey.shade100`, ✕ → `cancelReply()`)
       - `Editing Comment` banner (orange@10%, border orange@30%, bold `orange[800]` text; ✕ → `cancelEdit()` + clears the field + unfocuses)
-      - a rounded `TextField` (radius 20; `grey.shade300` border, black when focused) with hint `Edit your comment...` while editing, otherwise `Write a comment...`, plus a send `IconButton`
+      - a rounded `TextField` (radius 20; `grey.shade300` border, black when focused) with hint `Edit your comment...` while editing, otherwise `Write a comment...`, plus a send `IconButton`. Typing stops at 2000 characters (`kMaxCommentLength`). From 1800 characters a `n/2000` counter shows under the field (in its own row, so the send button stays level with the field), red when over the limit (only possible for an older comment being edited)
     - if frozen → `This thread is read-only.` (grey)
 - **User actions → methods:**
   - **Thread menu:**
@@ -636,7 +668,7 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
   - like / unlike → `toggleLike(comment)`. With no user → snackbar `You need to sign in to like comments`.
   - `Reply` → `startReply(comment)`: sets the reply target, cancels editing, and expands that parent. A listener focuses the input. The list does not scroll.
   - `Hide Replies` / `Show Replies` → `toggleReplies(commentId)`
-  - send → ignored if the text is empty. Otherwise the input is cleared and unfocused, then `submit(text)`: `updateComment` when editing, else `addComment` with `parentId = replyTo?.id`.
+  - send → ignored if the text is empty or over 2000 characters (`fitsInComment`; an older comment being edited must be shortened first). Otherwise the input is cleared and unfocused, then `submit(text)`: `updateComment` when editing, else `addComment` with `parentId = replyTo?.id`.
   - errors from any write → snackbar with `userMessageFor` text. Fixed: these used to be swallowed.
   - back → `maybePop`
 - **Permissions/visibility rules** (`domain/forum/policies.dart`, exposed through the cubit with `now` from the cubit's clock). Fixed (§7): these used to be decided in the widget.
@@ -663,7 +695,7 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
 
 ### Community
 - **Route:** `/community` (`Routes.community`) → `ScreenRegistry.community()` → `CommunityPage`.
-- **Entry points:** the COMMUNITY tab; notification `challengeGroupInvite`.
+- **Entry points:** the Community tab; notification `challengeGroupInvite`.
 - **State holder:** `CommunityCubit` (route scope, `..load()`). `CommunityState{userId, isAdmin, status, groups, errorMessage, invites, pendingInviteIds, message, messageKind, messageId, openGroupId, openGroupEffectId, discoverQuery, discoverStatus, publicGroups, discoverError, joiningIds}`; `inviteFor(group)`, `statusOf(group)` → `PublicGroupStatus{joinable, joining, joined, full}`.
 - **States → what is shown:** `PageHeading('Community')`, then the **Challenge Groups** section:
   - title, the muted line `Go through the series together. See how your group is doing and nudge anyone who could use encouragement.`, and the buttons `Create group` (`Icons.add`) and `Join with code` (`Icons.vpn_key_outlined`).
@@ -718,19 +750,11 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
 
 ---
 
-## Give
-
-### Give (no screen)
-- **Route:** none. `GIVE` is a shell destination that is an action, not a branch (`AppShell._branchFor[2] == null`).
-- **Behaviour:** see [Main shell](#main-shell-tabs). It opens `links.giveLink`, or `kWpaGiveUrl` as the fallback, externally. If that fails → toast `Error opening page`.
-
----
-
 ## Profile branch
 
 ### Profile
 - **Route:** `/profile` (`Paths.profile`, `Routes.profile`). Root of branch 1. `ScreenRegistry.profile()` → `BlocProvider(ProfileCubit(repository, session))` + `ProfilePage(appVersion: AppInfo.version)`.
-- **Entry points:** the PROFILE destination.
+- **Entry points:** the Profile destination.
 - **Inputs:** `appVersion` (constructor; from `AppInfo.version`).
 - **State holder(s):**
   - `ProfileCubit` (route scope). `ProfileState` has:
@@ -778,15 +802,15 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
 - **States → what is shown:** `AppHeader` `Notes & Saved Verses`, filter chips `All` / `With notes`, then:
   - loading → `LoadingState`
   - failure → the error message + **Retry** (`load`)
-  - success → one row per saved verse (each in a `ContentConstraint`): `bookmark` icon, `<reference>` (`titleSmall`; saved verses have no version), where it was saved `<series title> · Day <n>` (muted, one line; omitted when unknown), date (`DateFormats.shortDate`, `bodySmall`), and the note (if any) in a grey rounded box (4 lines). No verse text (it isn't stored, and the list makes no Bible API calls). Then a loading row while a page loads, or **Load more** while more pages exist (also loaded when scrolling within 200 px of the end). Empty: `No saved verses yet. Tap a verse while reading to save it or add a note.` (`No notes yet` with the filter).
+  - success → one row per saved verse (each in a `ContentConstraint`): `bookmark` icon, `<reference>` (`titleSmall`; saved verses have no version), where it was saved `<series title> · Day <n>`, or `Featured on home` for a featured verse or pastor's encouragement (muted, one line; omitted when unknown), date (`DateFormats.shortDate`, `bodySmall`), and the note (if any) in a grey rounded box (4 lines). No verse text (it isn't stored, and the list makes no Bible API calls). Then a loading row while a page loads, or **Load more** while more pages exist (also loaded when scrolling within 200 px of the end). Empty: `No saved verses yet. Tap a verse while reading to save it or add a note.` (`No notes yet` with the filter).
 - **User actions → methods:**
   - chip → `setFilter(filter)` (filters loaded items; it doesn't reload)
   - row → details sheet (follows changes to the saved verse while open): `bookmark` + `<reference>` + version button (`menu_book_outlined`, abbreviation of the version the text is in, or `Version`, `arrow_drop_down`) → the same **Version picker** as the reader (versions loaded once, when a saved verse is first opened; `Series version` row checked when there is no preference) → `selectBible(id | null)`: saved to `users/{uid}.preferred_bible_id`, published as `PreferredBibleChanged` (an open reader switches too), opened saved verses reload in it; save failure → error toast `Unable to save your Bible version`. Then `<series title> · Day <n>`, `Saved <date>`, the verses read from the Bible API in the user's version (`preferred_bible_id`, else the `scripture_bible_id` of the saved verse's series; `loadText(id)` → `texts[id]`: loading dots; failure → `Unable to load scripture` + **Retry**; loaded once per screen), the note (if any), then:
-    - **Open reading** → closes the sheet, `openContent(seriesId:, contentId:)` to the series day it was saved from (switches to the Engage tab; back returns here)
+    - **Open reading** → closes the sheet, `openContent(seriesId:, contentId:)` to the series day it was saved from, or `openFeaturedContent(id)` for a verse saved from featured content (switches to the Engage tab; back returns here)
     - **Add note** (no note) / **Edit note** (has a note) → the shared note editor (`NoteEditorSheet`, quoting the loaded verses) → `setNote(id, text)` on the same saved verse; with a note, its delete icon → confirm `Delete note` / `Delete this note? The verses stay saved.` → `setNote(id, null)`. The sheet stays open and shows the change.
     - **Remove** (red) → confirm `Remove saved verse` / `Remove <reference> from your saved verses?` (+ ` Your note will be deleted too.` when it has one) → `remove(id)`; the sheet closes on success
 - **Validation & messages:** toasts `Note saved`, `Note deleted`, `Removed from saved`; errors `Unable to save note`, `Unable to delete note`, `Unable to remove verse`, and the `userMessageFor` message when a further page fails.
-- **Navigation out:** pop → Profile; Open reading → Series content detail (Engage branch).
+- **Navigation out:** pop → Profile; Open reading → Series content detail or Featured content (Engage branch).
 - **Side effects:** Firestore reads of `users/{uid}/saved_verses` (`orderBy created_at desc`, paged), `note` updates and deletes. Changes emit `SavedVerseChanged` / `SavedVerseDeleted`, so an open content screen updates its highlights and note icons; saves and notes made while reading appear here the same way.
 
 ### Notification settings
@@ -829,7 +853,7 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
 
 ### Admin home
 - **Route:** `/admin` (`Paths.admin`, `Routes.admin`). Root of branch 2. `ScreenRegistry.adminHome()` → `AdminHomePage` (no cubit).
-- **Entry points:** the ADMIN destination (admins only).
+- **Entry points:** the Admin destination (admins only).
 - **Inputs:** none.
 - **State holder(s):** none.
 - **States → what is shown:** `PageHeading` `Admin Panel`, then a `Wrap` of three `AdminTile`s (white, radius 15, shadow, width 150, min height 125, icon 50, label `titleSmall`):
@@ -855,7 +879,7 @@ One generic screen, `AdminQueuePage<T, C extends AdminQueueCubit<T>>` (`features
 - **States → what is shown:**
   - `status.isLoading` (only when there are no items yet) → `Scaffold(LoadingState)`, with no header
   - otherwise a pull-to-refresh column: `AppHeader` (back + title), then a list of `AdminQueueCard`s (`AppCard`, each in a `ContentConstraint`). Each card has the item widget plus a red `Icons.cancel` (40, `error@80%`, tooltip `Reject`) and a green `Icons.check_circle_rounded` (40, `success@80%`, tooltip `Approve`).
-  - empty → the header only (no copy)
+  - empty → `All caught up.` / `There are no pending items in this queue.` (redesign; it used to show no copy)
   - failure → error toast with `userMessageFor` text; the list stays as it was
 - **User actions → methods:**
   - pull → `load()`. Fixed (B6): each page reloads its own queue.
@@ -875,17 +899,17 @@ One generic screen, `AdminQueuePage<T, C extends AdminQueueCubit<T>>` (`features
 - **Presentation:** `showNotificationBanner()` (`features/shell/in_app_notification_banner.dart`):
   - a `showGeneralDialog` with a transparent, dismissible barrier (label `Dismiss`), 400 ms slide-down, `easeOutCubic`
   - inside: `InAppNotificationBanner`, top-aligned in a `SafeArea`, max width 600
-  - the banner is a white card (radius 16, black@10% shadow) with the title (`titleMedium`), ✕ (`grey[400]`), the body (`bodyMedium`) and a blue pill `VIEW` (`wpaBlue@80%`)
+  - the banner is a white card (radius 20, hairline border, raised shadow, max width 560) with a bell icon tile, the title (`titleMedium`), ✕ (tooltip `Dismiss`), the body (muted) and a sage `PillButton` `VIEW`
 - **Copy:** title = `notification.title`, body = `notification.body`. Mapped by `bannerNotification()` (`lib/app/router/deep_links.dart`) with the pre-refactor fallbacks: title `Notification`, body `New notification received`; data-only messages use `data['title']`.
 - **Actions:**
   - ✕, a tap outside, or a swipe up (velocity < −100) → dismiss
   - `VIEW` → dismiss, then `context.navigator.openNotification(data)` (see the [deep-link map](#deep-link--screen-map))
 
 ### Toasts
-- **API:** `AppToast.info(context, msg)` (`AppColors.success@90%`) and `AppToast.error(context, msg)` (red@90%).
-- **Visual:** a pill (radius 25, padding 12) with white `labelLarge` text, inserted into the **root** overlay. It sits 50 px + bottom safe area from the bottom, lasts 3 s, and ignores pointer events.
+- **API:** `AppToast.info(context, msg)` (`sageDark`) and `AppToast.error(context, msg)` (`AppColors.error`).
+- **Visual:** a rounded card (radius 14, max width 480, soft shadow) with white `labelLarge` text, inserted into the **root** overlay. It sits 96 px + bottom safe area from the bottom (above the navigation bar), lasts 3 s, and ignores pointer events.
 - **Messages in use:**
-  - `Error opening page` (any external link or `mailto`, media tile, GIVE)
+  - `Error opening page` (any external link or `mailto`, the Give card)
   - post forms: `Prayer Request Submitted`, `Testimony Submitted` (info); `Unable to add prayer request.`, `Unable to add testimony.`
   - post lists:
     - info: `Prayer Request has been reported`, `Testimony has been reported`
@@ -896,18 +920,18 @@ One generic screen, `AdminQueuePage<T, C extends AdminQueueCubit<T>>` (`features
   - admin queue errors (`userMessageFor`)
 
 ### Snackbars
-- **API:** `showSnack(context, msg)`, a Material `SnackBar` with fixed behaviour, **4 s** for every message. The old follow/unfollow messages lasted 1 s.
+- **API:** `showSnack(context, msg)`, a Material `SnackBar` (floating, `sageDark`, radius 12), **4 s** for every message. The old follow/unfollow messages lasted 1 s.
 - **Used by the forum screens only:**
-  - Forum: `You must be signed in to create a thread.`, plus create errors
+  - Forum: `You must be signed in to create a thread.`, `Your thread was posted, but its first comment wasn't. Open the thread to add it.`, plus create errors
   - Thread detail: `Thread followed`, `Thread unfollowed`, `Unable to follow thread`, `Unable to unfollow thread`, `Reported`, `You need to sign in to like comments`, plus write errors (`userMessageFor`)
 
 ### Loader
-- `LoadingState` (`design_system/components/states.dart`): three 10 px dots in `wpaBlue` at 100/80/60% alpha, bouncing on a 1 s cycle, with semantics `Loading`.
+- `LoadingState` (`design_system/components/states.dart`): three 9 px sage dots at 100/70/45% alpha, bouncing on a 1.1 s cycle, with semantics `Loading`.
 - Used by: splash, auth while submitting, Engage home, All Bible series, post lists, admin queues.
 - Forum and Thread detail use a `CircularProgressIndicator` instead. Bible series detail uses grey placeholders. Content detail shows nothing while loading.
 
 ### Dialogs (catalogue)
-All dialogs are Material `AlertDialog`s from `design_system/components/app_dialogs.dart` (`showMessageDialog`, `showConfirmDialog`): white, radius 16, title `titleMedium`, content `bodyMedium`, `PillButton` actions (min 90×30, radius 16).
+All dialogs are Material `AlertDialog`s from `design_system/components/app_dialogs.dart` (`showMessageDialog`, `showConfirmDialog`): paper background, radius 26, max width 440, serif title (23/600), muted body, `PillButton` actions (min 84×40, radius 12). `showConfirmDialog(destructive: true)` paints the confirm button red (used for delete / remove / leave).
 
 | Title | Body | Buttons | Where |
 |---|---|---|---|
@@ -971,6 +995,7 @@ Every path is in `Paths`/`Routes` and the typed helpers in `lib/app/router/route
 | `/engage/series` | `Routes.allSeries` | 0 | `allBibleSeries()` → `AllBibleSeriesPage` | `AllBibleSeriesCubit` | — |
 | `/engage/series/:seriesId` | `BibleSeriesRoute(seriesId:)` | 0 | `bibleSeriesDetail(r)` → `BibleSeriesDetailPage` | `BibleSeriesDetailCubit` | path `seriesId` |
 | `/engage/series/:seriesId/content/:contentId` | `ContentRoute(seriesId:, contentId:, contentType:)` | 0 | `contentDetail(r)` → `ContentDetailPage(contentType:)` | `ContentDetailCubit` | path `seriesId`, `contentId`; query `type?` |
+| `/engage/featured/:featuredId` | `FeaturedContentRoute(featuredId:)` | 0 | `featuredContent(r)` → `FeaturedContentPage` | `FeaturedContentDetailCubit` (+ its `ScriptureCubit`) | path `featuredId` |
 | `/engage/forums/:forumId` | `ForumRoute(forumId:)` | 0 | `forum(r)` → `ForumPage` | `ForumCubit` | path `forumId` |
 | `/engage/forums/:forumId/threads/:threadId` | `ThreadDetailRoute(forumId:, threadId:, focusCommentId:)` | 0 | `threadDetail(r)` → `ThreadDetailPage(focusCommentId:)` | `ThreadCubit` | path `forumId`, `threadId`; query `comment?` |
 | `/engage/prayer-requests` | `PrayerRequestsRoute(tab:)` | 0 | `prayerRequests(r)` → `PostsPage<PrayerRequest>` | `AllPrayerRequestsCubit`, `MyPrayerRequestsCubit`, `MyAnsweredPrayerRequestsCubit` | query `tab?` = `mine`\|`closed` (absent = all) |
@@ -1105,7 +1130,7 @@ Still present and relevant to a UI rebuild:
 1. The hidden-thread marker is shown to everyone. `ForumState.isAdmin` says it is for admins but is unused for that, and hidden threads are not filtered (unchanged behaviour).
 2. The Forum header always reads `Forum`. The loaded `ForumState.forum.title` is not displayed.
 3. Admin queue actions are optimistic and never put a failed item back.
-4. Bible series detail in the failure state has no back button.
+4. ~~Bible series detail in the failure state has no back button.~~ Fixed in the redesign: the failure state has a back button.
 5. Copy that is still inconsistent or has typos (kept on purpose):
    - the tile says `Testimony Approval` but the screen says `Testimony Request Approval`
    - `uplaod`
@@ -1116,39 +1141,28 @@ Still present and relevant to a UI rebuild:
 
 ## Appendix — Styles (theme roles and tokens)
 
-`TextFactory` and `LayoutFactory` are gone. Styles now come from:
-- **`Theme.of(context).textTheme`**, also available as `context.text`. Defined in `lib/presentation/design_system/theme.dart` (Material 3, seeded from `wpaBlue`, Montserrat, sizes respect the user's text scale).
-- **`AppTextStyles`**, a `ThemeExtension` available as `context.textStyles`, for styles with no M3 role: `input`, `muted`, `link`, `hint`, `verseNumber`, `authButton`.
-- **Tokens** in `lib/presentation/design_system/tokens.dart`: `AppColors`, `AppSpacing`, `AppRadii`, `AppDurations`, `AppSizes`, `AppAssets`.
-- **Components** in `lib/presentation/design_system/components/`: `AppHeader`, `PageHeading`, `SectionHeader`, `AppCard`, `PlaceholderBox`, `AppAvatar`, `AppNetworkImage`, `PillButton`, `AddCircleButton`, `OverlayFormCard`, `SettingsRow`, `SwitchRow`, `LabeledDivider`, `LoadingState`, `EmptyState`, `ErrorState`.
+The November 2026 redesign follows the Figma file *Modernize Bible Engagement App* (export in `references/`): a "sage & paper" palette, **DM Sans** for UI text and **Newsreader** (serif) for display, headings and scripture. Both fonts are bundled under `assets/fonts/` (SIL OFL 1.1). Styles come from:
+- **`Theme.of(context).textTheme`**, also available as `context.text`. Defined in `lib/presentation/design_system/theme.dart` (Material 3, seeded from `AppColors.sage`; sizes respect the user's text scale).
+- **`AppTextStyles`**, a `ThemeExtension` available as `context.textStyles`: `input`, `muted`, `link`, `hint`, `verseNumber`, `authButton`, `eyebrow` (upper-case tracked sage label), `reading` (scripture), `quote` (post bodies), `stat` (big serif numbers), `buttonSmall`. `AppTextStyles.of` falls back to the defaults when the ambient theme has no extension.
+- **Tokens** in `lib/presentation/design_system/tokens.dart`: `AppColors` (`ink`, `inkSoft`, `inkFaint`, `paper`, `surface`, `sage`, `sageDark`, `sageSoft`, `sagePale`, `amber`, `amberPale`, `line`, …), `AppShadows` (`soft`, `raised`), `AppSpacing` (incl. page gutters 20 / 32 / 40 and `columnGap`), `AppRadii`, `AppDurations`, `AppSizes`, `AppAssets`.
+- **Components** in `lib/presentation/design_system/components/`: `AppHeader` (round back button, centred eyebrow + serif title, hairline), `PageHeading` (eyebrow + large serif title), `SectionHeader` (eyebrow + serif section title), `Eyebrow`, `AppCard` (white, hairline, radius 20, optional accent stripe), `HeroCard` (dark sage gradient), `IconTile`, `StatusBadge`, `AppProgressBar` (optional target marker), `PlaceholderBox`, `AppAvatar` (initials fallback), `FacePile`, `AppNetworkImage`, `PrimaryButton` (52 px CTA with icon tile), `SoftButton`, `LinkButton`, `CircleIconButton`, `PillButton`, `AddCircleButton`, `OverlayFormCard`, `SettingsRow`, `RowGroup`, `SwitchRow`, `LabeledDivider`, `PillTabBar`, `SegmentedTabs`, `LoadingState`, `EmptyState`, `ErrorState` (optional Retry), and the layout helpers `PageScrollView`, `TwoColumn`, `AdaptiveWrapGrid`, `context.pageGutter`, `kPageMaxWidth` (1080), `kReadingMaxWidth` (720).
 
-The mapping from old `TextFactory` methods to theme roles belongs in `docs/ui/UI_REBUILD_GUIDE.md`. Role sizes in the current theme:
-
-| Role | Size / weight |
+| Role | Font, size / weight |
 |---|---|
-| `headlineLarge` | 30/700 |
-| `headlineSmall` | 24/700 |
-| `titleLarge` | 18/700 |
-| `titleMedium` | 16/600 |
-| `titleSmall` | 14/600 |
-| `labelLarge` | 14/600 black87 |
-| `labelMedium` | 13/600 |
-| `labelSmall` | 10/400 |
-| `bodyLarge` | 16/400 |
-| `bodyMedium` | 14/400 |
-| `bodySmall` | 12/400 |
+| `displayLarge` / `displayMedium` / `displaySmall` | Newsreader 44 / 38 / 34, 600 |
+| `headlineLarge` | Newsreader 32/600 (page titles; 36 on tablets via `PageHeading`) |
+| `headlineMedium` | Newsreader 28/600 |
+| `headlineSmall` | Newsreader 25/600 (section titles, sub-page headers) |
+| `titleLarge` | Newsreader 21/600 (card titles, small headers) |
+| `titleMedium` | DM Sans 16/600 |
+| `titleSmall` | DM Sans 14/600 |
+| `labelLarge` | DM Sans 14/600 |
+| `labelMedium` | DM Sans 13/600 |
+| `labelSmall` | DM Sans 11/500 ink-soft |
+| `bodyLarge` | DM Sans 16/400 |
+| `bodyMedium` | DM Sans 14/400 |
+| `bodySmall` | DM Sans 12/400 ink-soft |
 
-Where the roles are used today, so a redesign knows what each role means:
+**Layout rules.** Phone and tablet layouts are designed separately: pages decide between one and two columns from the *available* width (`TwoColumn` switches at 680 px of content width, so the tablet rail is accounted for), card lists become `AdaptiveWrapGrid` columns, and reading content (scripture, threads, forms) is centred at `kReadingMaxWidth`. Fixed heights that contain text are scaled with `MediaQuery.textScalerOf`.
 
-| Screen | Roles / tokens |
-|---|---|
-| Auth | `AppTextStyles.authButton`, `muted`, `link`, `hint`; `bodyLarge` fields; `AppColors.error`; gradient `wpaBlue` → @70%; max width 520 |
-| Shell | `navigationBarTheme` / `navigationRailTheme` (selected `wpaBlue@60%` 11/600, unselected `grey[500]` 10/400) |
-| Engage home | `headlineLarge` (greeting, current series title), `titleLarge` (section headers), `labelLarge` (tiles, carousel titles), `bodyMedium`, `bodySmall` (progress labels); `AppSizes.pastSeriesTile*`, `mediaTile*`, `homeButtonHeight` |
-| All Bible series / Series detail | `headlineSmall` (`AppHeader`), `titleSmall`, `labelSmall`; `headlineLarge` (day number), `labelLarge` (month), `titleLarge` (content rows); `AppColors.dayCompleted/dayLate/dayNeutral`; `AppSizes.dayTab*`, `contentRowHeight` |
-| Content detail + bodies | see the [body catalogue](#content-body-catalogue); `AppTextStyles.input`, `verseNumber`; `AppColors.success`, `cardGrey` |
-| Posts / forms | `titleMedium` (tabs), `labelLarge` (author, buttons), `labelSmall` (date), `bodyMedium` (body); `PillButton` (`labelMedium`); `AppColors.warning`, `cardGrey`, `cardOverlayGrey` |
-| Forum / Thread | `titleSmall` (author), `titleMedium` (thread title), `labelSmall` (date, relative time), `bodyMedium`/`bodySmall`. Still raw `TextStyle(fontSize: 12)` for `Reply` / `Hide Replies` and an orange `Editing Comment` banner. |
-| Profile / Notification settings | `headlineLarge` (`PageHeading`), `labelLarge` (`LabeledDivider`), `bodyMedium` (rows), `labelSmall` grey (switch subtitles), `labelMedium` (photo band) |
-| Admin | `headlineLarge`, `titleSmall`; `AppSizes.adminTile*`, `adminIcon`; tile icons `amber[300]` / `greenAccent[400]` / `blueAccent[400]` |
-| Toast / banner / dialogs | `labelLarge` white (toast); `titleMedium` + `bodyMedium` + `labelMedium` (banner, dialogs); `AppDurations.toast/banner/fade` |
+**Visual review.** `flutter test test/presentation/screens_test.dart --dart-define=SCREENSHOTS=true` renders every smoke-tested screen inside the real shell at 390×1400, 834×1194 and 1194×834 with the real fonts, and writes PNGs to `build/screenshots/` (in that mode the profile case reports "Profile" twice, nav label plus heading; that failure is expected).

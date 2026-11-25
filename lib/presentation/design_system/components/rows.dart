@@ -2,29 +2,99 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../tokens.dart';
+import 'app_card.dart';
+import 'app_header.dart';
 
-/// Tappable settings row: label on the left, icon on the right.
+/// Tappable list row from the design's menu lists: optional icon tile, title
+/// (+ subtitle), trailing icon.
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
     required this.label,
     required this.onTap,
-    this.icon = Icons.keyboard_arrow_right,
+    this.icon = Icons.chevron_right_rounded,
+    this.leadingIcon,
+    this.subtitle,
+    this.destructive = false,
   });
 
   final String label;
   final VoidCallback onTap;
+
+  /// Trailing icon.
   final IconData icon;
+  final IconData? leadingIcon;
+  final String? subtitle;
+
+  /// Red label and icons (e.g. delete account).
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
+    final fg = destructive ? AppColors.error : AppColors.ink;
+    final lead = leadingIcon;
     return InkWell(
       onTap: onTap,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            if (lead != null) ...[
+              IconTile(
+                icon: lead,
+                size: 40,
+                color: destructive ? AppColors.error : AppColors.sage,
+                background:
+                    destructive ? AppColors.errorPale : AppColors.sagePale,
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: context.text.titleSmall?.copyWith(color: fg),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle!, style: context.text.bodySmall),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              icon,
+              color: destructive ? AppColors.error : AppColors.inkFaint,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// White rounded group of rows separated by hairlines (design "menu-list").
+class RowGroup extends StatelessWidget {
+  const RowGroup({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      shadow: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Flexible(child: Text(label, style: context.text.bodyMedium)),
-          Icon(icon, color: AppColors.darkGrey, size: AppSizes.icon),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            children[i],
+          ],
         ],
       ),
     );
@@ -51,31 +121,26 @@ class SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: context.text.bodyMedium),
+                Text(title, style: context.text.titleSmall),
                 if (subtitle != null) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style:
-                        context.text.labelSmall?.copyWith(color: Colors.grey),
-                  ),
+                  Text(subtitle!, style: context.text.bodySmall),
                 ],
               ],
             ),
           ),
-          SizedBox(
-            height: 30,
-            child: Switch.adaptive(
-              value: enabled && value,
-              onChanged: enabled ? onChanged : null,
-            ),
+          const SizedBox(width: AppSpacing.md),
+          Switch.adaptive(
+            value: enabled && value,
+            onChanged: enabled ? onChanged : null,
+            activeTrackColor: AppColors.sage,
           ),
         ],
       ),
@@ -83,18 +148,15 @@ class SwitchRow extends StatelessWidget {
   }
 }
 
-/// Upper-case section label followed by a divider.
+/// Section label for grouped rows ("BIBLE", "SETTINGS").
 class LabeledDivider extends StatelessWidget {
   const LabeledDivider(this.label, {super.key});
 
   final String label;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label.toUpperCase(), style: context.text.labelLarge),
-          const Divider(),
-        ],
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, AppSpacing.xl, 4, 10),
+        child: Eyebrow(label),
       );
 }

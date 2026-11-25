@@ -8,6 +8,7 @@ A Flutter app (iOS and Android) for the WPA community: Bible series with daily e
 - [`docs/ui/FEATURES.md`](docs/ui/FEATURES.md): features and business rules.
 - [`docs/ui/SCREENS.md`](docs/ui/SCREENS.md): the UI contract, screen by screen.
 - [`docs/ui/UI_REBUILD_GUIDE.md`](docs/ui/UI_REBUILD_GUIDE.md): what a UI redesign may and may not change.
+- [`docs/ui/REDESIGN_NOTES.md`](docs/ui/REDESIGN_NOTES.md): the November 2026 redesign (Figma source, design system, phone/tablet layouts) and the Figma features still to build.
 - [`docs/firestore/`](docs/firestore/): Firestore schema notes (`bible_series`, `completions`, `saved_verses`, `challenge_groups`). `challenge_groups.md` also lists the rules and the callable function the backend needs for challenge groups.
 
 ## Prerequisites
@@ -133,6 +134,12 @@ Tests need no Firebase project or config files. They use fakes, `mocktail` and `
 - `test/infrastructure`: repositories
 - `test/app`: router, redirects, deep links
 - `test/presentation`: screen smoke tests at phone and tablet widths, plus layout primitives
+
+To review the UI visually, run the smoke tests in screenshot mode. They render each screen inside the real shell with the bundled fonts at phone, tablet-portrait and tablet-landscape sizes and write PNGs to `build/screenshots/`:
+
+```sh
+flutter test test/presentation/screens_test.dart --dart-define=SCREENSHOTS=true
+```
 
 ## Building for release
 

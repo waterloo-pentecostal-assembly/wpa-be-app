@@ -5,12 +5,44 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/bible/entities.dart';
 import '../../domain/bible/interfaces.dart';
+import '../../domain/bible/rules.dart';
 import '../../domain/bible/verse_reference.dart';
 import '../../domain/bible_series/entities.dart';
 import '../../domain/bible_series/interfaces.dart';
 import '../../domain/common/exceptions.dart';
 import '../common/app_events.dart';
 import '../common/load_status.dart';
+import 'current_series_bible.dart';
+
+/// What a [ScriptureCubit] reads. It decides the version read when the user
+/// hasn't chosen one, which saved verses are shown, and where new saved
+/// verses belong.
+sealed class ScriptureSource extends Equatable {
+  const ScriptureSource();
+}
+
+/// The scripture of a series day: read in the series' version by default.
+class SeriesDayScripture extends ScriptureSource {
+  const SeriesDayScripture({required this.seriesId, required this.contentId});
+
+  final String seriesId;
+  final String contentId;
+
+  @override
+  List<Object?> get props => [seriesId, contentId];
+}
+
+/// The passage of featured content (a featured verse or pastor's
+/// encouragement): read by default in the version of the series running now,
+/// or [kFallbackBibleId] when none is.
+class FeaturedContentScripture extends ScriptureSource {
+  const FeaturedContentScripture({required this.featuredContentId});
+
+  final String featuredContentId;
+
+  @override
+  List<Object?> get props => [featuredContentId];
+}
 
 /// A scripture passage, loaded from the Bible API.
 class PassageLoad extends Equatable {
@@ -58,6 +90,7 @@ class ScriptureState extends Equatable {
   const ScriptureState({
     this.passageIds = const [],
     this.seriesBibleId,
+    this.fallbackBibleId,
     this.preferredBibleId,
     this.versionsStatus = LoadStatus.initial,
     this.versions = const [],
@@ -73,8 +106,14 @@ class ScriptureState extends Equatable {
   /// Passage ids of the content's scripture bodies, in order.
   final List<String> passageIds;
 
-  /// Version of the series (`scripture_bible_id`); `null` until loaded.
+  /// Version of the series (`scripture_bible_id`); `null` until loaded. For
+  /// featured content, the version of the series running now (`null` when
+  /// none is).
   final String? seriesBibleId;
+
+  /// Version read when there is neither a preferred nor a series version (a
+  /// featured passage while no series is running).
+  final String? fallbackBibleId;
 
   /// Version chosen by the user; `null` reads the series' version.
   final String? preferredBibleId;
@@ -103,7 +142,7 @@ class ScriptureState extends Equatable {
   final int messageId;
 
   /// The version passages are read in; `null` until known.
-  String? get bibleId => preferredBibleId ?? seriesBibleId;
+  String? get bibleId => preferredBibleId ?? seriesBibleId ?? fallbackBibleId;
 
   BibleVersion? versionOf(String? id) {
     for (final v in versions) {
@@ -195,6 +234,32 @@ class ScriptureState extends Equatable {
     return selected.every(saved.contains);
   }
 
+  /// Every verse of the loaded passages, in reading order.
+  List<String> get allVerseIds => [
+        ...{
+          for (final p in loadedPassages) ...p.verseIds,
+        },
+      ];
+
+  /// Whether every verse of the loaded passages is saved (see
+  /// [ScriptureCubit.toggleSaveAll]).
+  bool get isAllSaved {
+    final all = allVerseIds;
+    if (all.isEmpty) return false;
+    final saved = savedVerseIds;
+    return all.every(saved.contains);
+  }
+
+  /// The saved verses that include any verse of the loaded passages (what
+  /// unsaving them all removes).
+  List<SavedVerse> get passageSavedVerses {
+    final all = allVerseIds.toSet();
+    return [
+      for (final v in savedVerses)
+        if (v.verseIds.any(all.contains)) v,
+    ];
+  }
+
   /// The saved verses that include any selected verse (what "Unsave"
   /// removes).
   List<SavedVerse> get selectionSavedVerses {
@@ -235,6 +300,7 @@ class ScriptureState extends Equatable {
   ScriptureState copyWith({
     List<String>? passageIds,
     String? seriesBibleId,
+    String? fallbackBibleId,
     Object? preferredBibleId = _unset,
     LoadStatus? versionsStatus,
     List<BibleVersion>? versions,
@@ -249,6 +315,7 @@ class ScriptureState extends Equatable {
     return ScriptureState(
       passageIds: passageIds ?? this.passageIds,
       seriesBibleId: seriesBibleId ?? this.seriesBibleId,
+      fallbackBibleId: fallbackBibleId ?? this.fallbackBibleId,
       preferredBibleId: identical(preferredBibleId, _unset)
           ? this.preferredBibleId
           : preferredBibleId as String?,
@@ -270,6 +337,7 @@ class ScriptureState extends Equatable {
   List<Object?> get props => [
         passageIds,
         seriesBibleId,
+        fallbackBibleId,
         preferredBibleId,
         versionsStatus,
         versions,
@@ -283,14 +351,13 @@ class ScriptureState extends Equatable {
       ];
 }
 
-/// The scripture of a series content: which version it is read in, its
-/// passages, verse selection and the actions on selected verses (note, save,
-/// compare). Created with the content screen; [load] is called once the
-/// content's passage ids are known.
+/// The scripture of a [source] (a series day or featured content): which
+/// version it is read in, its passages, verse selection and the actions on
+/// selected verses (note, save, compare). Created with the screen; [load] is
+/// called once the passage ids are known.
 class ScriptureCubit extends Cubit<ScriptureState> {
   ScriptureCubit({
-    required this.bibleSeriesId,
-    required this.contentId,
+    required this.source,
     required IBibleSeriesRepository bibleSeriesRepository,
     required IBiblePassageRepository biblePassageRepository,
     required IBibleVersionRepository bibleVersionRepository,
@@ -313,8 +380,7 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     ];
   }
 
-  final String bibleSeriesId;
-  final String contentId;
+  final ScriptureSource source;
   final IBibleSeriesRepository _bibleSeries;
   final IBiblePassageRepository _passages;
   final IBibleVersionRepository _versions;
@@ -330,16 +396,20 @@ class ScriptureCubit extends Cubit<ScriptureState> {
   /// stored preference no longer applies.
   bool _versionChosen = false;
 
-  /// The series (fetched once; cleared on failure so the next caller
-  /// retries): its Bible version, and its title and day for saved verses.
+  /// The series of a [SeriesDayScripture] (fetched once; cleared on failure
+  /// so the next caller retries): its Bible version, and its title and day
+  /// for saved verses.
   Future<BibleSeries>? _seriesRequest;
 
-  Future<BibleSeries> _series() => _seriesRequest ??= _bibleSeries
-          .getBibleSeriesDetails(bibleSeriesId: bibleSeriesId)
-          .catchError((Object e, StackTrace st) {
-        _seriesRequest = null;
-        Error.throwWithStackTrace(e, st);
-      });
+  Future<BibleSeries> _series(String seriesId) =>
+      _seriesRequest ??= _bibleSeries
+          .getBibleSeriesDetails(bibleSeriesId: seriesId)
+          .catchError(
+        (Object e, StackTrace st) {
+          _seriesRequest = null;
+          Error.throwWithStackTrace(e, st);
+        },
+      );
 
   /// This day's saved verses: loaded once; the in-flight request is shared.
   bool _savedVersesLoaded = false;
@@ -360,12 +430,26 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     return super.close();
   }
 
-  bool _isThisDay(SavedVerse v) => v.contentId == contentId;
+  /// Whether [v] was saved from this [source] (the same series day, or the
+  /// same featured content).
+  bool _belongsHere(SavedVerse v) => switch ((source, v.origin)) {
+        (
+          SeriesDayScripture(:final contentId),
+          SeriesDayOrigin(contentId: final saved),
+        ) =>
+          saved == contentId,
+        (
+          FeaturedContentScripture(:final featuredContentId),
+          FeaturedContentOrigin(featuredContentId: final saved),
+        ) =>
+          saved == featuredContentId,
+        _ => false,
+      };
 
-  /// Adds or replaces [v] if it belongs to this series day.
+  /// Adds or replaces [v] if it belongs to this [source].
   void _upsert(SavedVerse v) {
     final known = state.savedVerses.any((x) => x.id == v.id);
-    if (!known && !_isThisDay(v)) return;
+    if (!known && !_belongsHere(v)) return;
     _safeEmit(state.copyWith(
       savedVerses: [
         for (final x in state.savedVerses)
@@ -397,9 +481,9 @@ class ScriptureCubit extends Cubit<ScriptureState> {
 
   // ---- loading -----------------------------------------------------------
 
-  /// Loads [passageIds] (in the user's version, or the series' version), the
-  /// version list and this day's saved verses, in parallel. Does nothing
-  /// without passages or when already loaded.
+  /// Loads [passageIds] (in the user's version, or the [source]'s default
+  /// version), the version list and the [source]'s saved verses, in
+  /// parallel. Does nothing without passages or when already loaded.
   Future<void> load(List<String> passageIds) async {
     if (passageIds.isEmpty || state.passageIds.isNotEmpty) return;
     _safeEmit(state.copyWith(
@@ -437,13 +521,20 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     });
   }
 
+  /// The user's version if they chose one, otherwise the [source]'s default
+  /// version.
+  Future<String> _resolveBible() => switch (source) {
+        SeriesDayScripture(:final seriesId) => _resolveSeriesBible(seriesId),
+        FeaturedContentScripture() => _resolveFeaturedBible(),
+      };
+
   /// The user's version if they chose one (then the series is not needed),
   /// otherwise the series' version.
-  Future<String> _resolveBible() async {
+  Future<String> _resolveSeriesBible(String seriesId) async {
     // Both requests run in parallel; each settles to a value or an error so
     // neither error goes unhandled while the other is awaited.
     final (series, preferred) = await (
-      _settle(_series().then((s) => s.scriptureBibleId)),
+      _settle(_series(seriesId).then((s) => s.scriptureBibleId)),
       _settle(_reader.getPreferredBibleId()),
     ).wait;
     if (preferred.error case final e?) {
@@ -456,6 +547,19 @@ class ScriptureCubit extends Cubit<ScriptureState> {
       reportError(e, series.stackTrace);
     }
     return _useBible(series.value, preferred.value);
+  }
+
+  /// The user's version if they chose one, otherwise the version of the
+  /// series running now, otherwise [kFallbackBibleId]. Neither lookup fails:
+  /// errors are reported and fall through to the next version.
+  Future<String> _resolveFeaturedBible() async {
+    final (seriesBibleId, preferred) = await (
+      currentSeriesBibleId(_bibleSeries),
+      _settle(_reader.getPreferredBibleId()),
+    ).wait;
+    if (preferred.error case final e?) reportError(e, preferred.stackTrace);
+    _safeEmit(state.copyWith(fallbackBibleId: kFallbackBibleId));
+    return _useBible(seriesBibleId, preferred.value);
   }
 
   String _useBible(String? seriesBibleId, String? preferred) {
@@ -499,9 +603,11 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     }
   }
 
-  /// The saved verses of this series day (one query; see
-  /// [IBibleReaderRepository.getSavedVersesForContent]). Best-effort: the text
-  /// reads fine without them. After a failure the next call retries.
+  /// The saved verses of the [source] (one query; see
+  /// [IBibleReaderRepository.getSavedVersesForContent] and
+  /// [IBibleReaderRepository.getSavedVersesForFeaturedContent]). Best-effort:
+  /// the text reads fine without them. After a failure the next call
+  /// retries.
   Future<void> _loadSavedVerses() {
     if (_savedVersesLoaded) return Future.value();
     return _savedVersesRequest ??=
@@ -510,7 +616,12 @@ class ScriptureCubit extends Cubit<ScriptureState> {
 
   Future<void> _fetchSavedVerses() async {
     try {
-      final loaded = await _reader.getSavedVersesForContent(contentId);
+      final loaded = await switch (source) {
+        SeriesDayScripture(:final contentId) =>
+          _reader.getSavedVersesForContent(contentId),
+        FeaturedContentScripture(:final featuredContentId) =>
+          _reader.getSavedVersesForFeaturedContent(featuredContentId),
+      };
       _savedVersesLoaded = true;
       // Saves made while loading are already in the state.
       final known = {for (final v in state.savedVerses) v.id};
@@ -570,26 +681,38 @@ class ScriptureCubit extends Cubit<ScriptureState> {
   void clearSelection() =>
       _safeEmit(state.copyWith(selectedVerseIds: const {}, comparison: null));
 
-  /// Saves the selection (with [note], if any) as a new saved verse, with
-  /// the series title and day (left out if the series can't be loaded).
+  /// Saves the selection (with [note], if any) as a new saved verse of the
+  /// [source]. A series day's saved verse records the series title and day
+  /// (left out if the series can't be loaded).
   Future<SavedVerse> _saveSelection({String? note}) async {
     final verseIds = state.selection;
     final reference = state.selectionReference;
-    BibleSeries? series;
-    try {
-      series = await _series();
-    } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-    }
     return _reader.addSavedVerse(NewSavedVerse(
       verseIds: verseIds,
       reference: reference,
       note: note,
-      seriesId: bibleSeriesId,
-      contentId: contentId,
-      seriesTitle: series?.title ?? '',
-      day: series?.dayOf(contentId),
+      origin: await _newOrigin(),
     ));
+  }
+
+  Future<SavedVerseOrigin> _newOrigin() async {
+    switch (source) {
+      case SeriesDayScripture(:final seriesId, :final contentId):
+        BibleSeries? series;
+        try {
+          series = await _series(seriesId);
+        } catch (e, stackTrace) {
+          reportError(e, stackTrace);
+        }
+        return SeriesDayOrigin(
+          seriesId: seriesId,
+          contentId: contentId,
+          seriesTitle: series?.title ?? '',
+          day: series?.dayOf(contentId),
+        );
+      case FeaturedContentScripture(:final featuredContentId):
+        return FeaturedContentOrigin(featuredContentId: featuredContentId);
+    }
   }
 
   void _applySaved(SavedVerse v, {bool clearSelection = false}) {
@@ -618,6 +741,16 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     } catch (e, stackTrace) {
       _fail('Unable to save verses', e, stackTrace);
     }
+  }
+
+  /// Saves every verse of the loaded passages as one saved verse, or, when
+  /// they are all saved already, removes the saved verses that include any
+  /// of them. The same as selecting them all and tapping Save / Unsave.
+  Future<void> toggleSaveAll() async {
+    final all = state.allVerseIds;
+    if (all.isEmpty) return;
+    _safeEmit(state.copyWith(selectedVerseIds: all.toSet(), comparison: null));
+    await toggleSaveSelection();
   }
 
   Future<void> _unsaveSelection() async {

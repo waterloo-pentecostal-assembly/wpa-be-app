@@ -5,11 +5,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/bible/entities.dart';
 import '../../domain/bible/interfaces.dart';
+import '../../domain/bible/rules.dart';
 import '../../domain/bible_series/interfaces.dart';
 import '../../domain/common/exceptions.dart';
 import '../../domain/common/paging.dart';
 import '../common/app_events.dart';
 import '../common/load_status.dart';
+import 'current_series_bible.dart';
 import 'verse_texts.dart';
 
 /// Which saved verses the profile's list shows.
@@ -308,9 +310,11 @@ class BibleNotesCubit extends Cubit<BibleNotesState> {
     _setText(savedVerseId, result);
   }
 
-  /// The version to show [v] in: the user's preferred version, else the
-  /// version of the series it was saved from (as the reader does). A failed
-  /// preference read is reported and falls back to the series.
+  /// The version to show [v] in: the user's preferred version, else what the
+  /// reader would use: the version of the series it was saved from, or, for
+  /// featured content, the version of the series running now (else
+  /// [kFallbackBibleId]). A failed preference read is reported and falls
+  /// back the same way.
   Future<String> _bibleFor(SavedVerse v) async {
     if (!_preferenceKnown) {
       try {
@@ -324,10 +328,19 @@ class BibleNotesCubit extends Cubit<BibleNotesState> {
       }
     }
     if (state.preferredBibleId case final preferred?) return preferred;
-    final series =
-        await _bibleSeries.getBibleSeriesDetails(bibleSeriesId: v.seriesId);
-    return series.scriptureBibleId;
+    switch (v.origin) {
+      case SeriesDayOrigin(:final seriesId):
+        final series =
+            await _bibleSeries.getBibleSeriesDetails(bibleSeriesId: seriesId);
+        return series.scriptureBibleId;
+      case FeaturedContentOrigin():
+        return _featuredBibleId ??= currentSeriesBibleId(_bibleSeries)
+            .then((id) => id ?? kFallbackBibleId);
+    }
   }
+
+  /// The default version of featured content, looked up once.
+  Future<String>? _featuredBibleId;
 
   /// Loads the version list once (no-op while loading or once loaded).
   Future<void> _loadVersions() async {

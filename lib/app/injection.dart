@@ -19,9 +19,9 @@ import '../domain/bible_series/interfaces.dart';
 import '../domain/challenge_groups/interfaces.dart';
 import '../domain/common/analytics.dart';
 import '../domain/completions/interfaces.dart';
+import '../domain/featured_content/interfaces.dart';
 import '../domain/forum/interfaces.dart';
 import '../domain/links/interface.dart';
-import '../domain/media/interfaces.dart';
 import '../domain/notification_settings/interfaces.dart';
 import '../domain/prayer_requests/interfaces.dart';
 import '../domain/testimonies/interfaces.dart';
@@ -36,9 +36,9 @@ import '../infrastructure/bible_series/bible_series_repository.dart';
 import '../infrastructure/challenge_groups/challenge_groups_repository.dart';
 import '../infrastructure/challenge_groups/user_directory_repository.dart';
 import '../infrastructure/completions/completions_repository.dart';
+import '../infrastructure/featured_content/featured_content_repository.dart';
 import '../infrastructure/forum/forum_repository.dart';
 import '../infrastructure/links/links_repository.dart';
-import '../infrastructure/media/media_repository.dart';
 import '../infrastructure/notification_settings/notification_settings_service.dart';
 import '../infrastructure/prayer_requests/prayer_requests_repository.dart';
 import '../infrastructure/session/app_session.dart';
@@ -132,10 +132,10 @@ void configureDependencies(
         () => AchievementsRepository(getIt(), getIt()))
     ..registerLazySingleton<IPrayerRequestsRepository>(
         () => PrayerRequestsRepository(getIt(), getIt(), getIt()))
+    ..registerLazySingleton<IFeaturedContentRepository>(
+        () => FeaturedContentRepository(getIt(), getIt()))
     ..registerLazySingleton<ITestimoniesRepository>(
         () => TestimoniesRepository(getIt(), getIt(), getIt()))
-    ..registerLazySingleton<IMediaRepository>(
-        () => MediaRepository(getIt(), getIt()))
     ..registerLazySingleton<INotificationSettingsService>(
         () => NotificationSettingsService(getIt(), getIt()))
     ..registerLazySingleton<IUserProfileRepository>(

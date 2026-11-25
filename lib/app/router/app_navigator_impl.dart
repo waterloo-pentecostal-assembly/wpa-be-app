@@ -43,6 +43,10 @@ class GoRouterAppNavigator implements AppNavigator {
       ));
 
   @override
+  void openFeaturedContent(String featuredId) =>
+      _push(FeaturedContentRoute(featuredId: featuredId));
+
+  @override
   void openPrayerRequests({PostsTab tab = PostsTab.all}) =>
       _push(PrayerRequestsRoute(tab: tab));
 

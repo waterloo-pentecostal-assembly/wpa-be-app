@@ -9,7 +9,8 @@ import '../scripture/bible_version_picker.dart';
 import '../scripture/passage_view.dart';
 
 /// The scripture passages of a [ScriptureBody], loaded from the Bible API
-/// by the [ScriptureCubit] above it, with a button to change the version.
+/// by the [ScriptureCubit] above it: a reader toolbar with the version
+/// button, a hint, the passages and their copyright.
 class ScriptureBodyView extends StatelessWidget {
   const ScriptureBodyView({super.key, required this.body});
 
@@ -17,25 +18,40 @@ class ScriptureBodyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: BibleVersionButton(),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.line)),
           ),
-          for (final id in body.passageIds) _Passage(passageId: id),
-          _Copyright(passageIds: body.passageIds),
-        ],
-      ),
+          child: const Row(
+            children: [
+              Expanded(child: Eyebrow('Bible reader')),
+              SizedBox(width: AppSpacing.md),
+              BibleVersionButton(),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md),
+          child: Text(
+            'Tap a verse to save it, compare versions or add a private '
+            'note. Tap more verses to select a passage.',
+            style: context.text.bodySmall,
+          ),
+        ),
+        for (final id in body.passageIds) _Passage(passageId: id),
+        _Copyright(passageIds: body.passageIds),
+      ],
     );
   }
 }
 
-/// The current version's abbreviation (e.g. `KJV ▾`); opens the version
-/// picker.
+/// The current version's abbreviation (e.g. `KJV ▾`) as a pill; opens the
+/// version picker. Hidden until the version is known.
 class BibleVersionButton extends StatelessWidget {
   const BibleVersionButton({super.key});
 
@@ -46,27 +62,49 @@ class BibleVersionButton extends StatelessWidget {
       return s.bibleId == null ? null : s.abbreviationOf(s.bibleId);
     });
     if (label == null) return const SizedBox.shrink();
-    return TextButton.icon(
-      onPressed: () {
-        final cubit = context.read<ScriptureCubit>();
-        showBibleVersionPicker(
-          context,
-          source: cubit,
-          versionsOf: (s) => (status: s.versionsStatus, versions: s.versions),
-          onRetry: cubit.retryVersions,
-          selectedId: cubit.state.preferredBibleId,
-          showSeriesVersion: cubit.state.seriesBibleId != null,
-          seriesBibleId: cubit.state.seriesBibleId,
-          onSelected: cubit.selectBible,
-        );
-      },
-      icon: const Icon(Icons.menu_book_outlined, size: 18),
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label.isEmpty ? 'Version' : label),
-          const Icon(Icons.arrow_drop_down, size: 20),
-        ],
+    return Material(
+      color: AppColors.surface,
+      shape: const StadiumBorder(side: BorderSide(color: AppColors.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          final cubit = context.read<ScriptureCubit>();
+          showBibleVersionPicker(
+            context,
+            source: cubit,
+            versionsOf: (s) => (status: s.versionsStatus, versions: s.versions),
+            onRetry: cubit.retryVersions,
+            selectedId: cubit.state.preferredBibleId,
+            showSeriesVersion: cubit.state.seriesBibleId != null,
+            seriesBibleId: cubit.state.seriesBibleId,
+            onSelected: cubit.selectBible,
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 6, 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.menu_book_outlined,
+                size: 16,
+                color: AppColors.sage,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label.isEmpty ? 'Version' : label,
+                style: context.text.labelMedium?.copyWith(
+                  color: AppColors.sage,
+                ),
+              ),
+              const Icon(
+                Icons.arrow_drop_down,
+                size: 20,
+                color: AppColors.sage,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -84,22 +122,14 @@ class _Passage extends StatelessWidget {
     final passage = load?.passage;
     if (passage != null) return PassageView(passage: passage);
     if (load?.status == LoadStatus.failure) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            const Expanded(child: Text('Unable to load scripture')),
-            TextButton(
-              onPressed: () =>
-                  context.read<ScriptureCubit>().retryPassage(passageId),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
+      return ErrorState(
+        'Unable to load scripture',
+        centered: false,
+        onRetry: () => context.read<ScriptureCubit>().retryPassage(passageId),
       );
     }
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 24),
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
       child: LoadingState(),
     );
   }
@@ -119,6 +149,9 @@ class _Copyright extends StatelessWidget {
         if (passages[id]?.passage?.copyright case final c? when c.isNotEmpty) c,
     };
     if (notices.isEmpty) return const SizedBox.shrink();
-    return Text(notices.join('\n'), style: context.text.bodySmall);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Text(notices.join('\n'), style: context.text.bodySmall),
+    );
   }
 }

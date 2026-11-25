@@ -10,28 +10,40 @@ import '../../domain/bible_series/entities.dart';
 import '../../domain/bible_series/interfaces.dart';
 import '../../domain/bible_series/progress.dart';
 import '../../domain/common/exceptions.dart';
-import '../../domain/media/entities.dart';
-import '../../domain/media/interfaces.dart';
 import '../common/load_status.dart';
+
+/// Part of the day the home greeting is for.
+enum DayPart {
+  /// Midnight to noon: "Good morning".
+  morning,
+
+  /// Noon to midnight: "Good evening".
+  evening,
+}
+
+/// The [DayPart] of [time], by its local hour.
+DayPart dayPartOf(DateTime time) =>
+    time.hour < 12 ? DayPart.morning : DayPart.evening;
 
 class EngageHomeState extends Equatable {
   const EngageHomeState({
     this.status = LoadStatus.initial,
     this.firstName = '',
+    this.dayPart = DayPart.morning,
     this.hasActiveSeries = false,
     this.seriesStatus = LoadStatus.initial,
     this.series = const [],
     this.seriesError,
     this.seriesProgress = 0,
     this.expectedSeriesProgress = 0,
-    this.mediaStatus = LoadStatus.initial,
-    this.media = const [],
-    this.mediaError,
   });
 
   /// Loading until we know whether a series is active (decides the layout).
   final LoadStatus status;
   final String firstName;
+
+  /// Decides the greeting; set from the clock on every load and refresh.
+  final DayPart dayPart;
   final bool hasActiveSeries;
 
   final LoadStatus seriesStatus;
@@ -46,29 +58,24 @@ class EngageHomeState extends Equatable {
   /// Progress (0-100) expected by today in the current series.
   final double expectedSeriesProgress;
 
-  final LoadStatus mediaStatus;
-  final List<Media> media;
-  final String? mediaError;
-
   BibleSeries? get currentSeries =>
       hasActiveSeries && series.isNotEmpty ? series.first : null;
 
   EngageHomeState copyWith({
     LoadStatus? status,
     String? firstName,
+    DayPart? dayPart,
     bool? hasActiveSeries,
     LoadStatus? seriesStatus,
     List<BibleSeries>? series,
     String? seriesError,
     int? seriesProgress,
     double? expectedSeriesProgress,
-    LoadStatus? mediaStatus,
-    List<Media>? media,
-    String? mediaError,
   }) {
     return EngageHomeState(
       status: status ?? this.status,
       firstName: firstName ?? this.firstName,
+      dayPart: dayPart ?? this.dayPart,
       hasActiveSeries: hasActiveSeries ?? this.hasActiveSeries,
       seriesStatus: seriesStatus ?? this.seriesStatus,
       series: series ?? this.series,
@@ -76,9 +83,6 @@ class EngageHomeState extends Equatable {
       seriesProgress: seriesProgress ?? this.seriesProgress,
       expectedSeriesProgress:
           expectedSeriesProgress ?? this.expectedSeriesProgress,
-      mediaStatus: mediaStatus ?? this.mediaStatus,
-      media: media ?? this.media,
-      mediaError: mediaError ?? this.mediaError,
     );
   }
 
@@ -86,15 +90,13 @@ class EngageHomeState extends Equatable {
   List<Object?> get props => [
         status,
         firstName,
+        dayPart,
         hasActiveSeries,
         seriesStatus,
         series,
         seriesError,
         seriesProgress,
         expectedSeriesProgress,
-        mediaStatus,
-        media,
-        mediaError,
       ];
 }
 
@@ -103,19 +105,16 @@ class EngageHomeCubit extends Cubit<EngageHomeState> {
   EngageHomeCubit({
     required IBibleSeriesRepository bibleSeriesRepository,
     required IAchievementsRepository achievementsRepository,
-    required IMediaRepository mediaRepository,
     required ISession session,
     DateTime Function()? clock,
   })  : _clock = clock ?? DateTime.now,
         _bibleSeries = bibleSeriesRepository,
         _achievements = achievementsRepository,
-        _media = mediaRepository,
         _session = session,
         super(const EngageHomeState());
 
   final IBibleSeriesRepository _bibleSeries;
   final IAchievementsRepository _achievements;
-  final IMediaRepository _media;
   final ISession _session;
   final DateTime Function() _clock;
   StreamSubscription<Achievements>? _achievementsSub;
@@ -127,7 +126,10 @@ class EngageHomeCubit extends Cubit<EngageHomeState> {
   static const activeSeriesLimit = 15;
 
   Future<void> load() async {
-    emit(state.copyWith(firstName: _session.currentUser?.firstName ?? ''));
+    emit(state.copyWith(
+      firstName: _session.currentUser?.firstName ?? '',
+      dayPart: dayPartOf(_clock()),
+    ));
     bool hasActive;
     try {
       hasActive = await _bibleSeries.hasActiveBibleSeries();
@@ -138,7 +140,7 @@ class EngageHomeCubit extends Cubit<EngageHomeState> {
     if (isClosed) return;
     emit(
         state.copyWith(status: LoadStatus.success, hasActiveSeries: hasActive));
-    await Future.wait([_loadSeries(hasActive), _loadMedia()]);
+    await _loadSeries(hasActive);
     _watchAchievements();
   }
 
@@ -165,24 +167,6 @@ class EngageHomeCubit extends Cubit<EngageHomeState> {
         emit(state.copyWith(
           seriesStatus: LoadStatus.failure,
           seriesError: userMessageFor(e, stackTrace: stackTrace),
-        ));
-      }
-    }
-  }
-
-  Future<void> _loadMedia() async {
-    emit(state.copyWith(mediaStatus: LoadStatus.loading));
-    try {
-      final media = await _media.getAvailableMedia();
-      if (!isClosed) {
-        emit(state.copyWith(mediaStatus: LoadStatus.success, media: media));
-      }
-    } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-      if (!isClosed) {
-        emit(state.copyWith(
-          mediaStatus: LoadStatus.failure,
-          mediaError: 'Unable to load media',
         ));
       }
     }

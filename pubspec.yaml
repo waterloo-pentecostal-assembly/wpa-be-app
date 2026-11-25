@@ -72,13 +72,23 @@ flutter:
     - assets/images/
 
   fonts:
-    - family: Montserrat
+    # UI typeface (SIL OFL 1.1, assets/fonts/OFL-DMSans.txt).
+    - family: DM Sans
       fonts:
-        - asset: assets/fonts/Montserrat-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/Montserrat-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Montserrat-Regular.ttf
+        - asset: assets/fonts/DMSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Montserrat-SemiBold.ttf
+        - asset: assets/fonts/DMSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Bold.ttf
+          weight: 700
+    # Display / reading serif (SIL OFL 1.1, assets/fonts/OFL-Newsreader.txt).
+    - family: Newsreader
+      fonts:
+        - asset: assets/fonts/Newsreader-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Newsreader-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Newsreader-SemiBold.ttf
           weight: 600

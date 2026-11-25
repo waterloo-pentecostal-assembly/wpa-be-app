@@ -70,14 +70,18 @@ class _PassageViewState extends State<PassageView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(passage.reference, style: context.text.titleLarge),
+          padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 6),
+          child: Text(passage.reference, style: context.text.headlineSmall),
         ),
         for (final block in passage.blocks)
           switch (block) {
             PassageHeading(:final text) => Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Text(text, style: context.text.titleSmall),
+                padding: const EdgeInsets.only(top: 14, bottom: 2),
+                child: Text(
+                  text,
+                  style: context.text.titleSmall
+                      ?.copyWith(color: AppColors.inkSoft),
+                ),
               ),
             PassageParagraph() => Padding(
                 padding: EdgeInsets.only(
@@ -87,13 +91,13 @@ class _PassageViewState extends State<PassageView> {
                 ),
                 child: Text.rich(
                   TextSpan(
-                    style: context.text.bodyLarge?.copyWith(height: 1.6),
+                    style: context.textStyles.reading,
                     children: _spans(context, block, marks),
                   ),
                 ),
               ),
           },
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.sm),
       ],
     );
   }
@@ -143,20 +147,19 @@ class _VerseMarks {
   final Set<String> saved;
   final Set<String> noted;
 
-  static final _savedColor = AppColors.warning.withValues(alpha: 0.25);
-  static final _selectedColor = AppColors.wpaBlue.withValues(alpha: 0.12);
-
+  /// Selected: pale sage with a dotted sage underline. Saved: warm amber.
   TextStyle? styleFor(String verseId) {
     if (selected.contains(verseId)) {
-      return TextStyle(
-        backgroundColor: _selectedColor,
+      return const TextStyle(
+        backgroundColor: AppColors.sageSoft,
         decoration: TextDecoration.underline,
         decorationStyle: TextDecorationStyle.dotted,
-        decorationColor: AppColors.wpaBlue,
+        decorationColor: AppColors.sage,
+        decorationThickness: 2,
       );
     }
     if (saved.contains(verseId)) {
-      return TextStyle(backgroundColor: _savedColor);
+      return const TextStyle(backgroundColor: AppColors.amberPale);
     }
     return null;
   }
@@ -180,8 +183,8 @@ class _NoteMarker extends StatelessWidget {
           padding: EdgeInsets.only(right: 4),
           child: Icon(
             Icons.sticky_note_2_outlined,
-            size: 16,
-            color: AppColors.wpaBlue,
+            size: 17,
+            color: AppColors.amber,
           ),
         ),
       ),

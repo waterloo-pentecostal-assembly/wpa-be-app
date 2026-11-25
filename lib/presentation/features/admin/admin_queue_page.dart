@@ -5,12 +5,16 @@ import '../../../application/admin/admin_queue_cubit.dart';
 import '../../../application/common/load_status.dart';
 import '../../../domain/authentication/entities.dart';
 import '../../../domain/common/community_post.dart';
+import '../../../domain/prayer_requests/entities.dart';
+import '../../../domain/testimonies/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
+import '../../foundation/formatting/dates.dart';
 
 /// A moderation queue (users, prayer requests or testimonies). Expects the
 /// matching [AdminQueueCubit] subtype `C` above it.
+///
+/// Phone: one review card per row. Tablet: two columns of cards.
 class AdminQueuePage<T, C extends AdminQueueCubit<T>> extends StatelessWidget {
   const AdminQueuePage({
     super.key,
@@ -31,83 +35,129 @@ class AdminQueuePage<T, C extends AdminQueueCubit<T>> extends StatelessWidget {
         if (state.status.isLoading) return const Scaffold(body: LoadingState());
         return Scaffold(
           body: SafeArea(
-            child: RefreshIndicator(
-              onRefresh: cubit.load,
-              child: Column(
-                children: [
-                  AppHeader(title: title),
-                  Expanded(
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: state.items.length,
-                      itemBuilder: (context, i) {
-                        final item = state.items[i];
-                        return ContentConstraint(
-                          child: AdminQueueCard(
-                            onReject: () => cubit.reject(item),
-                            onApprove: () => cubit.approve(item),
-                            child: itemBuilder(context, item),
-                          ),
-                        );
-                      },
+            bottom: false,
+            child: Column(
+              children: [
+                AppHeader(title: title, eyebrow: 'Pending review'),
+                Expanded(
+                  child: PageScrollView(
+                    safeTop: false,
+                    onRefresh: cubit.load,
+                    padding: EdgeInsets.fromLTRB(
+                      context.pageGutter,
+                      AppSpacing.lg,
+                      context.pageGutter,
+                      AppSpacing.xxxl,
                     ),
+                    children: [
+                      if (state.items.isEmpty)
+                        const EmptyState(
+                          'There are no pending items in this queue.',
+                          title: 'All caught up.',
+                          icon: Icons.check_rounded,
+                        )
+                      else
+                        AdaptiveWrapGrid(
+                          minItemWidth: 320,
+                          maxColumns: 2,
+                          children: [
+                            for (final item in state.items)
+                              AdminQueueCard(
+                                kindLabel: _kindOf(item).$1,
+                                accent: _kindOf(item).$2,
+                                onReject: () => cubit.reject(item),
+                                onApprove: () => cubit.approve(item),
+                                child: itemBuilder(context, item),
+                              ),
+                          ],
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
       },
     );
   }
+
+  /// Label and accent colour of a queue item.
+  static (String, Color) _kindOf(Object? item) => switch (item) {
+        LocalUser() => ('New user', AppColors.slate),
+        PrayerRequest() => ('Prayer request', AppColors.sage),
+        Testimony() => ('Testimony', AppColors.amber),
+        _ => ('Pending', AppColors.sage),
+      };
 }
 
-/// Card with reject (red cancel) and approve (green check) actions.
+/// Review card: kind label, the item, then Reject and Approve.
 class AdminQueueCard extends StatelessWidget {
   const AdminQueueCard({
     super.key,
     required this.child,
     required this.onReject,
     required this.onApprove,
+    this.kindLabel,
+    this.accent = AppColors.sage,
   });
 
   final Widget child;
   final VoidCallback onReject;
   final VoidCallback onApprove;
 
+  /// Small upper-case label above the item ("Prayer request").
+  final String? kindLabel;
+
+  /// Leading stripe and label colour.
+  final Color accent;
+
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      accent: accent,
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(padding: const EdgeInsets.all(8), child: child),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Reject',
-                  iconSize: 40,
-                  icon: Icon(
-                    Icons.cancel,
-                    color: AppColors.error.withValues(alpha: 0.8),
-                  ),
-                  onPressed: onReject,
-                ),
-                IconButton(
-                  tooltip: 'Approve',
-                  iconSize: 40,
-                  icon: Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.success.withValues(alpha: 0.8),
-                  ),
-                  onPressed: onApprove,
-                ),
-              ],
+          if (kindLabel != null) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusBadge(kindLabel!, color: accent),
             ),
+            const SizedBox(height: 10),
+          ],
+          child,
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              Tooltip(
+                message: 'Reject',
+                child: OutlinedButton.icon(
+                  onPressed: onReject,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    minimumSize: const Size(0, 40),
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Reject'),
+                ),
+              ),
+              Tooltip(
+                message: 'Approve',
+                child: FilledButton.icon(
+                  onPressed: onApprove,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Approve'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -123,25 +173,45 @@ class UnverifiedUserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final name = '${user.firstName} ${user.lastName}';
+    return Row(
       children: [
-        Text('${user.firstName} ${user.lastName}',
-            style: context.text.titleSmall),
-        const SizedBox(height: 8),
-        Text(user.email, style: context.text.bodyMedium),
+        AppAvatar(imageUrl: user.thumbnailUrl, name: name, size: 42),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: context.text.titleLarge),
+              const SizedBox(height: 2),
+              Text(user.email, style: context.textStyles.muted),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-/// Body of a post awaiting approval.
+/// A post awaiting approval: who shared it, when, and the body.
 class PendingPostTile extends StatelessWidget {
   const PendingPostTile({super.key, required this.post});
 
   final CommunityPost post;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(post.body, style: context.text.bodyMedium);
+  Widget build(BuildContext context) {
+    final author = post.isAnonymous ? 'Anonymous' : post.author.fullName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$author · ${DateFormats.readableDate(post.date)}',
+          style: context.text.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Text(post.body, style: context.textStyles.quote),
+      ],
+    );
+  }
 }

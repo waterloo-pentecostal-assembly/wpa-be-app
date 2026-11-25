@@ -3,44 +3,31 @@ import 'package:wpa_app/application/common/load_status.dart';
 import 'package:wpa_app/application/engage/engage_home_cubit.dart';
 import 'package:wpa_app/domain/achievements/entities.dart';
 import 'package:wpa_app/domain/bible_series/exceptions.dart';
-import 'package:wpa_app/domain/media/entities.dart';
 
 import '../../helpers/fakes.dart';
 
 void main() {
   late FakeBibleSeriesRepository bibleSeries;
   late FakeAchievementsRepository achievements;
-  late FakeMediaRepository media;
   late FakeSession session;
 
   final active1 = buildSeries(id: 'a1', days: [DateTime(2026, 3, 1)]);
   final active2 = buildSeries(id: 'a2', days: [DateTime(2026, 2, 1)]);
-  const video = Media(
-    id: 'm1',
-    description: 'Sermon',
-    platform: 'YouTube',
-    link: 'https://youtube.com/x',
-    thumbnailUrl: 'https://img/m1',
-    thumbnailGsLocation: 'gs://img/m1',
-  );
 
   setUp(() {
     bibleSeries = FakeBibleSeriesRepository()..seriesList = [active1, active2];
     achievements = FakeAchievementsRepository();
-    media = FakeMediaRepository()..media = [video];
     session = FakeSession(buildUser(firstName: 'Grace'));
   });
 
   EngageHomeCubit build({DateTime Function()? clock}) => EngageHomeCubit(
         bibleSeriesRepository: bibleSeries,
         achievementsRepository: achievements,
-        mediaRepository: media,
         session: session,
         clock: clock,
       );
 
-  test('with an active series: loads active series, media and progress',
-      () async {
+  test('with an active series: loads active series and progress', () async {
     bibleSeries.hasActive = true;
     final cubit = build();
     await cubit.load();
@@ -54,8 +41,6 @@ void main() {
     expect(s.seriesStatus, LoadStatus.success);
     expect(s.series, [active1, active2]);
     expect(s.currentSeries, active1);
-    expect(s.mediaStatus, LoadStatus.success);
-    expect(s.media, [video]);
 
     achievements.controller.add(const Achievements(seriesProgress: 42));
     await pumpEventQueue();
@@ -106,7 +91,7 @@ void main() {
     await cubit.close();
   });
 
-  test('a series failure is reported without affecting media', () async {
+  test('a series failure is reported', () async {
     bibleSeries.failOn(
       'getBibleSeries',
       const BibleSeriesException(
@@ -119,18 +104,7 @@ void main() {
 
     expect(cubit.state.seriesStatus, LoadStatus.failure);
     expect(cubit.state.seriesError, 'No bible series');
-    expect(cubit.state.mediaStatus, LoadStatus.success);
-    await cubit.close();
-  });
-
-  test('a media failure is reported without affecting series', () async {
-    media.failOn('getAvailableMedia');
-    final cubit = build();
-    await cubit.load();
-
-    expect(cubit.state.mediaStatus, LoadStatus.failure);
-    expect(cubit.state.mediaError, 'Unable to load media');
-    expect(cubit.state.seriesStatus, LoadStatus.success);
+    expect(cubit.state.status, LoadStatus.success);
     await cubit.close();
   });
 
@@ -152,6 +126,25 @@ void main() {
     expect(achievements.controller.hasListener, isTrue);
     await cubit.close();
     expect(achievements.controller.hasListener, isFalse);
+  });
+
+  test('dayPartOf: morning before noon, evening from noon', () {
+    expect(dayPartOf(DateTime(2026, 3, 1)), DayPart.morning);
+    expect(dayPartOf(DateTime(2026, 3, 1, 11, 59)), DayPart.morning);
+    expect(dayPartOf(DateTime(2026, 3, 1, 12)), DayPart.evening);
+    expect(dayPartOf(DateTime(2026, 3, 1, 23, 59)), DayPart.evening);
+  });
+
+  test('the greeting follows the clock on load and refresh', () async {
+    var now = DateTime(2026, 3, 1, 8);
+    final cubit = build(clock: () => now);
+    await cubit.load();
+    expect(cubit.state.dayPart, DayPart.morning);
+
+    now = DateTime(2026, 3, 1, 18);
+    await cubit.refresh();
+    expect(cubit.state.dayPart, DayPart.evening);
+    await cubit.close();
   });
 
   test('signed out shows an empty first name', () async {

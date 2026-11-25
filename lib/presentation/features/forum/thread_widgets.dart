@@ -9,6 +9,7 @@ import 'thread_form.dart';
 
 enum ThreadAction { edit, freeze, hide, follow }
 
+/// Thread "⋯" menu: edit, freeze, hide and follow, as permitted.
 class ThreadMenu extends StatelessWidget {
   const ThreadMenu({super.key, required this.state});
 
@@ -19,7 +20,8 @@ class ThreadMenu extends StatelessWidget {
     final cubit = context.read<ThreadCubit>();
     final following = state.isFollowing;
     final items = <(ThreadAction, IconData, String)>[
-      if (cubit.canEditThread) (ThreadAction.edit, Icons.edit, 'EDIT THREAD'),
+      if (cubit.canEditThread)
+        (ThreadAction.edit, Icons.edit_outlined, 'EDIT THREAD'),
       if (state.canModerate) ...[
         (
           ThreadAction.freeze,
@@ -42,7 +44,16 @@ class ThreadMenu extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<ThreadAction>(
       tooltip: 'Thread options',
-      icon: const Icon(Icons.more_horiz, size: AppSizes.icon),
+      icon: const Icon(Icons.more_horiz_rounded, size: 20),
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(AppSizes.headerButton),
+        minimumSize: const Size.square(AppSizes.headerButton),
+        padding: EdgeInsets.zero,
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.ink,
+        side: const BorderSide(color: AppColors.line),
+        shape: const CircleBorder(),
+      ),
       onSelected: (action) {
         switch (action) {
           case ThreadAction.edit:
@@ -50,7 +61,7 @@ class ThreadMenu extends StatelessWidget {
               context,
               initialTitle: state.title,
               saveLabel: 'SAVE',
-              onSave: cubit.updateTitle,
+              onSave: (title, _) => cubit.updateTitle(title),
             );
           case ThreadAction.freeze:
             cubit.setFrozen(!state.isFrozen);
@@ -63,25 +74,39 @@ class ThreadMenu extends StatelessWidget {
       itemBuilder: (_) => [
         for (final (action, icon, label) in items)
           PopupMenuItem(
-              value: action, child: MenuRow(icon: icon, label: label)),
+            value: action,
+            child: MenuRow(icon: icon, label: label),
+          ),
       ],
     );
   }
 }
 
+/// Icon + label row inside popup menus.
 class MenuRow extends StatelessWidget {
-  const MenuRow({super.key, required this.icon, required this.label});
+  const MenuRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.color = AppColors.ink,
+  });
 
   final IconData icon;
   final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: AppSizes.icon),
-        const SizedBox(width: 4),
-        Expanded(child: Text(label, style: context.text.bodyMedium)),
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: context.text.labelLarge?.copyWith(color: color),
+          ),
+        ),
       ],
     );
   }
@@ -89,6 +114,8 @@ class MenuRow extends StatelessWidget {
 
 enum CommentAction { report, delete, edit }
 
+/// A comment as a speech bubble (design "comment"), with like, reply and
+/// show/hide replies below it.
 class CommentTile extends StatelessWidget {
   const CommentTile({super.key, required this.comment});
 
@@ -102,82 +129,171 @@ class CommentTile extends StatelessWidget {
     final isReplyTarget = state.replyTo?.id == comment.id;
     final hasReplies = state.hasReplies(comment.id);
     final isCollapsed = state.collapsedIds.contains(comment.id);
+    final isReply = comment.parentId != null;
 
-    return AppCard(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      padding: const EdgeInsets.all(8),
-      color: isReplyTarget
-          ? AppColors.wpaBlue.withAlpha(25)
-          : AppColors.cardOverlayGrey,
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              AppAvatar(
-                imageUrl: comment.authorImageUrl,
-                size: AppSizes.avatarSmall,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        comment.authorName,
-                        style: context.text.titleSmall,
-                        overflow: TextOverflow.ellipsis,
+          AppAvatar(
+            imageUrl: comment.authorImageUrl,
+            name: comment.authorName,
+            size: isReply ? AppSizes.avatarSmall : 34,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedContainer(
+                  duration: AppDurations.fast,
+                  padding: const EdgeInsets.fromLTRB(14, 6, 2, 12),
+                  decoration: BoxDecoration(
+                    color:
+                        isReplyTarget ? AppColors.sagePale : AppColors.surface,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(4),
+                      topRight: Radius.circular(AppRadii.lg),
+                      bottomLeft: Radius.circular(AppRadii.lg),
+                      bottomRight: Radius.circular(AppRadii.lg),
+                    ),
+                    border: Border.all(
+                      color:
+                          isReplyTarget ? AppColors.sageLine : AppColors.line,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    comment.authorName,
+                                    style: context.text.titleSmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    DateFormats.relative(comment.createdAt),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.text.labelSmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _CommentMenu(
+                            comment: comment,
+                            permissions: permissions,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      DateFormats.relative(comment.createdAt),
-                      style: context.text.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-              _CommentMenu(comment: comment, permissions: permissions),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            comment.isDeleted ? '[deleted]' : comment.body,
-            style: context.text.bodyMedium,
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              IconButton(
-                tooltip: permissions.isLiked ? 'Unlike' : 'Like',
-                icon: Icon(
-                  permissions.isLiked
-                      ? Icons.thumb_up
-                      : Icons.thumb_up_alt_outlined,
-                  size: 16,
-                  color: permissions.isLiked ? Colors.blue : null,
-                ),
-                onPressed: () => cubit.toggleLike(comment),
-              ),
-              Text('${comment.likedBy.length}', style: context.text.bodySmall),
-              const Spacer(),
-              if (permissions.canReply && state.canComment)
-                TextButton(
-                  onPressed: () => cubit.startReply(comment),
-                  child: const Text('Reply', style: TextStyle(fontSize: 12)),
-                ),
-              if (hasReplies)
-                TextButton(
-                  onPressed: () => cubit.toggleReplies(comment.id),
-                  child: Text(
-                    isCollapsed ? 'Show Replies' : 'Hide Replies',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: comment.isDeleted
+                            ? Text(
+                                '[deleted]',
+                                style: context.text.bodyMedium?.copyWith(
+                                  color: AppColors.inkFaint,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              )
+                            : Text(comment.body,
+                                style: context.text.bodyMedium),
+                      ),
+                    ],
                   ),
                 ),
-            ],
+                const SizedBox(height: 2),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: permissions.isLiked ? 'Unlike' : 'Like',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        permissions.isLiked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        size: 17,
+                        color: permissions.isLiked
+                            ? AppColors.sage
+                            : AppColors.inkSoft,
+                      ),
+                      onPressed: () => cubit.toggleLike(comment),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        '${comment.likedBy.length}',
+                        style: context.text.labelMedium?.copyWith(
+                          color: permissions.isLiked
+                              ? AppColors.sage
+                              : AppColors.inkSoft,
+                        ),
+                      ),
+                    ),
+                    if (permissions.canReply && state.canComment)
+                      _ActionText(
+                        label: 'Reply',
+                        icon: Icons.reply_rounded,
+                        color: AppColors.sage,
+                        onPressed: () => cubit.startReply(comment),
+                      ),
+                    if (hasReplies)
+                      _ActionText(
+                        label: isCollapsed ? 'Show Replies' : 'Hide Replies',
+                        icon: isCollapsed
+                            ? Icons.expand_more_rounded
+                            : Icons.expand_less_rounded,
+                        color: AppColors.inkSoft,
+                        onPressed: () => cubit.toggleReplies(comment.id),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ActionText extends StatelessWidget {
+  const _ActionText({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 36),
+      ),
+      icon: Icon(icon, size: 16),
+      label:
+          Text(label, style: context.text.labelMedium?.copyWith(color: color)),
     );
   }
 }
@@ -193,7 +309,16 @@ class _CommentMenu extends StatelessWidget {
     final cubit = context.read<ThreadCubit>();
     return PopupMenuButton<CommentAction>(
       tooltip: 'Comment options',
-      icon: const Icon(Icons.more_horiz, size: AppSizes.icon),
+      icon: const Icon(
+        Icons.more_horiz_rounded,
+        size: 18,
+        color: AppColors.inkSoft,
+      ),
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(32),
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+      ),
       onSelected: (action) => switch (action) {
         CommentAction.report => cubit.report(comment),
         CommentAction.delete => cubit.delete(comment),
@@ -204,17 +329,21 @@ class _CommentMenu extends StatelessWidget {
       itemBuilder: (_) => [
         const PopupMenuItem(
           value: CommentAction.report,
-          child: MenuRow(icon: Icons.error, label: 'REPORT'),
+          child: MenuRow(icon: Icons.flag_outlined, label: 'REPORT'),
         ),
         if (permissions.canDelete)
           const PopupMenuItem(
             value: CommentAction.delete,
-            child: MenuRow(icon: Icons.delete, label: 'DELETE'),
+            child: MenuRow(
+              icon: Icons.delete_outline_rounded,
+              label: 'DELETE',
+              color: AppColors.error,
+            ),
           ),
         if (permissions.canEdit)
           const PopupMenuItem(
             value: CommentAction.edit,
-            child: MenuRow(icon: Icons.edit, label: 'EDIT'),
+            child: MenuRow(icon: Icons.edit_outlined, label: 'EDIT'),
           ),
       ],
     );

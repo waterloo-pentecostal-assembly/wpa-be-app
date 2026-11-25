@@ -153,14 +153,15 @@ void main() {
     expect(find.text('sign in'), findsOneWidget);
   });
 
-  testWidgets('signing in shows the Engage tab; non-admins have no ADMIN',
+  testWidgets(
+      'signing in shows the Engage tab; no Admin for non-admins, no Give',
       (tester) async {
     await pumpApp(tester);
     await signIn(tester);
     expect(find.text('engage home'), findsOneWidget);
     expect(find.byType(AppShell), findsOneWidget);
-    expect(find.text('ADMIN'), findsNothing);
-    expect(find.text('GIVE'), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
+    expect(find.text('Give'), findsNothing);
   });
 
   testWidgets('the mini player shows on every tab, not over the keyboard',
@@ -174,7 +175,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sermon'), findsOneWidget);
 
-    await tester.tap(find.text('PROFILE'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Sermon'), findsOneWidget);
 
@@ -202,21 +203,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('all series'), findsOneWidget);
 
-    await tester.tap(find.text('PROFILE'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('profile'), findsOneWidget);
 
     // Switching back restores the Engage stack.
-    await tester.tap(find.text('HOME'));
+    await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('all series'), findsOneWidget);
 
     // Re-tapping the active tab returns to its root.
-    await tester.tap(find.text('HOME'));
+    await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
     expect(find.text('engage home'), findsOneWidget);
 
-    await tester.tap(find.text('ADMIN'));
+    await tester.tap(find.text('Admin'));
     await tester.pumpAndSettle();
     expect(find.text('admin home'), findsOneWidget);
   });
@@ -225,9 +226,9 @@ void main() {
       (tester) async {
     await pumpApp(tester);
     await signIn(tester);
-    expect(find.text('COMMUNITY'), findsOneWidget);
+    expect(find.text('Community'), findsOneWidget);
 
-    await tester.tap(find.text('COMMUNITY'));
+    await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
     expect(find.text('community'), findsOneWidget);
 
@@ -238,15 +239,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('invite G1'), findsOneWidget);
 
-    await tester.tap(find.text('PROFILE'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('profile'), findsOneWidget);
 
     // Switching back restores the Community stack; re-tap returns to root.
-    await tester.tap(find.text('COMMUNITY'));
+    await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
     expect(find.text('invite G1'), findsOneWidget);
-    await tester.tap(find.text('COMMUNITY'));
+    await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
     expect(find.text('community'), findsOneWidget);
 
@@ -268,14 +269,14 @@ void main() {
     expect(find.text('group G7'), findsOneWidget);
   });
 
-  testWidgets('admins see every tab, ADMIN last', (tester) async {
+  testWidgets('admins see every tab, Admin last', (tester) async {
     await pumpApp(tester);
     await signIn(tester, admin: true);
     final labels = tester
         .widgetList<NavigationDestination>(find.byType(NavigationDestination))
         .map((d) => d.label)
         .toList();
-    expect(labels, ['HOME', 'COMMUNITY', 'GIVE', 'PROFILE', 'ADMIN']);
+    expect(labels, ['Home', 'Community', 'Profile', 'Admin']);
   });
 
   testWidgets('bible notes open from profile and link to a reading',
@@ -283,7 +284,7 @@ void main() {
     await pumpApp(tester);
     await signIn(tester);
 
-    await tester.tap(find.text('PROFILE'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('notes'));
     await tester.pumpAndSettle();
@@ -358,7 +359,7 @@ void main() {
     await pumpApp(tester, size: const Size(320, 640));
     await signIn(tester, admin: true);
     expect(tester.takeException(), isNull);
-    expect(find.text('COMMUNITY'), findsOneWidget);
+    expect(find.text('Community'), findsOneWidget);
   });
 
   testWidgets('wide windows use a navigation rail', (tester) async {

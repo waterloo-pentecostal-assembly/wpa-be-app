@@ -71,16 +71,17 @@ class BibleSeriesRepository implements IBibleSeriesRepository {
     return parseSeriesContent(document);
   }
 
-  /// Whether the newest visible series is active. Reads the flag directly
-  /// (no need to resolve the cover image URL).
+  /// Whether any visible series is flagged active. Asks for the flag directly
+  /// rather than reading the newest series' flag, so an upcoming (newer,
+  /// inactive) series doesn't hide the running one. Equality filters only, so
+  /// no composite index is needed.
   @override
   Future<bool> hasActiveBibleSeries() async {
     final snapshot = await _collection
-        .orderBy('start_date', descending: true)
         .where('is_visible', isEqualTo: true)
+        .where('is_active', isEqualTo: true)
         .limit(1)
         .get();
-    if (snapshot.docs.isEmpty) return false;
-    return snapshot.docs.first.data().optional('is_active', false);
+    return snapshot.docs.isNotEmpty;
   }
 }

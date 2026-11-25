@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +6,11 @@ import '../../../../domain/bible_series/entities.dart';
 import '../../../design_system/components.dart';
 import '../../../foundation/navigation/app_navigator.dart';
 
-/// Current (active) series card, or a grey placeholder while loading.
+/// Minimum height of the journey card (phone / tablet column).
+const _minHeightCompact = 400.0;
+const _minHeightWide = 520.0;
+
+/// Current (active) series card, or a soft placeholder while loading.
 class CurrentSeriesSection extends StatelessWidget {
   const CurrentSeriesSection({super.key});
 
@@ -16,148 +19,191 @@ class CurrentSeriesSection extends StatelessWidget {
     return BlocBuilder<EngageHomeCubit, EngageHomeState>(
       builder: (context, state) {
         final series = state.currentSeries;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: series == null
-              ? Container(
-                  height: 300,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadii.xl),
-                    color: AppColors.placeholderGrey,
-                  ),
-                )
-              : CurrentSeriesCard(
-                  series: series,
-                  userProgress: state.seriesProgress.toDouble(),
-                  expectedProgress: state.expectedSeriesProgress,
-                ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // In the tablet's left column the card is narrower but taller.
+            final wide = constraints.maxWidth < 600 &&
+                MediaQuery.sizeOf(context).width >= 600;
+            final minHeight = wide ? _minHeightWide : _minHeightCompact;
+            if (series == null) {
+              return PlaceholderBox(
+                height: minHeight,
+                width: double.infinity,
+                radius: AppRadii.xxl,
+              );
+            }
+            return CurrentSeriesCard(
+              series: series,
+              userProgress: state.seriesProgress.toDouble(),
+              expectedProgress: state.expectedSeriesProgress,
+              minHeight: minHeight,
+            );
+          },
         );
       },
     );
   }
 }
 
+/// The "journey" card: series artwork under a deep gradient, the series
+/// title, progress against today's target and the call to continue.
 class CurrentSeriesCard extends StatelessWidget {
   const CurrentSeriesCard({
     super.key,
     required this.series,
     required this.userProgress,
     required this.expectedProgress,
+    this.minHeight = _minHeightCompact,
   });
 
   final BibleSeries series;
   final double userProgress;
   final double expectedProgress;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
-    final white70 = context.text.bodyMedium?.copyWith(color: Colors.white70);
+    final white80 = Colors.white.withValues(alpha: 0.8);
+    final small = context.text.labelSmall;
     return Container(
-      width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.xl),
-        image: DecorationImage(
-          image: CachedNetworkImageProvider(series.imageUrl),
-          fit: BoxFit.cover,
-          colorFilter: ColorFilter.mode(
-            Colors.black.withValues(alpha: 0.5),
-            BlendMode.darken,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppRadii.xxl),
+        boxShadow: AppShadows.raised,
       ),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Continue your journey with', style: white70),
-          const SizedBox(height: 8),
-          Text(
-            series.title,
-            style: context.text.headlineLarge?.copyWith(color: Colors.white),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 24),
-          _ProgressBar(user: userProgress, expected: expectedProgress),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.xxl),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: AppColors.sageDark,
+                child: series.imageUrl.isEmpty
+                    ? null
+                    : AppNetworkImage(url: series.imageUrl),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.sageDeep.withValues(alpha: 0.2),
+                      AppColors.sageDeep.withValues(alpha: 0.45),
+                      AppColors.sageDeep.withValues(alpha: 0.94),
+                    ],
+                    stops: const [0, 0.38, 1],
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              onPressed: () => context.navigator.openBibleSeries(series.id),
-              child: Text('Continue Reading', style: context.text.labelLarge),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: GestureDetector(
-              onTap: context.navigator.openAllBibleSeries,
-              child: Text(
-                'View Past Bible Series',
-                style: white70?.copyWith(decoration: TextDecoration.underline),
               ),
             ),
-          ),
-        ],
+            const Positioned(
+              top: 20,
+              left: 22,
+              child: StatusBadge(
+                'Current series',
+                color: Colors.white,
+                background: Color(0x33ffffff),
+                icon: Icons.local_fire_department_outlined,
+              ),
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: minHeight,
+                minWidth: double.infinity,
+              ),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  // Top padding keeps the content clear of the badge.
+                  padding: const EdgeInsets.fromLTRB(22, 64, 22, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Continue your journey with',
+                        style: context.textStyles.eyebrow
+                            .copyWith(color: AppColors.sageSoft),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        series.title,
+                        style: context.text.displayLarge
+                            ?.copyWith(color: Colors.white),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (series.subTitle.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          series.subTitle,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              context.text.bodyMedium?.copyWith(color: white80),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      AppProgressBar(
+                        value: userProgress / 100,
+                        target: expectedProgress / 100,
+                        color: AppColors.sageSoft,
+                        trackColor: Colors.white.withValues(alpha: 0.22),
+                        markerColor: AppColors.amberPale,
+                        semanticsLabel: 'Series progress',
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${userProgress.toInt()}% Complete',
+                              style: small?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'Target: ${expectedProgress.toInt()}%',
+                            style: small?.copyWith(color: white80),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      PrimaryButton(
+                        label: 'Continue Reading',
+                        tone: PrimaryButtonTone.light,
+                        onPressed: () =>
+                            context.navigator.openBibleSeries(series.id),
+                      ),
+                      const SizedBox(height: 6),
+                      Center(
+                        child: TextButton(
+                          onPressed: context.navigator.openAllBibleSeries,
+                          style: TextButton.styleFrom(
+                            foregroundColor: white80,
+                          ),
+                          child: Text(
+                            'View Past Bible Series',
+                            style: context.text.labelMedium?.copyWith(
+                              color: white80,
+                              decoration: TextDecoration.underline,
+                              decorationColor: white80,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-class _ProgressBar extends StatelessWidget {
-  const _ProgressBar({required this.user, required this.expected});
-
-  final double user;
-  final double expected;
-
-  Widget _bar(double fraction, Color color) => FractionallySizedBox(
-        widthFactor: fraction.clamp(0.0, 1.0),
-        child: Container(
-          height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final small = context.text.bodySmall;
-    return Column(
-      children: [
-        Stack(
-          children: [
-            _bar(1, Colors.white.withValues(alpha: 0.3)),
-            _bar(expected / 100, Colors.white.withValues(alpha: 0.5)),
-            _bar(user / 100, AppColors.wpaBlue),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('${user.toInt()}% Complete',
-                style: small?.copyWith(color: Colors.white)),
-            Text('Target: ${expected.toInt()}%',
-                style: small?.copyWith(color: Colors.white70)),
-          ],
-        ),
-      ],
     );
   }
 }

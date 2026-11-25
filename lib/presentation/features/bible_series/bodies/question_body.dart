@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../application/completions/content_detail_cubit.dart';
 import '../../../../domain/bible_series/entities.dart';
-import '../../../design_system/theme.dart';
+import '../../../design_system/components.dart';
 
+/// Reflection questions, each as a pale sage journal card with its answer
+/// field.
 class QuestionBodyView extends StatelessWidget {
   const QuestionBodyView({
     super.key,
@@ -17,25 +19,27 @@ class QuestionBodyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        children: [
-          for (var i = 0; i < body.questions.length; i++)
-            _QuestionField(
+    final count = body.questions.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < count; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.md),
+            child: _QuestionCard(
               number: i + 1,
               question: body.questions[i].question,
               bodyIndex: bodyIndex,
               questionIndex: i,
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-class _QuestionField extends StatelessWidget {
-  const _QuestionField({
+class _QuestionCard extends StatelessWidget {
+  const _QuestionCard({
     required this.number,
     required this.question,
     required this.bodyIndex,
@@ -50,36 +54,49 @@ class _QuestionField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ContentDetailCubit>();
-    final style = context.textStyles.input;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 16, 2, 8),
-          child: Row(
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.sagePale,
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+        border: Border.all(color: AppColors.sageSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 18, child: Text('$number.', style: style)),
-              Expanded(child: Text(question, style: style)),
+              Text(
+                number.toString().padLeft(2, '0'),
+                style: context.text.titleLarge?.copyWith(
+                  color: AppColors.amber,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(question, style: context.textStyles.quote),
+              ),
             ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 24, 8),
-          child: TextFormField(
+          const SizedBox(height: AppSpacing.lg),
+          TextFormField(
             initialValue:
                 cubit.state.responses.at(bodyIndex, questionIndex)?.response,
-            style: context.text.bodyLarge,
+            style: context.textStyles.input,
+            minLines: 3,
             maxLines: null,
-            decoration: const InputDecoration.collapsed(
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
               hintText: 'Share your thoughts ...',
-              border: UnderlineInputBorder(),
             ),
             onChanged: (value) =>
                 cubit.questionChanged(bodyIndex, questionIndex, value),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

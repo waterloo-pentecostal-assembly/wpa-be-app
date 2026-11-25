@@ -24,14 +24,17 @@ void main() {
     await user().set({'first_name': 'Jane'});
   });
 
-  const withNote = NewSavedVerse(
+  const day3 = SeriesDayOrigin(
+    seriesId: 's1',
+    contentId: 'c1',
     seriesTitle: 'Hope in Hard Times',
     day: 3,
+  );
+  const withNote = NewSavedVerse(
     verseIds: ['JHN.3.16', 'JHN.3.17'],
     reference: 'John 3:16-17',
     note: 'Love',
-    seriesId: 's1',
-    contentId: 'c1',
+    origin: day3,
   );
 
   group('preferred version', () {
@@ -77,16 +80,14 @@ void main() {
             'series_title': 'Hope in Hard Times',
             'day': 3,
           });
-      expect(added.seriesTitle, 'Hope in Hard Times');
-      expect(added.day, 3);
+      expect(added.origin, day3);
     });
 
     test('without a note, note is written as null', () async {
       final added = await repository.addSavedVerse(const NewSavedVerse(
         verseIds: ['PSA.23.1'],
         reference: 'Psalms 23:1',
-        seriesId: 's1',
-        contentId: 'c2',
+        origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c2'),
       ));
       final data = (await savedVerses().doc(added.id).get()).data()!;
       expect(data.containsKey('note'), isTrue);
@@ -129,13 +130,41 @@ void main() {
       expect(found.first.note, isNull);
       expect(found.last.id, a.id);
       expect(found.last.note, 'Love');
-      expect(found.last.seriesId, 's1');
-      expect(found.last.contentId, 'c1');
-      expect(found.last.seriesTitle, 'Hope in Hard Times');
-      expect(found.last.day, 3);
-      expect(found.first.seriesTitle, ''); // not stored
-      expect(found.first.day, isNull);
+      expect(found.last.origin, day3);
+      // Title and day not stored.
+      expect(found.first.origin,
+          const SeriesDayOrigin(seriesId: 's1', contentId: 'c1'));
       expect(await repository.getSavedVersesForContent('none'), isEmpty);
+    });
+
+    test('saves and finds the saved verses of a featured verse', () async {
+      const featured = FeaturedContentOrigin(featuredContentId: 'f1');
+      final added = await repository.addSavedVerse(const NewSavedVerse(
+        verseIds: ['COL.1.3', 'COL.1.4'],
+        reference: 'Colossians 1:3-4',
+        origin: featured,
+      ));
+      expect(
+          (await savedVerses().doc(added.id).get()).data()!
+            ..remove('created_at')
+            ..remove('updated_at'),
+          {
+            'verse_ids': ['COL.1.3', 'COL.1.4'],
+            'reference': 'Colossians 1:3-4',
+            'note': null,
+            'featured_content_id': 'f1',
+          });
+      await repository.addSavedVerse(withNote); // a series day: not included
+      await savedVerses().add({
+        'verse_ids': ['COL.1.5'],
+        'featured_content_id': 'f2', // another featured verse
+        'created_at': Timestamp.fromDate(DateTime(2026)),
+      });
+
+      final found = await repository.getSavedVersesForFeaturedContent('f1');
+      expect(found.map((v) => v.id), [added.id]);
+      expect(found.single.origin, featured);
+      expect(await repository.getSavedVersesForContent('c1'), hasLength(1));
     });
 
     test('a blank note reads as no note', () async {
@@ -176,8 +205,7 @@ void main() {
       final added = await repository.addSavedVerse(const NewSavedVerse(
         verseIds: ['PSA.23.1'],
         reference: 'Psalms 23:1',
-        seriesId: 's1',
-        contentId: 'c2',
+        origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c2'),
       ));
       Future<Object?> note() async =>
           (await savedVerses().doc(added.id).get()).data()!['note'];

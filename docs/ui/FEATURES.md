@@ -24,7 +24,7 @@ Business-rule constants now live in their domain feature, in `lib/domain/<featur
 | `kMinPasswordLength` | `8` | `domain/authentication/rules.dart` | `validatePassword` → `Password` (input trimmed) | Message: `Password must be at least 8 characters.` |
 | `kPasswordRegex` | `^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$` | `domain/authentication/rules.dart` | — | Unused (documented as "not enforced"). |
 | `kForumEditWindow` | `Duration(minutes: 15)` | `domain/forum/policies.dart` | `canEditThread`, `canEditComment` | Strict: `now - created_at` must be under 15 whole minutes. |
-| `kWpaGiveUrl` | `https://www.canadahelps.org/en/dne/15479` | `app/constants.dart` | `AppShell` (via `RouteScreens._defaultShell`) | Fallback GIVE destination, used only when the `links` doc has no usable `give_link`. |
+| `kWpaGiveUrl` | `https://www.canadahelps.org/en/dne/15479` | `app/constants.dart` | `GiveCard` on Engage home (passed as `EngageHomePage.fallbackGiveUrl` by `ScreenRegistry.engageHome`) | Fallback giving page, used only when the `links` doc has no usable `give_link`. |
 | `kHelpEmailSubject` | `WPA_BE_APP_Help_Request` | `presentation/features/profile/profile_page.dart` | Profile → Help (mailto subject) | Moved out of `constants.dart`. |
 | `kReportEmailSubject` | `WPA_BE_APP_Problem_Report` | same | Profile → Report a Problem | |
 | `kMaxChallengeGroupMembers` | `20` | `domain/challenge_groups/rules.dart` | `ChallengeGroupsRepository` (invite, accept, join) | Counts members **and** pending invites. |
@@ -49,7 +49,8 @@ Other rules and limits:
 | All Bible series list size | `20` (no pagination) | `AllBibleSeriesCubit.limit` |
 | Prayer request / testimony "All" page size | `15` (fixed; replaces the old screen-height calculation) | `AllPostsCubit.defaultPageSize` |
 | Infinite-scroll trigger | within `200` px of the end | `PostsPage` (`_scrollThreshold`) |
-| Thread title | must be non-empty after trim | `ThreadForm._isValid` (`presentation/features/forum/thread_form.dart`). This is a UI rule. |
+| Thread title | must be non-empty after trim; at most `120` characters (typing stops there, with a counter) | `kMaxThreadTitleLength` (`domain/forum/policies.dart`); `ThreadForm._isValid` (`presentation/features/forum/thread_form.dart`). This is a UI rule. |
+| Comment / reply (and a new thread's first comment) | at most `2000` characters (typing stops there; a counter shows from 1800, red when over) | `kMaxCommentLength` (`domain/forum/policies.dart`); `commentLengthCounter`, `fitsInComment` (`presentation/features/forum/comment_length.dart`). This is a UI rule. |
 | Profile photo thumbnail path | `…/profile_photo/thumbs/image_200x200.<ext>` | `profileThumbnailLocation` in `domain/user_profile/policies.dart` |
 | Response image thumbnail path | `<prefix><uid>/thumbs/<name>_200x200<ext>` | `responseThumbnailLocation` in `domain/completions/policies.dart` |
 | Version label | `Version <AppInfo.version>`, from `--dart-define=APP_VERSION`, default `3.0.1` | `app/app_info.dart` → `ProfilePage(appVersion:)` |
@@ -137,12 +138,12 @@ Other rules and limits:
 - I open a content item and read/watch/listen to its typed body blocks: title, text, scripture, question, image upload, audio, video/YouTube, link, divider.
 - I mark an item complete. If it has questions I answer them first. Partly answered work is saved as a draft.
 - I can read scripture in the Bible version I choose, from the reader or from a saved verse in My Notes & Saved Verses. My choice is remembered for every series and my saved verses; "Series version" goes back to each series' own version.
-- I can tap one or more verses and then save them, write a note on them, compare them with another version, or copy them. A note belongs to a saved verse: writing one on unsaved verses saves them, writing one on saved verses adds it to that saved verse, and deleting it leaves the verses saved. A saved verse belongs to the series day I saved it on: it is highlighted (with a note icon if it has a note) when I come back to that day, in whichever version I'm reading, and "Open reading" from my profile takes me back there. The same verse on another day starts unsaved.
+- I can tap one or more verses and then save them, write a note on them, compare them with another version, or copy them. A note belongs to a saved verse: writing one on unsaved verses saves them, writing one on saved verses adds it to that saved verse, and deleting it leaves the verses saved. A saved verse belongs to the series day (or [featured content](#6-featured-content)) I saved it on: it is highlighted (with a note icon if it has a note) when I come back there, in whichever version I'm reading, and "Open reading" from my profile takes me back there. The same verse on another day starts unsaved.
 - I can open the series' discussion forum (**Discussion**).
 
 **Business rules**
 - **Visibility:** non-admins only see series with `is_visible == true`; admins see all (`BibleSeriesRepository.getBibleSeries`). Series are ordered by `start_date` desc. Malformed series documents are skipped.
-- **Has-active:** `hasActiveBibleSeries()` looks at the single most recent *visible* series and returns its `is_active`. `EngageHomeCubit` treats errors as `false`.
+- **Has-active:** `hasActiveBibleSeries()` is true when any *visible* series has `is_active == true` (equality query, no composite index). It used to read only the newest visible series' flag, so a newer upcoming series with `is_active: false` hid the running one. `EngageHomeCubit` treats errors as `false`.
 - **Current series card:** `EngageHomeState.currentSeries`. It is the first of the `isActive: true` series and is shown only when `hasActiveSeries` (fix B7: one cubit, one fetch).
 - **Expected progress ("Target")** = % of `series_content_snippet` days whose date is not after now (`expectedProgress` in `domain/bible_series/progress.dart`). `EngageHomeCubit` computes it when the series loads and exposes it as `EngageHomeState.expectedSeriesProgress`.
 - **User progress** = `achievements/{uid}.series_progress`, a server-computed int streamed by `AchievementsRepository.watchAchievements()` into `EngageHomeState.seriesProgress`.
@@ -209,7 +210,7 @@ Other rules and limits:
     - `rules.dart`, `validators.dart`, `value_objects.dart`
   - `domain/achievements/`
 - Application: `EngageHomeCubit`, `AllBibleSeriesCubit`, `BibleSeriesDetailCubit`, `ContentDetailCubit` (`ContentDetailEffect`), `AudioPlayerCubit`
-- Infrastructure: `BibleSeriesRepository` (`bible_series_documents.dart`), `CompletionsRepository` (`completion_documents.dart`), `AchievementsRepository`, `MediaRepository`. Services: `FirebaseStorageService` (shared download-URL cache, best-effort `tryGetDownloadUrl`, `startUpload`), `JustAudioPlayer`.
+- Infrastructure: `BibleSeriesRepository` (`bible_series_documents.dart`), `CompletionsRepository` (`completion_documents.dart`), `AchievementsRepository`. Services: `FirebaseStorageService` (shared download-URL cache, best-effort `tryGetDownloadUrl`, `startUpload`), `JustAudioPlayer`.
 
 ---
 
@@ -272,7 +273,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 **User stories**
 - From a Bible series I open **Discussion**: a forum whose id equals the Bible series id.
 - I see threads, newest first, with author, date, comment count, a bell if I follow the thread, and an eye-off icon if it is hidden.
-- I start a thread (title only), and I automatically follow it.
+- I start a thread with a title (at most 120 characters) and, if I like, a first comment, and I automatically follow it.
 - In a thread I can:
   - read comments in two levels, with replies woven under their parents
   - collapse and expand replies
@@ -290,7 +291,8 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 - **Create thread** (`ForumCubit.createThread` → `ForumRepository.createThread`):
   1. The id is generated by the repository (`threads.doc()`).
   2. It writes `{title, author_id, author_name, author_image_url, created_at: serverTimestamp, updated_at: serverTimestamp, comment_count:0, is_frozen:false, is_hidden:false}` (`newThreadDocument`).
-  3. It then follows the thread: `arrayUnion` on `users/{uid}/notification_settings/*.threads_followed`, and emits `ThreadFollowChanged`.
+  3. When the form's first comment is not blank (trimmed), it is added like any comment (`addComment`, the transaction that also bumps `comment_count` to 1). It is a separate write because the security rules require `comment_count == 0` on create and read the thread to allow a comment. If it fails, the thread stays and the snackbar says `Your thread was posted, but its first comment wasn't. Open the thread to add it.`
+  4. It then follows the thread: `arrayUnion` on `users/{uid}/notification_settings/*.threads_followed`, and emits `ThreadFollowChanged`.
 - **Thread menu** (each item appears only if allowed; the menu is hidden when empty):
   - **EDIT THREAD**: `canEditThread`, meaning the author within `kForumEditWindow` → update `{title, updated_at: serverTimestamp}`
   - **FREEZE THREAD / UNFREEZE THREAD**: `canModerateThreads(user)`, admins only → `is_frozen`
@@ -314,17 +316,27 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 
 ---
 
-## 6. Media links
+## 6. Featured content
 
-- The home screen shows a horizontal carousel of `media` docs: `thumbnail_gs_location` resolved to a URL, plus `platform`, `description` and `link`. The docs come from an unordered `get()` (resolved in parallel), and malformed docs are skipped.
-- Tap → `openExternal(link, inAppWebView: true)`. If the link can't be opened, the toast `Error opening page` shows.
-- On load failure: `Unable to load media` (`EngageHomeState.mediaError`).
-- **Implemented by**: `domain/media/*`, `EngageHomeCubit` (media section), `MediaRepository`.
+(This section used to describe the home media carousel, which was removed together with `domain/media`, `MediaRepository` and the media fields of `EngageHomeCubit`; the app no longer reads the `media` collection.)
+
+**User stories**
+- On the home screen ("A moment to pause") I see what is featured now: featured verses (the text in my Bible version, the start of a note about it, its reference) and pastor's encouragements (the pastor, a title, the start of their message, the reference). When several are featured I swipe through them in a carousel. I can save each one's passage with one tap, and unsave it.
+- Tapping one opens it: a verse shows the passage in the Bible reader and then its full note; an encouragement shows the pastor, the full message and then the passage in the reader. In the reader I can pick a version and select verses to save, note, compare or copy, as on a series day.
+- Verses I save from featured content appear in My Notes & Saved Verses as `Featured on home`, and "Open reading" takes me back to it.
+
+**Business rules**
+- Data: `featured_content` documents with `type: 'verse'` or `'pastors_encouragement'` (schema, query and the index it needs: `docs/firestore/featured_content.md`). Featured now means `start_date <= now <= end_date`; the most recently started comes first. With none, the home section is hidden (also while loading and on errors).
+- An encouragement's pastor is read from `users/{author_uid}`; without one (or when it can't be read) the encouragement shows without the byline.
+- The passage text comes from the Bible API, in the user's `preferred_bible_id`, else the `scripture_bible_id` of the series running now, else the King James Version (`kFallbackBibleId`, `domain/bible/rules.dart`).
+- Saved verses of a featured item belong to it (`featured_content_id`, see `docs/firestore/saved_verses.md`): they are highlighted only on that item, never on a series day, and vice versa.
+- A home card's Save saves every verse of the passage as one saved verse, or, when they are all saved, removes the item's saved verses that overlap them (confirming first when one has a note).
+- **Implemented by**: `domain/featured_content/*` (`FeaturedContent`: `FeaturedVerse`, `PastorsEncouragement`), `FeaturedContentRepository`, `FeaturedContentCubit` (home: the items, and a `ScriptureCubit` per item), `FeaturedContentDetailCubit` (screen: one item and its `ScriptureCubit`), `ScriptureCubit` with `FeaturedContentScripture`, `FeaturedContentSection` (carousel) / `FeaturedVerseCard` / `PastorsEncouragementCard` (home) and `FeaturedContentPage` (`/engage/featured/:featuredId`).
 
 ## 7. Give
 
-- **GIVE** is a shell destination that doesn't change branch (`AppShell._onDestination`).
-- It opens `give_link` from the single doc in the `links` collection (app-scope `LinksCubit`). If that is missing or unparsable, it opens `kWpaGiveUrl`.
+- Giving is a small **Give card** at the bottom of Engage home (`GiveCard`, `presentation/features/engage/widgets/give_card.dart`). There is no Give destination in the shell.
+- Tapping it opens `give_link` from the single doc in the `links` collection (app-scope `LinksCubit`) outside the app. If that is missing or unparsable, it opens `kWpaGiveUrl`, which `ScreenRegistry.engageHome()` passes in as `EngageHomePage.fallbackGiveUrl`.
 - If the URL can't be launched → toast `Error opening page`.
 
 ## 8. Profile
@@ -359,7 +371,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 
 ## 10. Admin (admins only, `LocalUser.isAdmin`)
 
-- The **ADMIN** destination appears only for admins. The shell rebuilds when `AuthenticationState.isAdmin` changes. `RedirectPolicy` sends non-admins away from every `/admin/**` route to `/engage`.
+- The **Admin** destination appears only for admins. The shell rebuilds when `AuthenticationState.isAdmin` changes. `RedirectPolicy` sends non-admins away from every `/admin/**` route to `/engage`.
 - **User Verification:** `users where is_verified==false`.
   - ✓ → update `is_verified: true`.
   - ✕ → hard delete of the `users/{uid}` doc. The Auth account remains.
@@ -407,7 +419,7 @@ There is no notifications tab or inbox. The unwired placeholder `presentation/no
 
 ## 13. Community: challenge groups
 
-The **COMMUNITY** tab (branch `/community`) is the home for community features; for now it holds challenge groups. Schema and the backend changes this feature needs: `docs/firestore/challenge_groups.md`.
+The **Community** tab (branch `/community`) is the home for community features; for now it holds challenge groups. Schema and the backend changes this feature needs: `docs/firestore/challenge_groups.md`.
 
 **User stories**
 - I can create a challenge group, give it a name and an optional description, make it public or private, and share its 6-character code.
@@ -484,8 +496,9 @@ All names are constants in `AnalyticsEvents` (`domain/common/analytics.dart`), l
 | Callable `nudgeChallengeGroupMember` | — | `ChallengeGroupsRepository.nudgeMember` |
 | `prayer_requests/{id}` / `testimonies/{id}` | repositories, `AdminService` | create, react, report, close, delete, approve |
 | `forums/{forumId}` (+ `threads/{id}` + `comments/{id}`) | `ForumRepository` (streams) | `ForumRepository` |
-| `media/*` | `MediaRepository` | — |
 | `links/*` (single doc) | `LinksRepository` | — |
+| `featured_content/{id}` (`type: 'verse'`, `'pastors_encouragement'`) | `FeaturedContentRepository` (everything featured now; one by id; the pastor's `users/{uid}`) | — (admins) |
+| `users/{uid}/saved_verses/{id}` | `BibleReaderRepository` (by `content_id`, by `featured_content_id`, paged list) | `BibleReaderRepository` (add, note, delete) |
 | Storage `/responses/{uid}/…`, `/users/{uid}/profile_photo/image{ext}` (+ server `thumbs/*_200x200`) | `FirebaseStorageService.getDownloadUrl` | `startUpload` (`putData`), `deleteFile` |
 
 ## Appendix C — Spec defects resolved (no longer current behaviour)

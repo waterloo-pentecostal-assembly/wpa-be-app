@@ -16,8 +16,7 @@ SavedVerse _saved(
       id: id,
       verseIds: verseIds,
       reference: 'John 3:16',
-      seriesId: 's1',
-      contentId: 'c$day',
+      origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c$day'),
       note: note,
       createdAt: DateTime(2026, 3, day),
       updatedAt: DateTime(2026, 3, day),
@@ -283,6 +282,44 @@ void main() {
       expect(passages.bibleIds, ['bible-s1']);
       expect(cubit.state.texts['y']?.text, '1 The Lord is my shepherd');
       await cubit.close();
+    });
+
+    test(
+        'a featured verse without a preference is read in the version of '
+        'the series running now, else the fallback version', () async {
+      SavedVerse featured(String id) => SavedVerse(
+            id: id,
+            verseIds: const ['PSA.23.1'],
+            reference: 'Psalms 23:1',
+            origin: const FeaturedContentOrigin(featuredContentId: 'f1'),
+            createdAt: DateTime(2026, 3, 9),
+            updatedAt: DateTime(2026, 3, 9),
+          );
+      reader
+        ..preferredBibleId = null
+        ..savedVerses.addAll([featured('f-a'), featured('f-b')]);
+      passages.passages['PSA.23.1'] = buildPassage(
+        id: 'PSA.23.1',
+        reference: 'Psalms 23:1',
+        verses: {'PSA.23.1': 'The Lord is my shepherd'},
+      );
+      series.seriesList = [buildSeries(id: 'running', days: [])];
+      final cubit = build();
+      await cubit.load();
+
+      await cubit.loadText('f-a');
+      await cubit.loadText('f-b');
+      expect(passages.bibleIds, ['bible-running', 'bible-running']);
+      expect(series.callCount('getBibleSeries'), 1); // looked up once
+      expect(series.callCount('getBibleSeriesDetails'), 0);
+      await cubit.close();
+
+      series.seriesList = []; // no series running
+      final noSeries = build();
+      await noSeries.load();
+      await noSeries.loadText('f-a');
+      expect(passages.bibleIds.last, 'de4e12af7f28f599-02');
+      await noSeries.close();
     });
 
     test('a failure can be retried', () async {

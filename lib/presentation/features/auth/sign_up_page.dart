@@ -31,6 +31,11 @@ class SignUpPage extends StatelessWidget {
         final cubit = context.read<SignUpCubit>();
         return AuthLayout(
           logoHeight: 100,
+          showBack: true,
+          title: 'Begin your journey.',
+          subtitle: 'Create an account to join the WPA community. New '
+              'accounts are verified by an administrator before you can '
+              'sign in.',
           errorMessage: state.errorMessage,
           fields: [
             AuthTextField(
@@ -38,12 +43,14 @@ class SignUpPage extends StatelessWidget {
               initialValue: state.firstName,
               error: state.firstNameError,
               onChanged: cubit.firstNameChanged,
+              autofillHints: const [AutofillHints.givenName],
             ),
             AuthTextField(
               hint: 'Last Name',
               initialValue: state.lastName,
               error: state.lastNameError,
               onChanged: cubit.lastNameChanged,
+              autofillHints: const [AutofillHints.familyName],
             ),
             AuthTextField(
               hint: 'Email Address',
@@ -51,6 +58,8 @@ class SignUpPage extends StatelessWidget {
               error: state.emailAddressError,
               onChanged: cubit.emailChanged,
               keyboardType: TextInputType.emailAddress,
+              placeholder: 'you@example.com',
+              autofillHints: const [AutofillHints.email],
             ),
             AuthTextField(
               hint: 'Password',
@@ -58,8 +67,11 @@ class SignUpPage extends StatelessWidget {
               error: state.passwordError,
               onChanged: cubit.passwordChanged,
               obscure: true,
+              placeholder: 'At least 8 characters',
+              autofillHints: const [AutofillHints.newPassword],
             ),
           ],
+          beforeButton: const SizedBox(height: AppSpacing.xl),
           buttonLabel: 'SIGN UP',
           onSubmit: state.isValid ? cubit.submit : null,
         );

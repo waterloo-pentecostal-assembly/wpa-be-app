@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../application/audio_player/audio_player_cubit.dart';
 import '../../../domain/audio/entities.dart';
-import '../../design_system/theme.dart';
-import '../../design_system/tokens.dart';
+import '../../design_system/components.dart';
 import 'audio_seek_bar.dart';
 
 /// Full player for one [track]: title, scrubbable progress, back 10 s,
@@ -28,34 +27,46 @@ class AudioPlayerCard extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.sm, AppSpacing.lg, AppSpacing.sm, AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
-        color: AppColors.cardOverlayGrey,
+        color: AppColors.sagePale,
         borderRadius: BorderRadius.circular(AppRadii.xl),
+        border: Border.all(color: AppColors.sageSoft),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              children: [
-                Text(
-                  track.title,
-                  style: context.text.titleMedium,
-                  textAlign: TextAlign.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const IconTile(
+                icon: Icons.headphones_outlined,
+                background: AppColors.surface,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Eyebrow('Listen'),
+                    const SizedBox(height: 3),
+                    Text(track.title, style: context.text.titleLarge),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: context.text.bodySmall),
+                    ],
+                  ],
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    style: context.textStyles.muted,
-                    textAlign: TextAlign.center,
-                  ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              _SpeedButton(
+                speed: isCurrent ? state.speed : 1.0,
+                onPressed: isCurrent ? cubit.cycleSpeed : null,
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           AudioSeekBar(
             position: isCurrent ? state.position : Duration.zero,
             duration: isCurrent ? state.duration : Duration.zero,
@@ -63,12 +74,14 @@ class AudioPlayerCard extends StatelessWidget {
                 isCurrent ? state.bufferedPosition : Duration.zero,
             onSeek: isCurrent ? cubit.seek : null,
           ),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
                 tooltip: 'Back 10 seconds',
-                iconSize: 34,
+                iconSize: 30,
+                color: AppColors.sage,
                 icon: const Icon(Icons.replay_10),
                 onPressed: isCurrent ? cubit.skipBackward : null,
               ),
@@ -82,15 +95,12 @@ class AudioPlayerCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.lg),
               IconButton(
                 tooltip: 'Forward 30 seconds',
-                iconSize: 34,
+                iconSize: 30,
+                color: AppColors.sage,
                 icon: const Icon(Icons.forward_30),
                 onPressed: isCurrent ? cubit.skipForward : null,
               ),
             ],
-          ),
-          _SpeedButton(
-            speed: isCurrent ? state.speed : 1.0,
-            onPressed: isCurrent ? cubit.cycleSpeed : null,
           ),
           if (error != null)
             _ErrorRow(message: error, onRetry: () => cubit.play(track)),
@@ -100,7 +110,7 @@ class AudioPlayerCard extends StatelessWidget {
   }
 }
 
-/// Round play/pause button that shows a spinner while loading.
+/// Round sage play/pause button that shows a spinner while loading.
 class PlayPauseButton extends StatelessWidget {
   const PlayPauseButton({
     super.key,
@@ -118,23 +128,37 @@ class PlayPauseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return SizedBox.square(
-        dimension: size,
-        child: Padding(
-          padding: EdgeInsets.all(size / 4),
-          child: const CircularProgressIndicator(strokeWidth: 3),
+      return Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size * 0.3),
+        decoration: const BoxDecoration(
+          color: AppColors.sage,
+          shape: BoxShape.circle,
+        ),
+        child: const CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: Colors.white,
         ),
       );
     }
     return IconButton(
       tooltip: isPlaying ? 'Pause' : 'Play',
-      iconSize: size,
-      padding: EdgeInsets.zero,
-      color: AppColors.wpaBlue,
-      icon: Icon(
-        isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-      ),
       onPressed: onPressed,
+      icon: Icon(
+        isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        size: size * 0.5,
+      ),
+      style: IconButton.styleFrom(
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        padding: EdgeInsets.zero,
+        backgroundColor: AppColors.sage,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        elevation: size >= 56 ? 2 : 0,
+        shadowColor: AppColors.sageDark.withValues(alpha: 0.4),
+      ),
     );
   }
 }
@@ -156,10 +180,23 @@ class _SpeedButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton(
       onPressed: onPressed,
+      style: TextButton.styleFrom(
+        backgroundColor: AppColors.surface,
+        disabledBackgroundColor: AppColors.surface.withValues(alpha: 0.6),
+        minimumSize: const Size(52, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        shape: const StadiumBorder(side: BorderSide(color: AppColors.sageSoft)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       child: Semantics(
         label: 'Playback speed ${_label(speed)}',
         excludeSemantics: true,
-        child: Text(_label(speed), style: context.text.labelLarge),
+        child: Text(
+          _label(speed),
+          style: context.textStyles.buttonSmall.copyWith(
+            color: onPressed == null ? AppColors.inkFaint : AppColors.sage,
+          ),
+        ),
       ),
     );
   }
@@ -173,11 +210,20 @@ class _ErrorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: AppColors.errorPale,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(message, style: context.text.bodySmall)),
           TextButton(onPressed: onRetry, child: const Text('Retry')),

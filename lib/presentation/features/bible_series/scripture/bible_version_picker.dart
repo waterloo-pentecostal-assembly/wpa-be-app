@@ -98,17 +98,23 @@ class _BibleVersionPickerState extends State<BibleVersionPicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Text('Bible version', style: context.text.titleLarge),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Eyebrow('Read in'),
+              const SizedBox(height: 4),
+              Text('Bible version', style: context.text.headlineSmall),
+            ],
+          ),
         ),
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.sm),
           child: TextField(
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: Icon(Icons.search_rounded),
               hintText: 'Search versions',
-              isDense: true,
-              border: OutlineInputBorder(),
             ),
             onChanged: (q) => setState(() => _query = q),
           ),
@@ -124,15 +130,9 @@ class _BibleVersionPickerState extends State<BibleVersionPicker> {
     List<BibleVersion> versions,
   ) {
     if (list.status.isFailure) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text('Unable to load Bible versions'),
-          TextButton(
-            onPressed: widget.onRetry,
-            child: const Text('Retry'),
-          ),
-        ],
+      return ErrorState(
+        'Unable to load Bible versions',
+        onRetry: widget.onRetry,
       );
     }
     if (list.status.isLoading) return const LoadingState();
@@ -155,10 +155,10 @@ class _BibleVersionPickerState extends State<BibleVersionPicker> {
         language = v.languageName;
         rows.add(Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xs),
-          child: Text(
+              AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xs),
+          child: Eyebrow(
             language.isEmpty ? 'Other' : language,
-            style: context.textStyles.muted,
+            color: AppColors.inkSoft,
           ),
         ));
       }
@@ -171,7 +171,10 @@ class _BibleVersionPickerState extends State<BibleVersionPicker> {
       ));
     }
     if (versions.isEmpty) rows.add(const EmptyState('No versions found'));
-    return ListView(children: rows);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      children: rows,
+    );
   }
 }
 
@@ -192,23 +195,74 @@ class _VersionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: SizedBox(
-        width: 64,
-        child: Text(
-          abbreviation,
-          style: context.text.titleSmall,
-          overflow: TextOverflow.ellipsis,
+    final hasSubtitle = subtitle.isNotEmpty && subtitle != title;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Material(
+        color: isSelected ? AppColors.sagePale : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: onTap,
+          child: Semantics(
+            selected: isSelected,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 56),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.sage : AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                      border: Border.all(
+                        color: isSelected ? AppColors.sage : AppColors.line,
+                      ),
+                    ),
+                    child: Text(
+                      abbreviation,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelMedium?.copyWith(
+                        color: isSelected ? Colors.white : AppColors.sage,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: context.text.titleSmall),
+                        if (hasSubtitle) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (isSelected) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    const Icon(
+                      Icons.check_rounded,
+                      color: AppColors.sage,
+                      size: 20,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-      title: Text(title, style: context.text.bodyMedium),
-      subtitle: subtitle.isEmpty || subtitle == title
-          ? null
-          : Text(subtitle, style: context.text.bodySmall),
-      trailing:
-          isSelected ? const Icon(Icons.check, color: AppColors.wpaBlue) : null,
-      selected: isSelected,
-      onTap: onTap,
     );
   }
 }

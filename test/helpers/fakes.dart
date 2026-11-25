@@ -33,12 +33,13 @@ import 'package:wpa_app/domain/common/media_upload.dart';
 import 'package:wpa_app/domain/common/paging.dart';
 import 'package:wpa_app/domain/completions/entities.dart';
 import 'package:wpa_app/domain/completions/interfaces.dart';
+import 'package:wpa_app/domain/featured_content/entities.dart';
+import 'package:wpa_app/domain/featured_content/exceptions.dart';
+import 'package:wpa_app/domain/featured_content/interfaces.dart';
 import 'package:wpa_app/domain/forum/entities.dart';
 import 'package:wpa_app/domain/forum/interfaces.dart';
 import 'package:wpa_app/domain/links/entities.dart';
 import 'package:wpa_app/domain/links/interface.dart';
-import 'package:wpa_app/domain/media/entities.dart';
-import 'package:wpa_app/domain/media/interfaces.dart';
 import 'package:wpa_app/domain/notification_settings/entities.dart';
 import 'package:wpa_app/domain/notification_settings/interfaces.dart';
 import 'package:wpa_app/domain/prayer_requests/entities.dart';
@@ -613,6 +614,9 @@ class FakeBibleReaderRepository
 
   /// The content id of every [getSavedVersesForContent] call.
   final List<String> contentQueries = [];
+
+  /// The featured verse id of every [getSavedVersesForFeaturedContent] call.
+  final List<String> featuredQueries = [];
   int _nextId = 0;
 
   @override
@@ -633,7 +637,23 @@ class FakeBibleReaderRepository
     contentQueries.add(contentId);
     return [
       for (final v in savedVerses)
-        if (v.contentId == contentId) v,
+        if (v.origin case SeriesDayOrigin(contentId: final c)
+            when c == contentId)
+          v,
+    ];
+  }
+
+  @override
+  Future<List<SavedVerse>> getSavedVersesForFeaturedContent(
+    String featuredContentId,
+  ) async {
+    record('getSavedVersesForFeaturedContent');
+    featuredQueries.add(featuredContentId);
+    return [
+      for (final v in savedVerses)
+        if (v.origin case FeaturedContentOrigin(featuredContentId: final f)
+            when f == featuredContentId)
+          v,
     ];
   }
 
@@ -658,10 +678,7 @@ class FakeBibleReaderRepository
       verseIds: v.verseIds,
       reference: v.reference,
       note: v.note,
-      seriesId: v.seriesId,
-      contentId: v.contentId,
-      seriesTitle: v.seriesTitle,
-      day: v.day,
+      origin: v.origin,
       createdAt: now,
       updatedAt: now,
     );
@@ -685,6 +702,79 @@ class FakeBibleReaderRepository
     savedVerses.removeWhere((v) => v.id == savedVerseId);
   }
 }
+
+class FakeFeaturedContentRepository
+    with FakeCalls
+    implements IFeaturedContentRepository {
+  /// Returned by [getCurrentContent].
+  List<FeaturedContent> current = [];
+
+  /// Returned by [getContent] (plus [current]).
+  final Map<String, FeaturedContent> byId = {};
+
+  @override
+  Future<List<FeaturedContent>> getCurrentContent() async {
+    record('getCurrentContent');
+    return current;
+  }
+
+  @override
+  Future<FeaturedContent> getContent(String id) async {
+    record('getContent');
+    final content = byId[id] ?? current.where((c) => c.id == id).firstOrNull;
+    if (content == null) {
+      throw const FeaturedContentException(
+        code: FeaturedContentExceptionCode.notFound,
+        message: 'This is no longer available',
+      );
+    }
+    return content;
+  }
+}
+
+/// A featured verse of [passageId] (default: John 3:16-17), featured through
+/// March 2026.
+FeaturedVerse buildFeaturedVerse({
+  String id = 'f1',
+  String passageId = 'JHN.3.16-JHN.3.17',
+  String reference = 'John 3:16-17',
+  String note = 'God so loved the world.',
+}) =>
+    FeaturedVerse(
+      id: id,
+      passageId: passageId,
+      reference: reference,
+      note: note,
+      startDate: DateTime(2026, 3, 1),
+      endDate: DateTime(2026, 3, 31),
+    );
+
+/// A pastor's encouragement on [passageId] (default: Matthew 11:28) by Pastor
+/// Grace Lee, featured through March 2026.
+PastorsEncouragement buildPastorsEncouragement({
+  String id = 'p1',
+  String passageId = 'MAT.11.28',
+  String reference = 'Matthew 11:28',
+  String title = 'Rest',
+  String body = 'You do not have to carry every weight on your own today.',
+  UserSnippet? author = const UserSnippet(
+    firstName: 'Grace',
+    lastName: 'Lee',
+    thumbnailUrl: null,
+    thumbnail: null,
+  ),
+}) =>
+    PastorsEncouragement(
+      id: id,
+      passageId: passageId,
+      reference: reference,
+      title: title,
+      body: body,
+      authorId: author == null ? '' : 'pastor1',
+      author: author,
+      startDate: DateTime(2026, 3, 1),
+      endDate: DateTime(2026, 3, 31),
+    );
 
 class FakeAchievementsRepository
     with FakeCalls
@@ -721,16 +811,6 @@ class FakeAchievementsRepository
   Stream<Achievements> watchUserAchievements(String userId) {
     record('watchUserAchievements');
     return userController(userId).stream;
-  }
-}
-
-class FakeMediaRepository with FakeCalls implements IMediaRepository {
-  List<Media> media = [];
-
-  @override
-  Future<List<Media>> getAvailableMedia() async {
-    record('getAvailableMedia');
-    return media;
   }
 }
 

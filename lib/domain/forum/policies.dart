@@ -4,6 +4,14 @@ import 'entities.dart';
 /// Authors may edit their thread title / comment for this long.
 const kForumEditWindow = Duration(minutes: 15);
 
+/// Longest thread title, in characters: room for a question, short enough
+/// to read at a glance in the thread list.
+const kMaxThreadTitleLength = 120;
+
+/// Longest comment (or reply), in characters: about 300 words, room for a
+/// reflection without walls of text.
+const kMaxCommentLength = 2000;
+
 bool _withinEditWindow(DateTime createdAt, DateTime now) =>
     now.difference(createdAt).inMinutes < kForumEditWindow.inMinutes;
 

@@ -5,7 +5,7 @@ import 'package:photo_view/photo_view.dart';
 
 import '../../../../application/completions/content_detail_cubit.dart';
 import '../../../../domain/common/media_upload.dart';
-import '../../../design_system/theme.dart';
+import '../../../design_system/components.dart';
 import '../../../foundation/platform/image_picking.dart';
 import '../../../foundation/platform/picked_image.dart';
 
@@ -31,6 +31,26 @@ class ImageInputBodyView extends StatelessWidget {
   }
 }
 
+/// Dashed-feel pale card inviting a photo.
+class _Frame extends StatelessWidget {
+  const _Frame({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      color: AppColors.sagePale,
+      borderColor: AppColors.sageLine,
+      shadow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      onTap: onTap,
+      child: Center(child: child),
+    );
+  }
+}
+
 class _PickButton extends StatelessWidget {
   const _PickButton({required this.bodyIndex});
 
@@ -44,18 +64,21 @@ class _PickButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+    return _Frame(
+      onTap: () => _pick(context),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          CircleIconButton(
+            icon: Icons.add_a_photo,
             tooltip: 'Upload Photo',
-            iconSize: 50,
-            color: Colors.black87.withValues(alpha: 0.75),
-            icon: const Icon(Icons.add_a_photo),
+            variant: CircleIconButtonVariant.filled,
+            size: 52,
+            iconSize: 24,
             onPressed: () => _pick(context),
           ),
-          Text('Upload Photo!', style: context.text.bodyMedium),
+          const SizedBox(height: AppSpacing.md),
+          Text('Upload Photo!', style: context.text.titleMedium),
         ],
       ),
     );
@@ -71,15 +94,22 @@ class _UploadProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<UploadProgress>(
       stream: upload.progress,
-      builder: (context, snapshot) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: Text(
-            '${snapshot.data?.percent ?? 0}%',
-            style: context.text.labelMedium,
+      builder: (context, snapshot) {
+        final percent = snapshot.data?.percent ?? 0;
+        return _Frame(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$percent%', style: context.text.headlineSmall),
+                const SizedBox(height: AppSpacing.md),
+                AppProgressBar(value: percent / 100),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -97,34 +127,55 @@ class _UploadedImage extends StatelessWidget {
     final thumbnail = state.thumbnailUrls[key]?.firstOrNull;
     final local = state.localImages[key]?.firstOrNull;
     final Widget preview = thumbnail != null
-        ? CachedNetworkImage(imageUrl: thumbnail, fit: BoxFit.fill)
+        ? CachedNetworkImage(imageUrl: thumbnail, fit: BoxFit.cover)
         : local != null
             ? PickedImageView(image: local)
             : CachedNetworkImage(imageUrl: url);
 
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton(
-            tooltip: 'Remove photo',
-            iconSize: 30,
-            icon: const Icon(Icons.close),
-            onPressed: () =>
-                context.read<ContentDetailCubit>().deleteImage(bodyIndex),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: FractionallySizedBox(
+          widthFactor: 0.8,
+          child: Stack(
+            children: [
+              GestureDetector(
+                onTap: () => _showZoomable(context, url),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.circular(18)),
+                    boxShadow: AppShadows.soft,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: preview,
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 10,
+                right: 10,
+                child: CircleIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Remove photo',
+                  variant: CircleIconButtonVariant.glass,
+                  size: 36,
+                  iconSize: 18,
+                  onPressed: () =>
+                      context.read<ContentDetailCubit>().deleteImage(bodyIndex),
+                ),
+              ),
+            ],
           ),
         ),
-        GestureDetector(
-          onTap: () => _showZoomable(context, url),
-          child: FractionallySizedBox(widthFactor: 0.8, child: preview),
-        ),
-      ],
+      ),
     );
   }
 
   static void _showZoomable(BuildContext context, String url) {
     showDialog<void>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.85),
       builder: (dialogContext) => Stack(
         children: [
           Center(
@@ -137,8 +188,9 @@ class _UploadedImage extends StatelessWidget {
                 imageProvider: CachedNetworkImageProvider(url),
                 minScale: PhotoViewComputedScale.contained * 0.8,
                 maxScale: PhotoViewComputedScale.covered * 2,
-                loadingBuilder: (_, __) =>
-                    const Center(child: CircularProgressIndicator()),
+                loadingBuilder: (_, __) => const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                ),
               ),
             ),
           ),
@@ -146,11 +198,10 @@ class _UploadedImage extends StatelessWidget {
             left: 30,
             top: 30,
             child: SafeArea(
-              child: IconButton(
+              child: CircleIconButton(
+                icon: Icons.close_rounded,
                 tooltip: 'Close',
-                iconSize: 30,
-                color: Colors.white,
-                icon: const Icon(Icons.close),
+                variant: CircleIconButtonVariant.glass,
                 onPressed: () =>
                     Navigator.of(dialogContext, rootNavigator: true).pop(),
               ),

@@ -21,9 +21,12 @@ import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/community_posts/post_list_cubit.dart';
 import 'package:wpa_app/application/completions/content_detail_cubit.dart';
 import 'package:wpa_app/application/engage/engage_home_cubit.dart';
+import 'package:wpa_app/application/featured_content/featured_content_cubit.dart';
+import 'package:wpa_app/application/featured_content/featured_content_detail_cubit.dart';
 import 'package:wpa_app/application/forum/forum_cubit.dart';
 import 'package:wpa_app/application/forum/thread_cubit.dart';
 import 'package:wpa_app/application/links/links_cubit.dart';
+import 'package:wpa_app/application/notifications/notifications_cubit.dart';
 import 'package:wpa_app/application/notification_settings/notification_settings_cubit.dart';
 import 'package:wpa_app/application/prayer_requests/prayer_requests_cubits.dart';
 import 'package:wpa_app/application/profile/profile_cubit.dart';
@@ -38,12 +41,12 @@ import 'package:wpa_app/domain/bible_series/interfaces.dart';
 import 'package:wpa_app/domain/common/analytics.dart';
 import 'package:wpa_app/domain/common/paging.dart';
 import 'package:wpa_app/domain/completions/interfaces.dart';
+import 'package:wpa_app/domain/featured_content/entities.dart';
 import 'package:wpa_app/domain/forum/entities.dart';
 import 'package:wpa_app/domain/forum/interfaces.dart';
 import 'package:wpa_app/domain/links/entities.dart';
 import 'package:wpa_app/domain/links/interface.dart';
-import 'package:wpa_app/domain/media/entities.dart';
-import 'package:wpa_app/domain/media/interfaces.dart';
+import 'package:wpa_app/domain/notifications/entities.dart';
 import 'package:wpa_app/domain/notification_settings/entities.dart';
 import 'package:wpa_app/domain/notification_settings/interfaces.dart';
 import 'package:wpa_app/domain/prayer_requests/entities.dart';
@@ -65,10 +68,12 @@ import 'package:wpa_app/presentation/features/community/invite_members_page.dart
 import 'package:wpa_app/presentation/features/community_posts/post_copy.dart';
 import 'package:wpa_app/presentation/features/community_posts/posts_page.dart';
 import 'package:wpa_app/presentation/features/engage/engage_home_page.dart';
+import 'package:wpa_app/presentation/features/featured_content/featured_content_page.dart';
 import 'package:wpa_app/presentation/features/forum/forum_page.dart';
 import 'package:wpa_app/presentation/features/forum/thread_detail_page.dart';
 import 'package:wpa_app/presentation/features/profile/notification_settings_page.dart';
 import 'package:wpa_app/presentation/features/profile/profile_page.dart';
+import 'package:wpa_app/presentation/features/shell/app_shell.dart';
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
 
 import '../helpers/fakes.dart'
@@ -77,13 +82,17 @@ import '../helpers/fakes.dart'
         FakeAudioPlayer,
         FakeBiblePassageRepository,
         FakeBibleSeriesRepository,
+        FakeFeaturedContentRepository,
         FakeChallengeGroupsRepository,
         FakeUserDirectoryRepository,
         buildDirectoryUser,
         buildGroup,
         FakeBibleReaderRepository,
         FakeBibleVersionRepository,
-        buildPassage;
+        buildFeaturedVerse,
+        buildPassage,
+        buildPastorsEncouragement;
+import '../helpers/screenshots.dart';
 
 class _MockNavigator extends Mock implements AppNavigator {}
 
@@ -104,8 +113,6 @@ class _MockPrayers extends Mock implements IPrayerRequestsRepository {}
 class _MockAdmin extends Mock implements IAdminService {}
 
 class _MockProfile extends Mock implements IUserProfileRepository {}
-
-class _MockMedia extends Mock implements IMediaRepository {}
 
 class _MockAchievements extends Mock implements IAchievementsRepository {}
 
@@ -241,8 +248,60 @@ const _settings = NotificationSettingsEntity(
   threadsFollowed: ['t1'],
 );
 
+/// Featured now: a pastor's encouragement on Matthew 11:28 (`p1`) and a
+/// verse, Colossians 1:3-8 (`f1`), with their passages.
+({
+  FakeFeaturedContentRepository repository,
+  ScriptureCubit Function(FeaturedContent) scriptureFor,
+}) _featured(IBibleSeriesRepository series) {
+  final encouragement = buildPastorsEncouragement(
+    body: 'You do not have to carry every weight on your own today. Every '
+        'burden you bring to Jesus, he is able to hold. Come to him and find '
+        'rest for your soul.',
+  );
+  final verse = buildFeaturedVerse(
+    passageId: 'COL.1.3-COL.1.8',
+    reference: 'Colossians 1:3-8',
+    note: 'Colossians 1:3-8 forms the traditional thanksgiving section of '
+        'the letter. Paul thanks God for the faith, love and hope of the '
+        'believers in Colossae, which came from the gospel they heard.',
+  );
+  final passages = FakeBiblePassageRepository()
+    ..passages[verse.passageId] = buildPassage(
+      id: verse.passageId,
+      reference: verse.reference,
+      verses: {
+        'COL.1.3': 'We give thanks to God and the Father of our Lord Jesus '
+            'Christ, praying always for you,',
+        'COL.1.4': 'Since we heard of your faith in Christ Jesus, and of the '
+            'love which ye have to all the saints,',
+      },
+    )
+    ..passages[encouragement.passageId] = buildPassage(
+      id: encouragement.passageId,
+      reference: encouragement.reference,
+      verses: {
+        'MAT.11.28': 'Come unto me, all ye that labour and are heavy laden, '
+            'and I will give you rest.',
+      },
+    );
+  return (
+    repository: FakeFeaturedContentRepository()
+      ..current = [encouragement, verse],
+    scriptureFor: (c) => ScriptureCubit(
+          source: FeaturedContentScripture(featuredContentId: c.id),
+          bibleSeriesRepository: series,
+          biblePassageRepository: passages,
+          bibleVersionRepository: FakeBibleVersionRepository(),
+          bibleReaderRepository: FakeBibleReaderRepository(),
+          events: AppEventBus(),
+        ),
+  );
+}
+
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
+    if (kScreenshots) await loadAppFonts();
     registerFallbackValue(const NewThread(
       forumId: '',
       title: '',
@@ -259,7 +318,11 @@ void main() {
     required double width,
     double textScale = 1,
   }) async {
-    tester.view.physicalSize = Size(width, 900);
+    // Screenshot mode renders inside the real shell at device-like heights.
+    final height = kScreenshots
+        ? kScreenshotSizes.firstWhere((s) => s.width == width).height
+        : 900.0;
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
@@ -268,6 +331,7 @@ void main() {
     final session = AppSession()..update(_user);
     final links = _MockLinks();
     when(links.getLinks).thenAnswer((_) async => const AppLinks());
+    final boundary = GlobalKey();
     await tester.pumpWidget(
       RepositoryProvider<AppNavigator>.value(
         value: _MockNavigator(),
@@ -278,8 +342,26 @@ void main() {
             ),
             BlocProvider(create: (_) => LinksCubit(links)..load()),
             BlocProvider(create: (_) => AudioPlayerCubit(FakeAudioPlayer())),
+            BlocProvider(
+              create: (_) =>
+                  NotificationsCubit(const Stream<PushNotification>.empty()),
+            ),
           ],
-          child: MaterialApp(theme: buildAppTheme(), home: screen),
+          child: RepaintBoundary(
+            key: boundary,
+            child: MaterialApp(
+              theme: buildAppTheme(),
+              debugShowCheckedModeBanner: false,
+              home: kScreenshots
+                  ? AppShell(
+                      currentBranch: 0,
+                      onSelectBranch: (_, __) {},
+                      isAdmin: true,
+                      child: screen,
+                    )
+                  : screen,
+            ),
+          ),
         ),
       ),
     );
@@ -288,9 +370,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
+    if (kScreenshots) await captureScreenshot(tester, boundary);
   }
 
-  for (final width in [390.0, 1024.0]) {
+  for (final width in kScreenshots
+      ? [for (final s in kScreenshotSizes) s.width]
+      : [390.0, 1024.0]) {
     final w = '${width.toInt()}px';
 
     testWidgets('sign in ($w)', (tester) async {
@@ -307,23 +392,12 @@ void main() {
 
     testWidgets('engage home ($w)', (tester) async {
       final series = _MockSeries();
-      final media = _MockMedia();
       final achievements = _MockAchievements();
       when(series.hasActiveBibleSeries).thenAnswer((_) async => true);
       when(() => series.getBibleSeries(
             limit: any(named: 'limit'),
             isActive: any(named: 'isActive'),
           )).thenAnswer((_) async => [_series()]);
-      when(media.getAvailableMedia).thenAnswer((_) async => const [
-            Media(
-              id: 'm',
-              description: 'Sermon',
-              platform: 'YouTube',
-              link: 'https://youtube.com',
-              thumbnailUrl: '',
-              thumbnailGsLocation: '',
-            ),
-          ]);
       when(achievements.watchAchievements).thenAnswer(
           (_) => Stream.value(const Achievements(seriesProgress: 2)));
       when(achievements.getAchievements)
@@ -331,19 +405,73 @@ void main() {
       final session = AppSession()..update(_user);
       await pumpScreen(
         tester,
-        BlocProvider(
-          create: (_) => EngageHomeCubit(
-            bibleSeriesRepository: series,
-            achievementsRepository: achievements,
-            mediaRepository: media,
-            session: session,
-          )..load(),
-          child: const EngageHomePage(),
+        MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => EngageHomeCubit(
+                bibleSeriesRepository: series,
+                achievementsRepository: achievements,
+                session: session,
+              )..load(),
+            ),
+            BlocProvider(
+              create: (_) {
+                final featured = _featured(series);
+                return FeaturedContentCubit(
+                  featuredContentRepository: featured.repository,
+                  scriptureFor: featured.scriptureFor,
+                )..load();
+              },
+            ),
+          ],
+          child: const EngageHomePage(fallbackGiveUrl: ''),
         ),
         width: width,
       );
-      expect(find.textContaining('Hello'), findsOneWidget);
+      expect(find.textContaining(RegExp('^Good (morning|evening)')),
+          findsOneWidget);
+      // Built once scrolled to on phones; no layout errors once shown.
+      await tester.scrollUntilVisible(
+        find.text('A MOMENT TO PAUSE'),
+        300,
+        scrollable: find
+            .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .first,
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
+
+    for (final (name, id) in [
+      ('featured verse', 'f1'),
+      ("pastor's encouragement", 'p1'),
+    ]) {
+      testWidgets('$name ($w)', (tester) async {
+        final series = _MockSeries();
+        when(() => series.getBibleSeries(
+              limit: any(named: 'limit'),
+              isActive: any(named: 'isActive'),
+            )).thenAnswer((_) async => [_series()]);
+        final featured = _featured(series);
+        await pumpScreen(
+          tester,
+          BlocProvider(
+            create: (_) => FeaturedContentDetailCubit(
+              featuredId: id,
+              featuredContentRepository: featured.repository,
+              scriptureFor: featured.scriptureFor,
+            )..load(),
+            child: const FeaturedContentPage(),
+          ),
+          width: width,
+        );
+        expect(
+          find.text(id == 'f1' ? 'Colossians 1:3-8' : 'Matthew 11:28'),
+          findsOneWidget,
+        );
+      });
+    }
 
     for (final scale in [1.0, 2.0]) {
       testWidgets('all bible series ($w, text x$scale)', (tester) async {
@@ -448,8 +576,8 @@ void main() {
             ),
             BlocProvider(
               create: (_) => ScriptureCubit(
-                bibleSeriesId: 's1',
-                contentId: 'q',
+                source:
+                    const SeriesDayScripture(seriesId: 's1', contentId: 'q'),
                 bibleSeriesRepository: series,
                 biblePassageRepository: passages,
                 bibleVersionRepository: FakeBibleVersionRepository(),
@@ -617,8 +745,7 @@ void main() {
         verseIds: ['JHN.3.16'],
         reference: 'John 3:16',
         note: 'A long note that should wrap onto more than one line on phones',
-        seriesId: 's1',
-        contentId: 'c1',
+        origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c1'),
       ));
       await pumpScreen(
         tester,

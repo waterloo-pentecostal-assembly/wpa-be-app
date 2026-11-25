@@ -31,6 +31,12 @@ abstract class IBibleReaderRepository {
   /// across series), oldest first.
   Future<List<SavedVerse>> getSavedVersesForContent(String contentId);
 
+  /// The user's saved verses of one featured item (a featured verse or
+  /// pastor's encouragement), oldest first.
+  Future<List<SavedVerse>> getSavedVersesForFeaturedContent(
+    String featuredContentId,
+  );
+
   /// A page of all the user's saved verses, newest first.
   Future<PageResult<SavedVerse>> getSavedVersesPage({
     required int limit,

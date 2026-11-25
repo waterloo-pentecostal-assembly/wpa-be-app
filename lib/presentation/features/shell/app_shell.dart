@@ -1,20 +1,20 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../application/links/links_cubit.dart';
 import '../../../application/notifications/notifications_cubit.dart';
+import '../../design_system/components.dart';
 import '../../foundation/layout/adaptive_shell.dart';
 import '../../foundation/navigation/app_navigator.dart';
-import '../../foundation/platform/external_links.dart';
 import '../audio/mini_player.dart';
 import 'in_app_notification_banner.dart';
 
-/// Main tab shell: HOME, COMMUNITY, GIVE (external link), PROFILE and ADMIN
-/// (admins).
+/// Main tab shell: Home, Community, Profile and Admin (admins). Bottom bar on
+/// phones, a rail with the WPA mark on tablets. Giving is a card on the home
+/// page, not a destination.
 ///
 /// [child] is the router's branch navigator; [currentBranch] / [onSelectBranch]
-/// use branch indices (0 = Engage, 1 = Community, 2 = Profile, 3 = Admin).
-/// GIVE is an action, not a branch.
+/// use branch indices (0 = Engage, 1 = Community, 2 = Profile, 3 = Admin),
+/// which are also the destination indices.
 class AppShell extends StatelessWidget {
   const AppShell({
     super.key,
@@ -22,7 +22,6 @@ class AppShell extends StatelessWidget {
     required this.currentBranch,
     required this.onSelectBranch,
     required this.isAdmin,
-    required this.fallbackGiveUrl,
   });
 
   static const engageBranch = 0;
@@ -37,42 +36,38 @@ class AppShell extends StatelessWidget {
   /// (re-tapping returns to the branch root).
   final void Function(int branch, bool reselected) onSelectBranch;
   final bool isAdmin;
-  final String fallbackGiveUrl;
 
-  static const _home = AdaptiveDestination(icon: Icons.home, label: 'HOME');
-  static const _community =
-      AdaptiveDestination(icon: Icons.groups, label: 'COMMUNITY');
-  static const _give = AdaptiveDestination(icon: Icons.favorite, label: 'GIVE');
-  static const _profile =
-      AdaptiveDestination(icon: Icons.person, label: 'PROFILE');
-  static const _admin =
-      AdaptiveDestination(icon: Icons.admin_panel_settings, label: 'ADMIN');
+  static const _home = AdaptiveDestination(
+    icon: Icons.home_outlined,
+    selectedIcon: Icons.home_rounded,
+    label: 'Home',
+  );
+  static const _community = AdaptiveDestination(
+    icon: Icons.people_outline_rounded,
+    selectedIcon: Icons.people_rounded,
+    label: 'Community',
+  );
+  static const _profile = AdaptiveDestination(
+    icon: Icons.person_outline_rounded,
+    selectedIcon: Icons.person_rounded,
+    label: 'Profile',
+  );
+  static const _admin = AdaptiveDestination(
+    icon: Icons.shield_outlined,
+    selectedIcon: Icons.shield_rounded,
+    label: 'Admin',
+  );
 
-  /// Destination index -> branch index (`null` for GIVE).
-  static const List<int?> _branchFor = [
-    engageBranch,
-    communityBranch,
-    null,
-    profileBranch,
-    adminBranch,
-  ];
-
+  /// Destination indices match branch indices; the admin branch falls back to
+  /// Home when the user is not (or no longer) an admin.
   int get _selectedDestination => switch (currentBranch) {
-        communityBranch => 1,
-        profileBranch => 3,
-        adminBranch => isAdmin ? 4 : 0,
-        _ => 0,
+        communityBranch || profileBranch => currentBranch,
+        adminBranch => isAdmin ? adminBranch : engageBranch,
+        _ => engageBranch,
       };
 
-  void _onDestination(BuildContext context, int index) {
-    final branch = _branchFor[index];
-    if (branch == null) {
-      final link = context.read<LinksCubit>().state.links.giveLink;
-      openExternal(context, tryParseUri(link) ?? Uri.parse(fallbackGiveUrl));
-      return;
-    }
-    onSelectBranch(branch, branch == currentBranch);
-  }
+  void _onDestination(int branch) =>
+      onSelectBranch(branch, branch == currentBranch);
 
   @override
   Widget build(BuildContext context) {
@@ -97,12 +92,13 @@ class AppShell extends StatelessWidget {
           destinations: [
             _home,
             _community,
-            _give,
             _profile,
             if (isAdmin) _admin,
           ],
           selectedIndex: _selectedDestination,
-          onDestinationSelected: (i) => _onDestination(context, i),
+          onDestinationSelected: _onDestination,
+          barDivider: true,
+          railLeading: (context, extended) => _BrandMark(extended: extended),
           // The mini player stays visible on every tab while audio plays
           // (hidden while typing, to leave room above the keyboard).
           body: Column(
@@ -112,6 +108,63 @@ class AppShell extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// WPA mark at the top of the navigation rail.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.extended});
+
+  final bool extended;
+
+  @override
+  Widget build(BuildContext context) {
+    const tile = IconTile(
+      icon: Icons.menu_book_rounded,
+      size: 48,
+      color: Colors.white,
+      background: AppColors.sage,
+      iconSize: 24,
+    );
+    return Semantics(
+      label: 'WPA Bible Engagement',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 28),
+        child: extended
+            ? SizedBox(
+                width: 200,
+                child: Row(
+                  children: [
+                    tile,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'WPA',
+                            style: context.text.headlineSmall
+                                ?.copyWith(color: AppColors.sage, height: 1),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'BIBLE ENGAGEMENT',
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            style: context.textStyles.eyebrow
+                                .copyWith(fontSize: 9, letterSpacing: 1.4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : tile,
       ),
     );
   }

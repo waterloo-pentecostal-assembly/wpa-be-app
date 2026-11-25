@@ -7,5 +7,33 @@ class SplashPage extends StatelessWidget {
   const SplashPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Scaffold(body: LoadingState());
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: AppColors.sage,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: AppShadows.raised,
+              ),
+              child: Image.asset(
+                AppAssets.logo,
+                color: Colors.white,
+                colorBlendMode: BlendMode.srcIn,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const LoadingState(),
+          ],
+        ),
+      ),
+    );
+  }
 }

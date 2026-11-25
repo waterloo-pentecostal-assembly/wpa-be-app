@@ -1,50 +1,292 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
 import '../tokens.dart';
 
-/// Light grey card with a soft shadow (posts, comments, threads, queues).
+/// White card with a hairline border and a soft shadow (posts, comments,
+/// threads, queues, list rows).
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(10, 2, 10, 2),
-    this.margin = const EdgeInsets.all(8),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.margin = EdgeInsets.zero,
     this.color,
-    this.radius = AppRadii.sm,
+    this.borderColor,
+    this.radius = AppRadii.xl,
     this.onTap,
+    this.shadow = true,
+    this.accent,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final Color? color;
+  final Color? borderColor;
   final double radius;
   final VoidCallback? onTap;
+  final bool shadow;
+
+  /// Optional coloured stripe on the leading edge (post kind, queue kind).
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
-    final card = Container(
-      margin: margin,
-      padding: padding,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        color: color ?? AppColors.cardOverlayGrey,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.25),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(color: borderColor ?? AppColors.line),
+    );
+    Widget content = Padding(padding: padding, child: child);
+    final stripe = accent;
+    if (stripe != null) {
+      // A 4 px band clipped by the rounded shape (like a CSS border-left);
+      // the card's 1 px outline paints over its outer edge.
+      content = Stack(
+        children: [
+          Padding(padding: const EdgeInsets.only(left: 2), child: content),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: ColoredBox(color: stripe),
           ),
         ],
+      );
+    }
+    return Padding(
+      padding: margin,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: shadow ? AppShadows.soft : null,
+        ),
+        child: Material(
+          color: color ?? AppColors.surface,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child:
+              onTap == null ? content : InkWell(onTap: onTap, child: content),
+        ),
       ),
-      child: child,
     );
-    if (onTap == null) return card;
-    return GestureDetector(onTap: onTap, child: card);
   }
 }
 
-/// Grey rounded placeholder box shown while images/content load.
+/// Dark sage gradient card (group hero, challenge hero, profile card).
+class HeroCard extends StatelessWidget {
+  const HeroCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpacing.xl),
+    this.radius = AppRadii.xxl,
+    this.flat = false,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  /// Solid sage instead of the gradient (profile card).
+  final bool flat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: flat ? AppColors.sage : null,
+        gradient: flat
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.sageGlow,
+                  AppColors.sageDark,
+                  AppColors.sageDeep
+                ],
+                stops: [0, 0.38, 1],
+              ),
+        boxShadow: AppShadows.raised,
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: Colors.white),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded square icon tile ("menu-icon", "engagement-card-icon").
+class IconTile extends StatelessWidget {
+  const IconTile({
+    super.key,
+    required this.icon,
+    this.size = AppSizes.iconTile,
+    this.color = AppColors.sage,
+    this.background = AppColors.sagePale,
+    this.iconSize,
+  });
+
+  final IconData icon;
+  final double size;
+  final Color color;
+  final Color background;
+  final double? iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: iconSize ?? size * 0.5, color: color),
+    );
+  }
+}
+
+/// Tiny upper-case status label ("PENDING", "TESTIMONY", "YOU").
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(
+    this.label, {
+    super.key,
+    this.color = AppColors.sage,
+    this.background,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+
+  /// Optional pill background.
+  final Color? background;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.textStyles.eyebrow.copyWith(
+              color: color,
+              fontSize: 10,
+              letterSpacing: 1.0,
+            ),
+          ),
+        ),
+      ],
+    );
+    final bg = background;
+    if (bg == null) return text;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+      ),
+      child: text,
+    );
+  }
+}
+
+/// Thin rounded progress bar, with an optional target marker.
+class AppProgressBar extends StatelessWidget {
+  const AppProgressBar({
+    super.key,
+    required this.value,
+    this.target,
+    this.color = AppColors.sage,
+    this.trackColor = AppColors.sageSoft,
+    this.markerColor = AppColors.amber,
+    this.height = 6,
+    this.semanticsLabel,
+  });
+
+  /// 0..1.
+  final double value;
+
+  /// 0..1; drawn as a short vertical marker.
+  final double? target;
+  final Color color;
+  final Color trackColor;
+  final Color markerColor;
+  final double height;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value.clamp(0.0, 1.0);
+    final t = target?.clamp(0.0, 1.0);
+    return Semantics(
+      label: semanticsLabel,
+      value: '${(v * 100).round()}%',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          return SizedBox(
+            height: height + 6,
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Container(
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: trackColor,
+                    borderRadius: BorderRadius.circular(height),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: AppDurations.fade,
+                  curve: Curves.easeOutCubic,
+                  height: height,
+                  width: w * v,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(height),
+                  ),
+                ),
+                if (t != null)
+                  Positioned(
+                    left: (w * t - 1.5).clamp(0.0, w - 3),
+                    top: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 3,
+                      decoration: BoxDecoration(
+                        color: markerColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Soft rounded placeholder box shown while images/content load.
 class PlaceholderBox extends StatelessWidget {
   const PlaceholderBox({
     super.key,
@@ -63,7 +305,7 @@ class PlaceholderBox extends StatelessWidget {
         child: Container(
           width: width,
           height: height,
-          color: AppColors.placeholderGrey,
+          color: AppColors.placeholder,
         ),
       );
 }

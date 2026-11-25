@@ -8,54 +8,89 @@ import '../../design_system/components.dart';
 import '../../foundation/formatting/dates.dart';
 import '../../foundation/navigation/app_navigator.dart';
 
-/// One day of a series: today dot, month, day number, status icon.
+/// One day of a series as a date card: month, day number and a status mark
+/// (check when completed, pencil for a draft, dot for today). Coloured by
+/// [status]; filled sage when [selected].
 class DayTab extends StatelessWidget {
   const DayTab({
     super.key,
     required this.day,
     required this.status,
     required this.isToday,
+    this.selected = false,
   });
 
   final SeriesContentSnippet day;
   final DayStatus status;
   final bool isToday;
-
-  Color get _color => switch (status) {
-        DayStatus.completed => AppColors.dayCompleted,
-        DayStatus.late => AppColors.dayLate,
-        DayStatus.neutral => AppColors.dayNeutral,
-      };
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
+    final (bg, border) = selected
+        ? (AppColors.sage, AppColors.sage)
+        : switch (status) {
+            DayStatus.completed => (AppColors.dayCompleted, AppColors.sageLine),
+            DayStatus.late => (AppColors.dayLate, const Color(0xffe8d3b6)),
+            DayStatus.neutral => (AppColors.dayNeutral, AppColors.line),
+          };
+    final fg = selected ? Colors.white : AppColors.ink;
+    final soft = selected ? Colors.white : AppColors.inkSoft;
+    final mark = selected
+        ? Colors.white
+        : status == DayStatus.late
+            ? AppColors.amberDeep
+            : AppColors.sage;
+    return AnimatedContainer(
+      duration: AppDurations.fast,
+      transform: Matrix4.translationValues(0, selected ? -3 : 0, 0),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        color: _color,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.2),
-            blurRadius: 5,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        color: bg,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: border),
+        boxShadow: AppShadows.soft,
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(isToday ? '•' : ''),
-            Text(DateFormats.monthAbbrev(day.date),
-                style: context.text.labelLarge),
-            const SizedBox(height: 3),
-            Text(DateFormats.dayOfMonth(day.date),
-                style: context.text.headlineLarge),
-            const SizedBox(height: 3),
-            CompletionStatusIcon(
-              isCompleted: day.isCompleted,
-              isDraft: day.isDraft,
+            Text(
+              DateFormats.monthAbbrev(day.date),
+              style: context.textStyles.eyebrow
+                  .copyWith(fontSize: 10, letterSpacing: 1.2, color: soft),
+            ),
+            Text(
+              DateFormats.dayOfMonth(day.date),
+              style: context.text.headlineMedium
+                  ?.copyWith(color: fg, height: 1.15),
+            ),
+            SizedBox(
+              height: 16,
+              child: Center(
+                child: day.isCompleted || day.isDraft
+                    ? CompletionStatusIcon(
+                        isCompleted: day.isCompleted,
+                        isDraft: day.isDraft,
+                        size: 14,
+                        color: mark,
+                      )
+                    : isToday
+                        ? Semantics(
+                            label: 'Today',
+                            child: Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color:
+                                    selected ? Colors.white : AppColors.amber,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          )
+                        : null,
+              ),
             ),
           ],
         ),
@@ -64,27 +99,59 @@ class DayTab extends StatelessWidget {
   }
 }
 
+/// Check when completed, pencil for a draft, nothing otherwise.
 class CompletionStatusIcon extends StatelessWidget {
   const CompletionStatusIcon({
     super.key,
     required this.isCompleted,
     required this.isDraft,
     this.size = 15,
+    this.color = AppColors.sage,
   });
 
   final bool isCompleted;
   final bool isDraft;
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    if (isCompleted) return Icon(Icons.done, size: size);
-    if (isDraft) return Icon(Icons.edit, size: size);
-    return const Text('');
+    if (isCompleted) {
+      return Icon(Icons.done_rounded,
+          size: size, color: color, semanticLabel: 'Completed');
+    }
+    if (isDraft) {
+      return Icon(Icons.edit_outlined,
+          size: size, color: color, semanticLabel: 'Draft');
+    }
+    return const SizedBox.shrink();
   }
 }
 
-/// A content of a day (e.g. READ) with playing and completion indicators.
+/// Icon for a content type label (`READ`, `REFLECT`, ...).
+IconData contentTypeIcon(String type) {
+  final t = type.toUpperCase();
+  if (t.contains('READ') || t.contains('SCRIPTURE')) {
+    return Icons.menu_book_outlined;
+  }
+  if (t.contains('PRAY')) return Icons.favorite_border_rounded;
+  if (t.contains('WORSHIP') || t.contains('LISTEN') || t.contains('AUDIO')) {
+    return Icons.headphones_outlined;
+  }
+  if (t.contains('WATCH') || t.contains('VIDEO')) {
+    return Icons.play_circle_outline_rounded;
+  }
+  if (t.contains('JOURNAL') || t.contains('WRITE')) {
+    return Icons.edit_note_rounded;
+  }
+  if (t.contains('REFLECT') || t.contains('MEDITATE')) {
+    return Icons.auto_awesome_outlined;
+  }
+  return Icons.article_outlined;
+}
+
+/// A content of a day (e.g. READ) as an engagement card, with playing and
+/// completion indicators.
 class ContentRow extends StatelessWidget {
   const ContentRow({super.key, required this.seriesId, required this.content});
 
@@ -96,44 +163,150 @@ class ContentRow extends StatelessWidget {
     final isPlaying = context.select(
       (AudioPlayerCubit c) => c.state.isPlayingContent(content.contentId),
     );
-    return GestureDetector(
+    final done = content.isCompleted;
+    final meta = isPlaying
+        ? 'Playing now'
+        : done
+            ? 'Completed'
+            : content.isDraft
+                ? 'Draft saved'
+                : 'Tap to begin';
+    return AppCard(
+      padding: EdgeInsets.zero,
+      color: done ? const Color(0xfff7faf8) : null,
+      borderColor: done ? AppColors.sageLine : null,
+      radius: 18,
       onTap: () => context.navigator.openContent(
         seriesId: seriesId,
         contentId: content.contentId,
         contentType: content.seriesContentType,
       ),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 15),
+      child: ConstrainedBox(
         constraints: BoxConstraints(
           minHeight:
               MediaQuery.textScalerOf(context).scale(AppSizes.contentRowHeight),
         ),
-        padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-          color: Colors.grey.shade100,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.2),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: Row(
+            children: [
+              IconTile(icon: contentTypeIcon(content.seriesContentType)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      content.seriesContentType,
+                      style: context.text.titleMedium
+                          ?.copyWith(letterSpacing: 1.1),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(meta, style: context.text.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              if (isPlaying)
+                const Padding(
+                  padding: EdgeInsets.only(right: 6),
+                  child: Icon(
+                    Icons.play_arrow_outlined,
+                    color: AppColors.sage,
+                    semanticLabel: 'Playing',
+                  ),
+                ),
+              if (done)
+                Container(
+                  width: 27,
+                  height: 27,
+                  decoration: const BoxDecoration(
+                    color: AppColors.sage,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const CompletionStatusIcon(
+                    isCompleted: true,
+                    isDraft: false,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                )
+              else if (content.isDraft)
+                const CompletionStatusIcon(
+                  isCompleted: false,
+                  isDraft: true,
+                  size: 18,
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.inkFaint,
+                ),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(content.seriesContentType,
-                  style: context.text.titleLarge),
-            ),
-            if (isPlaying) const Icon(Icons.play_arrow_outlined),
-            CompletionStatusIcon(
-              isCompleted: content.isCompleted,
-              isDraft: content.isDraft,
-              size: 18,
-            ),
-          ],
+      ),
+    );
+  }
+}
+
+/// "Choose your way to engage" / "Day N is complete" note under the cards.
+class DayCompletionNote extends StatelessWidget {
+  const DayCompletionNote({
+    super.key,
+    required this.dayNumber,
+    required this.day,
+  });
+
+  final int dayNumber;
+  final SeriesContentSnippet day;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = day.availableContentTypes.length;
+    final checked =
+        day.availableContentTypes.where((c) => c.isCompleted).length;
+    final complete = day.isCompleted || checked > 0;
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: complete ? AppColors.sagePale : null,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(
+          color: complete ? AppColors.sageLine : AppColors.inputLine,
         ),
+      ),
+      child: Row(
+        children: [
+          IconTile(
+            icon: complete ? Icons.done_rounded : Icons.auto_awesome_outlined,
+            size: 36,
+            background: complete ? AppColors.surface : AppColors.sagePale,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  complete
+                      ? 'Day $dayNumber is complete'
+                      : 'Choose your way to engage',
+                  style: context.text.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  !complete
+                      ? 'Complete any one engagement to finish the day.'
+                      : checked > 0
+                          ? '$checked of $total engagements checked'
+                          : 'Well done.',
+                  style: context.text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

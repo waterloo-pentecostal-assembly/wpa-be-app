@@ -1,15 +1,26 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../application/bible_series/bible_series_detail_cubit.dart';
 import '../../../application/common/load_status.dart';
+import '../../../domain/bible_series/entities.dart';
 import '../../design_system/components.dart';
-import '../../foundation/layout/content_constraint.dart';
+import '../../foundation/formatting/dates.dart';
 import '../../foundation/navigation/app_navigator.dart';
 import 'series_day_widgets.dart';
 
-/// Series detail: hero image, "Discussion" button, day tabs and the contents
-/// of each day. Expects a [BibleSeriesDetailCubit] above it.
+/// Minimum hero height on phones (the content may make it taller).
+const _heroMinHeight = 300.0;
+
+/// Series detail: hero with "Discussion", a day picker and each day's
+/// engagements. Expects a [BibleSeriesDetailCubit] above it.
+///
+/// Phone: one scroll of hero, day picker and the selected day's cards, which
+/// ends at the last card. Back and "Discussion" stay pinned at the top (see
+/// [_PinnedActions]); swiping sideways changes the day. Tablet: the hero
+/// fills the left column; the picker and a two-column grid of engagements
+/// sit on the right, and only the engagements scroll.
 class BibleSeriesDetailPage extends StatelessWidget {
   const BibleSeriesDetailPage({super.key});
 
@@ -19,21 +30,21 @@ class BibleSeriesDetailPage extends StatelessWidget {
       buildWhen: (a, b) => a.status != b.status,
       builder: (context, state) {
         if (state.status.isFailure) {
-          return Scaffold(
-            body: SafeArea(child: Text('Error: ${state.errorMessage}')),
-          );
+          return _Failure(message: 'Error: ${state.errorMessage}');
         }
         if (state.status.isLoading) return const _DetailPlaceholder();
         return DefaultTabController(
           length: state.series!.seriesContentSnippet.length,
           initialIndex: state.initialDayIndex,
-          child: const Scaffold(
-            body: Column(
-              children: [
-                _Hero(),
-                _DayTabs(),
-                Expanded(child: _DayContents()),
-              ],
+          child: Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: LayoutBuilder(
+                builder: (context, constraints) =>
+                    TwoColumn.isWide(constraints.maxWidth)
+                        ? const _WideLayout()
+                        : const _CompactLayout(),
+              ),
             ),
           ),
         );
@@ -42,85 +53,73 @@ class BibleSeriesDetailPage extends StatelessWidget {
   }
 }
 
-double _heroHeight(BuildContext context) =>
-    0.35 * MediaQuery.sizeOf(context).height;
+/// Top padding above the hero on phones.
+const _compactHeroTop = 12.0;
 
-class _Hero extends StatelessWidget {
-  const _Hero();
+/// Inset of the back / "Discussion" row inside the hero.
+const _heroActionsInset = 16.0;
+
+class _CompactLayout extends StatefulWidget {
+  const _CompactLayout();
+
+  @override
+  State<_CompactLayout> createState() => _CompactLayoutState();
+}
+
+class _CompactLayoutState extends State<_CompactLayout> {
+  final _scroll = ScrollController();
+  final _heroKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Height of the laid-out hero, or `null` before the first layout.
+  double? _heroHeight() {
+    final box = _heroKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.height : null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final series = context.select(
-      (BibleSeriesDetailCubit c) => c.state.series!,
-    );
+    final gutter = context.pageGutter;
     return Stack(
       children: [
-        Container(
-          height: _heroHeight(context),
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black26,
-                offset: Offset(0, 2),
-                blurRadius: 6,
+        // A single scroll whose extent is its content: it stops once the
+        // selected day's last card is on screen.
+        CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(gutter, _compactHeroTop, gutter, 18),
+              sliver: SliverToBoxAdapter(
+                child: KeyedSubtree(
+                  key: _heroKey,
+                  child: const _Hero(showActions: false),
+                ),
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(AppSpacing.xxl),
             ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AppNetworkImage(url: series.imageUrl),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.8),
-                        Colors.transparent,
-                      ],
-                      stops: const [0, 0.4],
-                    ),
-                  ),
-                ),
-              ],
+            SliverToBoxAdapter(
+              child: _DayPicker(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+              ),
             ),
-          ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 40),
+              sliver: const SliverToBoxAdapter(child: _SelectedDay()),
+            ),
+          ],
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.heading),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  icon: const Icon(Icons.arrow_back, size: AppSizes.icon),
-                  color: Colors.white,
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-                const Spacer(),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
-                    ),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  ),
-                  // The series id is the forum id.
-                  onPressed: () => context.navigator.openForum(series.id),
-                  child: Text('Discussion', style: context.text.labelLarge),
-                ),
-              ],
-            ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _PinnedActions(
+            scroll: _scroll,
+            heroHeight: _heroHeight,
+            gutter: gutter,
           ),
         ),
       ],
@@ -128,60 +127,521 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _DayTabs extends StatelessWidget {
-  const _DayTabs();
+/// Back and "Discussion", pinned over the phone layout's scroll.
+///
+/// While the hero is under them they sit where the hero puts them, on a
+/// transparent bar. Once the hero has scrolled away the bar gets the paper
+/// background and a hairline, the buttons switch to their light style and
+/// move to the page gutter.
+class _PinnedActions extends StatelessWidget {
+  const _PinnedActions({
+    required this.scroll,
+    required this.heroHeight,
+    required this.gutter,
+  });
+
+  final ScrollController scroll;
+  final double? Function() heroHeight;
+  final double gutter;
+
+  /// Vertical padding of the bar once the hero is gone.
+  static const _barPadding = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: scroll,
+      builder: (context, _) {
+        final hero = heroHeight();
+        final offset = scroll.hasClients ? scroll.offset : 0.0;
+        const barHeight = _barPadding * 2 + AppSizes.headerButton;
+        // Collapsed once the hero's bottom edge is above the bar.
+        final collapsed =
+            hero != null && _compactHeroTop + hero - offset <= barHeight;
+        final inset = gutter + (collapsed ? 0 : _heroActionsInset);
+        return Stack(
+          children: [
+            // While see-through, touches pass to the scroll (dragging from
+            // the top of the hero scrolls); once solid, it covers the cards
+            // scrolled beneath it.
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !collapsed,
+                child: AnimatedContainer(
+                  duration: AppDurations.fast,
+                  decoration: BoxDecoration(
+                    color: collapsed
+                        ? AppColors.paper
+                        : AppColors.paper.withValues(alpha: 0),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: collapsed
+                            ? AppColors.line
+                            : AppColors.line.withValues(alpha: 0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            AnimatedPadding(
+              duration: AppDurations.fast,
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                collapsed ? _barPadding : _compactHeroTop + _heroActionsInset,
+                inset,
+                _barPadding,
+              ),
+              child: _HeroActions(onImage: !collapsed),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WideLayout extends StatelessWidget {
+  const _WideLayout();
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = context.pageGutter;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 20, 0, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Expanded(
+            flex: 9,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 24),
+              child: _Hero(fill: true),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.columnGap),
+          Expanded(
+            flex: 11,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _DayPicker(padding: EdgeInsets.only(right: gutter)),
+                Expanded(
+                  child: _DayContents(
+                    padding: EdgeInsets.fromLTRB(0, 8, gutter, 40),
+                    columns: 2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Series artwork under a gradient: back button, "Discussion", dates, title
+/// and subtitle. [fill] stretches it to the available height (tablet).
+/// Without [showActions] the back / "Discussion" row is left out, for the
+/// phone layout, which pins it above the scroll instead.
+class _Hero extends StatelessWidget {
+  const _Hero({this.fill = false, this.showActions = true});
+
+  final bool fill;
+  final bool showActions;
+
+  @override
+  Widget build(BuildContext context) {
+    final series = context.select(
+      (BibleSeriesDetailCubit c) => c.state.series!,
+    );
+    final copy = Padding(
+      padding: const EdgeInsets.fromLTRB(22, 84, 22, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Eyebrow(
+            DateFormats.dateRange(series.startDate, series.endDate),
+            color: AppColors.sageSoft,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            series.title,
+            style: context.text.displayMedium?.copyWith(color: Colors.white),
+          ),
+          if (series.subTitle.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              series.subTitle,
+              style: context.text.bodyMedium
+                  ?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
+            ),
+          ],
+        ],
+      ),
+    );
+    return _HeroFrame(
+      imageUrl: series.imageUrl,
+      fill: fill,
+      topBar: showActions ? const _HeroActions(onImage: true) : null,
+      child: copy,
+    );
+  }
+}
+
+/// Back button and "Discussion". [onImage] styles them for the hero artwork
+/// (glass back button); otherwise for the paper background.
+class _HeroActions extends StatelessWidget {
+  const _HeroActions({required this.onImage});
+
+  final bool onImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final seriesId = context.select(
+      (BibleSeriesDetailCubit c) => c.state.series!.id,
+    );
+    return Row(
+      children: [
+        CircleIconButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Back',
+          variant: onImage
+              ? CircleIconButtonVariant.glass
+              : CircleIconButtonVariant.outlined,
+          onPressed: () => Navigator.maybePop(context),
+        ),
+        const Spacer(),
+        // The series id is the forum id.
+        _DiscussionPill(
+          outlined: !onImage,
+          onTap: () => context.navigator.openForum(seriesId),
+        ),
+      ],
+    );
+  }
+}
+
+/// Rounded image card with the gradient; [child] sits at the bottom and
+/// [topBar] (if any) over the top. Grows with [child] (at least
+/// [_heroMinHeight]), or fills the height with [fill] (scrolling the copy if
+/// it must).
+class _HeroFrame extends StatelessWidget {
+  const _HeroFrame({
+    required this.imageUrl,
+    required this.fill,
+    this.topBar,
+    this.child,
+  });
+
+  final String imageUrl;
+  final bool fill;
+  final Widget? topBar;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = child;
+    Widget content;
+    if (body == null) {
+      content = SizedBox(height: fill ? null : _heroMinHeight);
+    } else if (fill) {
+      content = LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Align(alignment: Alignment.bottomLeft, child: body),
+          ),
+        ),
+      );
+    } else {
+      content = ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: _heroMinHeight,
+          minWidth: double.infinity,
+        ),
+        child: Align(alignment: Alignment.bottomLeft, child: body),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadii.xxl),
+        boxShadow: AppShadows.raised,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.xxl),
+        child: Stack(
+          fit: fill ? StackFit.expand : StackFit.loose,
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: AppColors.sageDark,
+                child: imageUrl.isEmpty ? null : AppNetworkImage(url: imageUrl),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.sageDeep.withValues(alpha: 0.5),
+                      AppColors.sageDeep.withValues(alpha: 0.1),
+                      AppColors.sageDeep.withValues(alpha: 0.35),
+                      AppColors.sageDeep.withValues(alpha: 0.92),
+                    ],
+                    stops: const [0, 0.28, 0.5, 1],
+                  ),
+                ),
+              ),
+            ),
+            content,
+            if (topBar case final bar?)
+              Positioned(
+                top: _heroActionsInset,
+                left: _heroActionsInset,
+                right: _heroActionsInset,
+                child: bar,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscussionPill extends StatelessWidget {
+  const _DiscussionPill({required this.onTap, this.outlined = false});
+
+  final VoidCallback onTap;
+
+  /// White with a hairline border, for the paper background.
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color:
+          outlined ? AppColors.surface : Colors.white.withValues(alpha: 0.92),
+      shape: StadiumBorder(
+        side: outlined
+            ? const BorderSide(color: AppColors.line)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 16,
+                color: AppColors.ink,
+              ),
+              const SizedBox(width: 6),
+              Text('Discussion', style: context.text.labelMedium),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontal strip of date cards (a [TabBar] without indicator).
+class _DayPicker extends StatelessWidget {
+  const _DayPicker({required this.padding});
+
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<BibleSeriesDetailCubit>();
     final days = cubit.state.series!.seriesContentSnippet;
+    final controller = DefaultTabController.of(context);
     final height =
         MediaQuery.textScalerOf(context).scale(AppSizes.dayTabHeight);
-    return TabBar(
-      labelPadding: const EdgeInsets.all(8),
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      indicator: const BoxDecoration(color: Colors.transparent),
-      dividerColor: Colors.transparent,
-      labelColor: Colors.black87,
-      unselectedLabelColor: Colors.black45,
-      tabs: [
-        for (final day in days)
-          SizedBox(
-            height: height,
-            width: AppSizes.dayTabWidth,
-            child: DayTab(
-              day: day,
-              status: cubit.dayStatus(day),
-              isToday: cubit.isToday(day),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => TabBar(
+        padding: padding,
+        labelPadding: const EdgeInsets.fromLTRB(0, 8, 9, 12),
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        indicator: const BoxDecoration(color: Colors.transparent),
+        dividerColor: Colors.transparent,
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        tabs: [
+          for (var i = 0; i < days.length; i++)
+            SizedBox(
+              height: height,
+              width: AppSizes.dayTabWidth,
+              child: DayTab(
+                day: days[i],
+                status: cubit.dayStatus(days[i]),
+                isToday: cubit.isToday(days[i]),
+                selected: controller.index == i,
+              ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tablet: one scrolling page per day, swiped or picked in the day picker.
+class _DayContents extends StatelessWidget {
+  const _DayContents({required this.padding, required this.columns});
+
+  final EdgeInsetsGeometry padding;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = context.select(
+      (BibleSeriesDetailCubit c) => c.state.series!.seriesContentSnippet.length,
+    );
+    return TabBarView(
+      children: [
+        for (var i = 0; i < days; i++)
+          ListView(
+            padding: padding,
+            children: [_DayBody(index: i, columns: columns)],
           ),
       ],
     );
   }
 }
 
-class _DayContents extends StatelessWidget {
-  const _DayContents();
+/// Phone: the day selected in the day picker, part of the page's single
+/// scroll. Swiping sideways moves to the next or previous day, as the
+/// tablet's [TabBarView] does.
+class _SelectedDay extends StatelessWidget {
+  const _SelectedDay();
+
+  /// Fling speed (logical px/s) that counts as a swipe.
+  static const _swipeVelocity = 300.0;
 
   @override
   Widget build(BuildContext context) {
-    final series = context.select(
-      (BibleSeriesDetailCubit c) => c.state.series!,
+    final controller = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final index = controller.index;
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity < -_swipeVelocity && index < controller.length - 1) {
+              controller.animateTo(index + 1);
+            } else if (velocity > _swipeVelocity && index > 0) {
+              controller.animateTo(index - 1);
+            }
+          },
+          child: _DayBody(index: index, columns: 1),
+        );
+      },
     );
-    return TabBarView(
+  }
+}
+
+/// One day: intro, engagement cards and the completion note.
+class _DayBody extends StatelessWidget {
+  const _DayBody({required this.index, required this.columns});
+
+  final int index;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<BibleSeriesDetailCubit>();
+    final series = cubit.state.series!;
+    final days = series.seriesContentSnippet;
+    final day = days[index];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final day in series.seriesContentSnippet)
-          ListView(
-            padding: const EdgeInsets.only(top: 20),
+        _DayIntro(
+          number: index + 1,
+          total: days.length,
+          day: day,
+          isToday: cubit.isToday(day),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AdaptiveWrapGrid(
+          minItemWidth: 200,
+          maxColumns: columns,
+          children: [
+            for (final content in day.availableContentTypes)
+              ContentRow(seriesId: series.id, content: content),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        DayCompletionNote(dayNumber: index + 1, day: day),
+      ],
+    );
+  }
+}
+
+class _DayIntro extends StatelessWidget {
+  const _DayIntro({
+    required this.number,
+    required this.total,
+    required this.day,
+    required this.isToday,
+  });
+
+  final int number;
+  final int total;
+  final SeriesContentSnippet day;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = DateFormat('EEEE, d MMMM').format(day.date.toLocal());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Eyebrow('Day $number of $total${isToday ? ' · Today' : ''}'),
+        const SizedBox(height: 4),
+        Text(date, style: context.text.headlineMedium),
+      ],
+    );
+  }
+}
+
+class _Failure extends StatelessWidget {
+  const _Failure({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = context.pageGutter;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final content in day.availableContentTypes)
-                ContentConstraint(
-                  child: ContentRow(seriesId: series.id, content: content),
-                ),
+              CircleIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Back',
+                onPressed: () => Navigator.maybePop(context),
+              ),
+              Expanded(child: ErrorState(message)),
             ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -191,46 +651,63 @@ class _DetailPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gutter = context.pageGutter;
+    final height =
+        MediaQuery.textScalerOf(context).scale(AppSizes.dayTabHeight);
+    final back = CircleIconButton(
+      icon: Icons.arrow_back_rounded,
+      tooltip: 'Back',
+      variant: CircleIconButtonVariant.glass,
+      onPressed: () => Navigator.maybePop(context),
+    );
+    final days = SizedBox(
+      height: height + 20,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        itemCount: 6,
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        itemBuilder: (_, __) => PlaceholderBox(
+          width: AppSizes.dayTabWidth,
+          height: height,
+          radius: 17,
+        ),
+      ),
+    );
     return Scaffold(
-      body: Column(
-        children: [
-          Stack(
-            children: [
-              PlaceholderBox(
-                height: _heroHeight(context),
-                width: double.infinity,
-                radius: AppSpacing.xxl,
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.heading),
-                  child: IconButton(
-                    tooltip: 'Back',
-                    icon: const Icon(Icons.arrow_back, size: AppSizes.icon),
-                    color: Colors.white,
-                    onPressed: () => Navigator.maybePop(context),
-                  ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final hero = _HeroFrame(
+              imageUrl: '',
+              fill: TwoColumn.isWide(constraints.maxWidth),
+              topBar: Row(children: [back]),
+            );
+            if (TwoColumn.isWide(constraints.maxWidth)) {
+              return Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 9, child: hero),
+                    const SizedBox(width: AppSpacing.columnGap),
+                    Expanded(
+                      flex: 11,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [days],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 148,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(26, 10, 10, 10),
-              scrollDirection: Axis.horizontal,
-              itemCount: 6,
-              itemBuilder: (_, __) => const Padding(
-                padding: EdgeInsets.all(8),
-                child: PlaceholderBox(
-                  width: AppSizes.dayTabWidth,
-                  height: AppSizes.dayTabHeight,
-                  radius: AppRadii.md,
-                ),
-              ),
-            ),
-          ),
-        ],
+              );
+            }
+            return ListView(
+              padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 24),
+              children: [hero, const SizedBox(height: 8), days],
+            );
+          },
+        ),
       ),
     );
   }

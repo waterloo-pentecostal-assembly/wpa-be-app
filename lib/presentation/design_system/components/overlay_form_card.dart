@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/layout/window_size.dart';
 import '../tokens.dart';
 
-/// White floating card that fades in over the screen; tapping outside calls
-/// [onDismiss]. Frame of the overlay forms.
+/// Floating form card over a soft scrim; tapping outside calls [onDismiss].
+/// Frame of the overlay forms (new prayer request / testimony, thread).
+///
+/// Top-aligned on phones (room for the keyboard), centred dialog-width
+/// (max 560) on tablets.
 class OverlayFormCard extends StatefulWidget {
   const OverlayFormCard({
     super.key,
@@ -26,7 +30,12 @@ class _OverlayFormCardState extends State<OverlayFormCard>
   )..forward();
 
   late final Animation<double> _opacity =
-      CurvedAnimation(parent: _controller, curve: Curves.fastOutSlowIn);
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+
+  late final Animation<Offset> _slide = Tween(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(_opacity);
 
   @override
   void dispose() {
@@ -36,46 +45,47 @@ class _OverlayFormCardState extends State<OverlayFormCard>
 
   @override
   Widget build(BuildContext context) {
+    final compact = context.windowSize.isCompact;
     return FadeTransition(
       opacity: _opacity,
-      child: SafeArea(
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: widget.onDismiss,
-                  child: const ColoredBox(color: Colors.transparent),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: widget.onDismiss,
+                child: ColoredBox(
+                  color: AppColors.ink.withValues(alpha: 0.28),
                 ),
               ),
-              Align(
-                alignment: Alignment.topCenter,
+            ),
+            SafeArea(
+              child: Align(
+                alignment: compact ? Alignment.topCenter : Alignment.center,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Container(
-                    margin: const EdgeInsets.all(16),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadii.xl),
-                      color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.shade400,
-                          blurRadius: 18,
-                          offset: const Offset(0, 12),
-                        ),
-                      ],
-                    ),
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: widget.children,
+                  constraints: BoxConstraints(maxWidth: compact ? 720 : 560),
+                  child: SlideTransition(
+                    position: _slide,
+                    child: Container(
+                      margin: const EdgeInsets.all(AppSpacing.lg),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.xxl),
+                        color: AppColors.paper,
+                        boxShadow: AppShadows.raised,
+                      ),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: widget.children,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

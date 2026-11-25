@@ -30,6 +30,10 @@ class PasswordResetPage extends StatelessWidget {
         final cubit = context.read<PasswordResetCubit>();
         return AuthLayout(
           logoHeight: 100,
+          showBack: true,
+          title: 'Reset your password.',
+          subtitle: "Enter your account's email address and we'll send you "
+              'instructions.',
           errorMessage: state.errorMessage,
           fields: [
             AuthTextField(
@@ -38,6 +42,8 @@ class PasswordResetPage extends StatelessWidget {
               error: state.emailAddressError,
               onChanged: cubit.emailChanged,
               keyboardType: TextInputType.emailAddress,
+              placeholder: 'you@example.com',
+              autofillHints: const [AutofillHints.email],
             ),
           ],
           buttonLabel: 'RESET PASSWORD',

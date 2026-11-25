@@ -47,6 +47,13 @@ void main() {
       expect(parsed.contentType, 'READ');
     });
 
+    test('featured verse', () {
+      const route = FeaturedContentRoute(featuredId: 'ILrmb KPT6');
+      expect(route.location, '/engage/featured/ILrmb%20KPT6');
+      final params = match(Paths.engage, Paths.featuredContent, route.uri)!;
+      expect(FeaturedContentRoute.parse(params).featuredId, 'ILrmb KPT6');
+    });
+
     test('forum and thread', () {
       expect(
         ForumRoute.parse(match(

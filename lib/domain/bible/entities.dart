@@ -161,26 +161,64 @@ String joinVerses(List<VerseText> verses) => [
         if (v.text.isNotEmpty) '${v.number} ${v.text}'.trim(),
     ].join(' ');
 
-/// Verses the signed-in user saved on a series day ([seriesId] /
-/// [contentId]), with an optional [note]. One record per save: adding,
-/// editing or deleting the note only changes [note].
+/// Where a saved verse was saved from. It belongs there: the reader shows
+/// it only there, and "Open reading" goes back there.
+sealed class SavedVerseOrigin extends Equatable {
+  const SavedVerseOrigin();
+}
+
+/// A series day (`bible_series/{seriesId}/series_content/{contentId}`).
+class SeriesDayOrigin extends SavedVerseOrigin {
+  const SeriesDayOrigin({
+    required this.seriesId,
+    required this.contentId,
+    this.seriesTitle = '',
+    this.day,
+  });
+
+  final String seriesId;
+
+  /// Content ids are unique across series.
+  final String contentId;
+
+  /// Title of the series when saved (e.g. `Hope in Hard Times`); '' if the
+  /// series couldn't be loaded.
+  final String seriesTitle;
+
+  /// 1-based day of the series ([contentId]'s day), if known.
+  final int? day;
+
+  @override
+  List<Object?> get props => [seriesId, contentId, seriesTitle, day];
+}
+
+/// Featured content: a featured verse or pastor's encouragement
+/// (`featured_content/{featuredContentId}`).
+class FeaturedContentOrigin extends SavedVerseOrigin {
+  const FeaturedContentOrigin({required this.featuredContentId});
+
+  final String featuredContentId;
+
+  @override
+  List<Object?> get props => [featuredContentId];
+}
+
+/// Verses the signed-in user saved, with an optional [note]. One record per
+/// save: adding, editing or deleting the note only changes [note].
 ///
-/// A saved verse shows only on the series day it was saved from. It is not
-/// tied to a Bible version: [verseIds] are version-independent Bible API
-/// verse ids, shown in whatever version the user reads in
-/// (`users/{uid}.preferred_bible_id`). The verses' text is not stored; it is
-/// read from the Bible API when shown.
+/// A saved verse belongs to where it was saved from ([origin]: a series day
+/// or featured content) and is shown only there. It is not tied to a Bible
+/// version: [verseIds] are version-independent Bible API verse ids, shown in
+/// whatever version the user reads in (`users/{uid}.preferred_bible_id`).
+/// The verses' text is not stored; it is read from the Bible API when shown.
 class SavedVerse extends Equatable {
   const SavedVerse({
     required this.id,
     required this.verseIds,
     required this.reference,
-    required this.seriesId,
-    required this.contentId,
+    required this.origin,
     required this.createdAt,
     required this.updatedAt,
-    this.seriesTitle = '',
-    this.day,
     this.note,
   });
 
@@ -195,17 +233,8 @@ class SavedVerse extends Equatable {
   /// The user's note; `null` when there is none.
   final String? note;
 
-  /// The series day the verses were saved from: the saved verse belongs to
-  /// it (it is only shown there, and "Open reading" goes back to it).
-  final String seriesId;
-  final String contentId;
-
-  /// Title of the series when saved (e.g. `Hope in Hard Times`); '' if the
-  /// series couldn't be loaded.
-  final String seriesTitle;
-
-  /// 1-based day of the series ([contentId]'s day), if known.
-  final int? day;
+  /// Where the verses were saved from.
+  final SavedVerseOrigin origin;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -217,27 +246,14 @@ class SavedVerse extends Equatable {
         verseIds: verseIds,
         reference: reference,
         note: note,
-        seriesId: seriesId,
-        contentId: contentId,
-        seriesTitle: seriesTitle,
-        day: day,
+        origin: origin,
         createdAt: createdAt,
         updatedAt: updatedAt,
       );
 
   @override
-  List<Object?> get props => [
-        id,
-        verseIds,
-        reference,
-        note,
-        seriesId,
-        contentId,
-        seriesTitle,
-        day,
-        createdAt,
-        updatedAt,
-      ];
+  List<Object?> get props =>
+      [id, verseIds, reference, note, origin, createdAt, updatedAt];
 }
 
 /// A [SavedVerse] to be created (the id and dates are assigned on save).
@@ -245,29 +261,15 @@ class NewSavedVerse extends Equatable {
   const NewSavedVerse({
     required this.verseIds,
     required this.reference,
-    required this.seriesId,
-    required this.contentId,
-    this.seriesTitle = '',
-    this.day,
+    required this.origin,
     this.note,
   });
 
   final List<String> verseIds;
   final String reference;
   final String? note;
-  final String seriesId;
-  final String contentId;
-  final String seriesTitle;
-  final int? day;
+  final SavedVerseOrigin origin;
 
   @override
-  List<Object?> get props => [
-        verseIds,
-        reference,
-        note,
-        seriesId,
-        contentId,
-        seriesTitle,
-        day,
-      ];
+  List<Object?> get props => [verseIds, reference, note, origin];
 }

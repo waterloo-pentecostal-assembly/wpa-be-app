@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../design_system/components.dart';
 import '../../foundation/navigation/app_navigator.dart';
 
-/// Admin tab: moderation queues.
+/// Admin tab: the review center with the three moderation queues.
+///
+/// Phone: one queue per row. Tablet: the queues in a grid.
 class AdminHomePage extends StatelessWidget {
   const AdminHomePage({super.key});
 
@@ -11,43 +13,99 @@ class AdminHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.navigator;
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          children: [
-            const PageHeading('Admin Panel'),
-            const SizedBox(height: 30),
-            Wrap(
-              alignment: WrapAlignment.spaceEvenly,
-              spacing: 16,
-              runSpacing: 32,
-              children: [
-                AdminTile(
-                  icon: Icons.supervised_user_circle,
-                  color: Colors.amber[300]!,
-                  label: 'User Verification',
-                  onTap: nav.openUserVerification,
-                ),
-                AdminTile(
-                  icon: Icons.verified_user,
-                  color: Colors.greenAccent[400]!,
-                  label: 'Prayer Request Approval',
-                  onTap: nav.openPrayerRequestApproval,
-                ),
-                AdminTile(
-                  icon: Icons.book,
-                  color: Colors.blueAccent[400]!,
-                  label: 'Testimony Approval',
-                  onTap: nav.openTestimonyApproval,
-                ),
-              ],
-            ),
-          ],
-        ),
+      body: PageScrollView(
+        children: [
+          const PageHeading(
+            'Admin Panel',
+            eyebrow: 'Admin workspace',
+            padding: EdgeInsets.only(top: 12, bottom: 20),
+          ),
+          const _Intro(),
+          const SizedBox(height: AppSpacing.xl),
+          const SectionHeader(
+            eyebrow: 'Pending review',
+            title: 'Moderation queues',
+          ),
+          AdaptiveWrapGrid(
+            minItemWidth: 200,
+            children: [
+              AdminTile(
+                icon: Icons.person_add_alt_outlined,
+                color: AppColors.mistDeep,
+                background: AppColors.mist,
+                label: 'User Verification',
+                description: 'New accounts waiting for access',
+                onTap: nav.openUserVerification,
+              ),
+              AdminTile(
+                icon: Icons.favorite_border_rounded,
+                color: AppColors.sage,
+                background: AppColors.sagePale,
+                label: 'Prayer Request Approval',
+                description: 'Requests to review before they are shared',
+                onTap: nav.openPrayerRequestApproval,
+              ),
+              AdminTile(
+                icon: Icons.auto_awesome_outlined,
+                color: AppColors.amberDeep,
+                background: AppColors.amberPale,
+                label: 'Testimony Approval',
+                description: 'Testimonies to review before they are shared',
+                onTap: nav.openTestimonyApproval,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
+class _Intro extends StatelessWidget {
+  const _Intro();
+
+  @override
+  Widget build(BuildContext context) {
+    return HeroCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const IconTile(
+            icon: Icons.shield_outlined,
+            size: 54,
+            color: AppColors.sageDark,
+            background: AppColors.amberPale,
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Eyebrow('Review center', color: AppColors.sageSoft),
+                const SizedBox(height: 6),
+                Text(
+                  'Keep the community safe and welcoming.',
+                  style:
+                      context.text.headlineSmall?.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Review new members and community submissions before they '
+                  'become visible.',
+                  style: context.text.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.72),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A moderation queue entry on the admin home.
 class AdminTile extends StatelessWidget {
   const AdminTile({
     super.key,
@@ -55,43 +113,64 @@ class AdminTile extends StatelessWidget {
     required this.color,
     required this.label,
     required this.onTap,
+    this.background = AppColors.sagePale,
+    this.description,
   });
 
   final IconData icon;
+
+  /// Icon and accent colour of the queue kind.
   final Color color;
   final String label;
   final VoidCallback onTap;
 
+  /// Icon tile fill.
+  final Color background;
+  final String? description;
+
   @override
   Widget build(BuildContext context) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: context.text.titleMedium),
+        if (description != null) ...[
+          const SizedBox(height: 2),
+          Text(description!, style: context.text.bodySmall),
+        ],
+      ],
+    );
+    final tile = IconTile(icon: icon, color: color, background: background);
+    const chevron =
+        Icon(Icons.chevron_right_rounded, color: AppColors.inkFaint);
     return Semantics(
       button: true,
-      child: GestureDetector(
+      child: AppCard(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          width: AppSizes.adminTileWidth,
-          constraints:
-              const BoxConstraints(minHeight: AppSizes.adminTileHeight),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppRadii.lg),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.grey.withValues(alpha: 0.25),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: color, size: AppSizes.adminIcon),
-              const SizedBox(height: 20),
-              Text(label, style: context.text.titleSmall),
-            ],
-          ),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        // Narrow grid cells (three across on tablets) stack the icon above.
+        child: LayoutBuilder(
+          builder: (context, constraints) => constraints.maxWidth < 260
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [tile, chevron],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    text,
+                  ],
+                )
+              : Row(
+                  children: [
+                    tile,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: text),
+                    const SizedBox(width: AppSpacing.sm),
+                    chevron,
+                  ],
+                ),
         ),
       ),
     );

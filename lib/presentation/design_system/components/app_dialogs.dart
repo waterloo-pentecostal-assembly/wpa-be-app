@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_button.dart';
 
+const _dialogInset = EdgeInsets.symmetric(horizontal: 24, vertical: 24);
+const _dialogWidth = BoxConstraints(maxWidth: 440);
+
 /// Information dialog with a single OK button.
 Future<void> showMessageDialog(
   BuildContext context, {
@@ -13,10 +16,11 @@ Future<void> showMessageDialog(
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      buttonPadding: const EdgeInsets.all(20),
-      title: Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
-      content:
-          Text(message, style: Theme.of(dialogContext).textTheme.bodyMedium),
+      insetPadding: _dialogInset,
+      constraints: _dialogWidth,
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      title: Text(title),
+      content: Text(message),
       actions: [
         PillButton(
           label: okLabel,
@@ -30,21 +34,25 @@ Future<void> showMessageDialog(
   );
 }
 
-/// Yes/No confirmation. Resolves to `true` when confirmed.
+/// Confirmation dialog. Resolves to `true` when confirmed.
+///
+/// [destructive] paints the confirm button red (delete / remove / leave).
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
   required String message,
   String cancelLabel = 'No',
   String confirmLabel = 'Yes',
+  bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      buttonPadding: const EdgeInsets.fromLTRB(10, 20, 20, 20),
-      title: Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
-      content:
-          Text(message, style: Theme.of(dialogContext).textTheme.bodyMedium),
+      insetPadding: _dialogInset,
+      constraints: _dialogWidth,
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      title: Text(title),
+      content: Text(message),
       actions: [
         PillButton(
           label: cancelLabel,
@@ -54,6 +62,9 @@ Future<bool> showConfirmDialog(
         ),
         PillButton(
           label: confirmLabel,
+          variant: destructive
+              ? PillButtonVariant.destructive
+              : PillButtonVariant.primary,
           onPressed: () =>
               Navigator.of(dialogContext, rootNavigator: true).pop(true),
         ),

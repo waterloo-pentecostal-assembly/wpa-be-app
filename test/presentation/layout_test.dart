@@ -63,6 +63,47 @@ void main() {
       });
     });
 
+    NavigationRail rail(WidgetTester tester) =>
+        tester.widget<NavigationRail>(find.byType(NavigationRail));
+
+    testWidgets('the extended rail collapses and expands again',
+        (tester) async {
+      await setWidth(tester, 1024);
+      await tester.pumpWidget(shell());
+      expect(rail(tester).extended, isTrue);
+
+      await tester.tap(find.byTooltip('Collapse menu'));
+      await tester.pump();
+      expect(rail(tester).extended, isFalse);
+      // Labels move under the icons once the rail has animated closed.
+      expect(rail(tester).labelType, NavigationRailLabelType.none);
+      await tester.pumpAndSettle();
+      expect(rail(tester).labelType, NavigationRailLabelType.all);
+      expect(find.byTooltip('Expand menu'), findsOneWidget);
+
+      // Still collapsed after a trip through the phone layout.
+      await setWidth(tester, 390);
+      await tester.pump();
+      expect(find.byType(NavigationRail), findsNothing);
+      await setWidth(tester, 1024);
+      await tester.pump();
+      expect(rail(tester).extended, isFalse);
+
+      await tester.tap(find.byTooltip('Expand menu'));
+      await tester.pumpAndSettle();
+      expect(rail(tester).extended, isTrue);
+      expect(rail(tester).labelType, NavigationRailLabelType.none);
+      expect(find.byTooltip('Collapse menu'), findsOneWidget);
+      expect(find.text('Collapse'), findsNothing);
+    });
+
+    testWidgets('the medium rail has no collapse control', (tester) async {
+      await setWidth(tester, 700);
+      await tester.pumpWidget(shell());
+      expect(find.byTooltip('Collapse menu'), findsNothing);
+      expect(find.byTooltip('Expand menu'), findsNothing);
+    });
+
     testWidgets('re-reads the size class when the window resizes',
         (tester) async {
       await setWidth(tester, 390);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../application/challenge_groups/community_cubit.dart';
 import '../../../domain/challenge_groups/rules.dart';
 import '../../design_system/components.dart';
+import 'group_widgets.dart';
 
 /// A group's editable details.
 typedef GroupDetails = ({String name, String description, bool isPublic});
@@ -17,6 +18,8 @@ Future<void> showCreateGroupSheet(
     _showSheet(
       context,
       GroupDetailsFormSheet(
+        icon: Icons.groups_outlined,
+        eyebrow: 'Better together',
         title: 'Create a challenge group',
         intro: 'You can invite people next, or share the group code.',
         submitLabel: 'Create',
@@ -34,6 +37,7 @@ Future<void> showEditGroupSheet(
     _showSheet(
       context,
       GroupDetailsFormSheet(
+        icon: Icons.edit_outlined,
         title: 'Edit group',
         submitLabel: 'Save',
         initial: initial,
@@ -51,12 +55,20 @@ class GroupDetailsFormSheet extends StatefulWidget {
     required this.submitLabel,
     this.initial,
     required this.onSubmit,
+    this.icon,
+    this.eyebrow,
   });
 
   final String title;
   final String? intro;
   final String submitLabel;
   final GroupDetails? initial;
+
+  /// Badge above the title.
+  final IconData? icon;
+
+  /// Label above the title.
+  final String? eyebrow;
   final Future<String?> Function(GroupDetails details) onSubmit;
 
   @override
@@ -117,94 +129,183 @@ class _GroupDetailsFormSheetState extends State<GroupDetailsFormSheet> {
     // A blank name is only flagged once something was typed.
     final nameError =
         _name.text.isEmpty || _nameError.isEmpty ? null : _nameError;
+    return _SheetFrame(
+      children: [
+        SheetTitle(
+          icon: widget.icon,
+          eyebrow: widget.eyebrow,
+          title: widget.title,
+          intro: widget.intro,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        TextField(
+          key: const Key('group-name'),
+          controller: _name,
+          autofocus: widget.initial == null,
+          enabled: !_busy,
+          maxLength: kMaxChallengeGroupNameLength,
+          textCapitalization: TextCapitalization.words,
+          style: context.textStyles.input,
+          decoration: InputDecoration(
+            labelText: 'Group name',
+            errorText: nameError,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const Key('group-description'),
+          controller: _description,
+          enabled: !_busy,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: kMaxChallengeGroupDescriptionLength,
+          textCapitalization: TextCapitalization.sentences,
+          style: context.textStyles.input,
+          decoration: InputDecoration(
+            labelText: 'Description (optional)',
+            hintText: 'Who is it for? When do you read?',
+            alignLabelWithHint: true,
+            errorText: _descriptionError.isEmpty ? null : _descriptionError,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
+          shadow: false,
+          color: _isPublic ? AppColors.sagePale : AppColors.surface,
+          borderColor: _isPublic ? AppColors.sageLine : AppColors.line,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Icon(
+                  _isPublic ? Icons.public_rounded : Icons.lock_outline_rounded,
+                  color: AppColors.sage,
+                  size: 20,
+                ),
+              ),
+              Expanded(
+                child: SwitchRow(
+                  title: 'Public group',
+                  subtitle: _isPublic
+                      ? 'Anyone can find and join it in "Find a group". Its '
+                          "members' names and photos are visible to everyone."
+                      : 'Only people you invite or who have the code can '
+                          'join.',
+                  value: _isPublic,
+                  enabled: !_busy,
+                  onChanged: (value) => setState(() => _isPublic = value),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_submitError != null) _SubmitError(_submitError!),
+        const SizedBox(height: AppSpacing.lg),
+        _SheetActions(
+          busy: _busy,
+          submitLabel: widget.submitLabel,
+          onSubmit: _canSubmit ? _submit : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Padding (incl. the keyboard), scrolling and a stretched column for the
+/// group sheets.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = context.pageGutter;
     return Padding(
       padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+        left: gutter,
+        right: gutter,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xl,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.title, style: context.text.titleMedium),
-            if (widget.intro != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(widget.intro!, style: context.textStyles.muted),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-            TextField(
-              key: const Key('group-name'),
-              controller: _name,
-              autofocus: widget.initial == null,
-              enabled: !_busy,
-              maxLength: kMaxChallengeGroupNameLength,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: 'Group name',
-                errorText: nameError,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              key: const Key('group-description'),
-              controller: _description,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: kMaxChallengeGroupDescriptionLength,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Description (optional)',
-                hintText: 'Who is it for? When do you read?',
-                errorText: _descriptionError.isEmpty ? null : _descriptionError,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            SwitchRow(
-              title: 'Public group',
-              subtitle: _isPublic
-                  ? 'Anyone can find and join it in "Find a group". Its '
-                      "members' names and photos are visible to everyone."
-                  : 'Only people you invite or who have the code can join.',
-              value: _isPublic,
-              enabled: !_busy,
-              onChanged: (value) => setState(() => _isPublic = value),
-            ),
-            if (_submitError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(
-                  _submitError!,
-                  style:
-                      context.text.bodySmall?.copyWith(color: AppColors.error),
-                ),
-              ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: _canSubmit ? _submit : null,
-                  child: _busy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(widget.submitLabel),
-                ),
-              ],
-            ),
-          ],
+          children: children,
         ),
       ),
+    );
+  }
+}
+
+/// Error returned by a sheet's submit.
+class _SubmitError extends StatelessWidget {
+  const _SubmitError(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 18,
+            color: AppColors.error,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: context.text.bodySmall?.copyWith(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cancel + the filled submit button (spinner while busy).
+class _SheetActions extends StatelessWidget {
+  const _SheetActions({
+    required this.busy,
+    required this.submitLabel,
+    required this.onSubmit,
+  });
+
+  final bool busy;
+  final String submitLabel;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        FilledButton(
+          onPressed: onSubmit,
+          style: FilledButton.styleFrom(minimumSize: const Size(110, 46)),
+          child: busy
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(submitLabel),
+        ),
+      ],
     );
   }
 }
@@ -218,6 +319,7 @@ Future<void> showJoinGroupSheet(
     _showSheet(
       context,
       GroupTextFormSheet(
+        icon: Icons.vpn_key_outlined,
         title: 'Join a challenge group',
         description: 'Enter the 6-character code a group member shared '
             'with you.',
@@ -258,7 +360,11 @@ class GroupTextFormSheet extends StatefulWidget {
     this.maxLength,
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters = const [],
+    this.icon,
   });
+
+  /// Badge above the title.
+  final IconData? icon;
 
   final String title;
   final String description;
@@ -320,60 +426,37 @@ class _GroupTextFormSheetState extends State<GroupTextFormSheet> {
   Widget build(BuildContext context) {
     final validation = widget.validate(_controller.text);
     final error = _submitError ?? (validation.isEmpty ? null : validation);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.title, style: context.text.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            Text(widget.description, style: context.textStyles.muted),
-            const SizedBox(height: AppSpacing.lg),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              enabled: !_busy,
-              maxLength: widget.maxLength,
-              textCapitalization: widget.textCapitalization,
-              inputFormatters: widget.inputFormatters,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: widget.label,
-                errorText: error,
-                errorMaxLines: 2,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                FilledButton(
-                  onPressed: _canSubmit ? _submit : null,
-                  child: _busy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(widget.submitLabel),
-                ),
-              ],
-            ),
-          ],
+    return _SheetFrame(
+      children: [
+        SheetTitle(
+          icon: widget.icon,
+          title: widget.title,
+          intro: widget.description,
         ),
-      ),
+        const SizedBox(height: AppSpacing.xl),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          enabled: !_busy,
+          maxLength: widget.maxLength,
+          textCapitalization: widget.textCapitalization,
+          inputFormatters: widget.inputFormatters,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          style: context.text.headlineSmall?.copyWith(letterSpacing: 4),
+          decoration: InputDecoration(
+            labelText: widget.label,
+            errorText: error,
+            errorMaxLines: 2,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _SheetActions(
+          busy: _busy,
+          submitLabel: widget.submitLabel,
+          onSubmit: _canSubmit ? _submit : null,
+        ),
+      ],
     );
   }
 }

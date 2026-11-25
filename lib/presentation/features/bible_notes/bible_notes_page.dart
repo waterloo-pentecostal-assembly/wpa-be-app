@@ -7,13 +7,15 @@ import '../../../domain/bible/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
 import '../../foundation/formatting/dates.dart';
-import '../../foundation/layout/content_constraint.dart';
 import '../../foundation/navigation/app_navigator.dart';
 import '../bible_series/scripture/bible_version_picker.dart';
 import '../bible_series/scripture/note_editor_sheet.dart';
 
 /// The user's saved verses (each with an optional note), newest first,
-/// filterable. Tap one for its full text and actions. Expects a [BibleNotesCubit] above it.
+/// filterable. Tap one for its full text and actions. Expects a
+/// [BibleNotesCubit] above it.
+///
+/// Phone: one card per row. Tablet: two columns of cards.
 class BibleNotesPage extends StatelessWidget {
   const BibleNotesPage({super.key});
 
@@ -26,23 +28,21 @@ class BibleNotesPage extends StatelessWidget {
           : AppToast.info(context, s.message!),
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: Column(
             children: [
-              const AppHeader(title: 'Notes & Saved Verses'),
-              const ContentConstraint(child: _Filters()),
+              const AppHeader(
+                title: 'Notes & Saved Verses',
+                eyebrow: 'Your library',
+              ),
+              const _Filters(),
               Expanded(
                 child: BlocBuilder<BibleNotesCubit, BibleNotesState>(
                   builder: (context, state) {
                     if (state.status.isFailure) {
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ErrorState(state.errorMessage ?? '', centered: false),
-                          TextButton(
-                            onPressed: context.read<BibleNotesCubit>().load,
-                            child: const Text('Retry'),
-                          ),
-                        ],
+                      return ErrorState(
+                        state.errorMessage ?? '',
+                        onRetry: context.read<BibleNotesCubit>().load,
                       );
                     }
                     if (state.status.isLoading) return const LoadingState();
@@ -69,20 +69,62 @@ class _Filters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = context.select((BibleNotesCubit c) => c.state.filter);
+    final gutter = context.pageGutter;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
-      child: Wrap(
-        spacing: AppSpacing.sm,
-        children: [
-          for (final MapEntry(key: filter, value: label) in _labels.entries)
-            ChoiceChip(
-              label: Text(label),
-              selected: filter == selected,
-              onSelected: (_) =>
-                  context.read<BibleNotesCubit>().setFilter(filter),
+      padding:
+          EdgeInsets.fromLTRB(gutter, AppSpacing.lg, gutter, AppSpacing.sm),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kPageMaxWidth),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    for (final MapEntry(key: filter, value: label)
+                        in _labels.entries)
+                      ChoiceChip(
+                        label: Text(label),
+                        // Resolved here: the theme's state-dependent chip label
+                        // style is not applied to ChoiceChip labels.
+                        labelStyle: context.text.labelMedium?.copyWith(
+                          color: filter == selected
+                              ? Colors.white
+                              : AppColors.inkSoft,
+                        ),
+                        selected: filter == selected,
+                        onSelected: (_) =>
+                            context.read<BibleNotesCubit>().setFilter(filter),
+                      ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 14,
+                      color: AppColors.inkFaint,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Your notes are private to your account.',
+                        style: context.text.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -128,14 +170,21 @@ class _ListState extends State<_List> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final items = state.visibleItems;
-    return ListView(
+    return PageScrollView(
       controller: _scrollController,
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      safeTop: false,
       children: [
         if (items.isEmpty && state.isEndOfList)
-          EmptyState(_emptyMessage(state.filter)),
-        for (final a in items)
-          ContentConstraint(child: SavedVerseTile(savedVerse: a)),
+          EmptyState(
+            _emptyMessage(state.filter),
+            icon: Icons.bookmark_border_rounded,
+          ),
+        if (items.isNotEmpty)
+          AdaptiveWrapGrid(
+            minItemWidth: 320,
+            maxColumns: 2,
+            children: [for (final a in items) SavedVerseTile(savedVerse: a)],
+          ),
         if (state.isLoadingMore)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
@@ -143,10 +192,13 @@ class _ListState extends State<_List> {
           )
         else if (!state.isEndOfList)
           // Also reachable when a filter leaves too few rows to scroll.
-          Center(
-            child: TextButton(
-              onPressed: context.read<BibleNotesCubit>().loadMore,
-              child: const Text('Load more'),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Center(
+              child: OutlinedButton(
+                onPressed: context.read<BibleNotesCubit>().loadMore,
+                child: const Text('Load more'),
+              ),
             ),
           ),
       ],
@@ -154,13 +206,17 @@ class _ListState extends State<_List> {
   }
 }
 
-/// Where it was saved: `Hope in Hard Times · Day 3` ('' if unknown).
-String savedFrom(SavedVerse v) => [
-      if (v.seriesTitle.isNotEmpty) v.seriesTitle,
-      if (v.day case final day?) 'Day $day',
-    ].join(' · ');
+/// Where it was saved: `Hope in Hard Times · Day 3` ('' if unknown), or
+/// `Featured on home` (a featured verse or pastor's encouragement).
+String savedFrom(SavedVerse v) => switch (v.origin) {
+      SeriesDayOrigin(:final seriesTitle, :final day) => [
+          if (seriesTitle.isNotEmpty) seriesTitle,
+          if (day != null) 'Day $day',
+        ].join(' · '),
+      FeaturedContentOrigin() => 'Featured on home',
+    };
 
-/// [savedFrom] in muted text, or nothing when unknown.
+/// [savedFrom] in sage, or nothing when unknown.
 class _SavedFrom extends StatelessWidget {
   const _SavedFrom(this.savedVerse);
 
@@ -172,7 +228,7 @@ class _SavedFrom extends StatelessWidget {
     if (text.isEmpty) return const SizedBox.shrink();
     return Text(
       text,
-      style: context.textStyles.muted,
+      style: context.text.labelMedium?.copyWith(color: AppColors.sage),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -180,8 +236,8 @@ class _SavedFrom extends StatelessWidget {
 }
 
 /// A saved verse: reference, where it was saved (series · day), date and its
-/// note (if any). The verses' text is
-/// only loaded in the details ([showSavedVerseDetails]).
+/// note (if any). The verses' text is only loaded in the details
+/// ([showSavedVerseDetails]).
 class SavedVerseTile extends StatelessWidget {
   const SavedVerseTile({super.key, required this.savedVerse});
 
@@ -190,58 +246,92 @@ class SavedVerseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = savedVerse;
-    return InkWell(
+    return AppCard(
       onTap: () => showSavedVerseDetails(context, v),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.bookmark, color: AppColors.wpaBlue),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(v.reference, style: context.text.titleSmall),
-                  _SavedFrom(v),
-                  Text(
-                    DateFormats.shortDate(v.createdAt),
-                    style: context.text.bodySmall,
-                  ),
-                  if (v.note case final note?) _NoteBox(note, maxLines: 4),
-                ],
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const IconTile(icon: Icons.bookmark_rounded, size: 38),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(v.reference, style: context.text.titleLarge),
+                    const SizedBox(height: 2),
+                    _SavedFrom(v),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                DateFormats.shortDate(v.createdAt),
+                style: context.text.bodySmall,
+              ),
+            ],
+          ),
+          if (v.note case final note?) ...[
+            const SizedBox(height: AppSpacing.md),
+            _NoteBox(note, maxLines: 4),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
 class _NoteBox extends StatelessWidget {
-  const _NoteBox(this.note, {this.maxLines});
+  const _NoteBox(this.note, {this.maxLines, this.labelled = false});
 
   final String note;
   final int? maxLines;
+
+  /// Shows a "Your note" label (details sheet).
+  final bool labelled;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.cardOverlayGrey,
-        borderRadius: BorderRadius.circular(AppRadii.sm),
+        color: AppColors.amberPale,
+        borderRadius: BorderRadius.circular(AppRadii.md),
       ),
-      child: Text(
-        note,
-        maxLines: maxLines,
-        overflow: maxLines == null ? null : TextOverflow.ellipsis,
-        style: context.text.bodyMedium,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.edit_note_rounded,
+              size: 18,
+              color: AppColors.amberDeep,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (labelled) ...[
+                  const Eyebrow('Your note', color: AppColors.amberDeep),
+                  const SizedBox(height: 4),
+                ],
+                Text(
+                  note,
+                  maxLines: maxLines,
+                  overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                  style: context.text.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -262,7 +352,13 @@ Future<void> showSavedVerseDetails(BuildContext context, SavedVerse v) {
       value: cubit,
       child: _SavedVerseDetails(
         savedVerseId: v.id,
-        onOpenReading: navigator.openContent,
+        // Back to where it was saved from.
+        onOpenReading: (origin) => switch (origin) {
+          SeriesDayOrigin(:final seriesId, :final contentId) =>
+            navigator.openContent(seriesId: seriesId, contentId: contentId),
+          FeaturedContentOrigin(:final featuredContentId) =>
+            navigator.openFeaturedContent(featuredContentId),
+        },
       ),
     ),
   );
@@ -275,11 +371,7 @@ class _SavedVerseDetails extends StatelessWidget {
   });
 
   final String savedVerseId;
-  final void Function({
-    required String seriesId,
-    required String contentId,
-    String? contentType,
-  }) onOpenReading;
+  final void Function(SavedVerseOrigin origin) onOpenReading;
 
   void _editNote(BuildContext context, SavedVerse v) {
     final cubit = context.read<BibleNotesCubit>();
@@ -302,6 +394,7 @@ class _SavedVerseDetails extends StatelessWidget {
           ? 'Remove ${v.reference} from your saved verses? Your note will be '
               'deleted too.'
           : 'Remove ${v.reference} from your saved verses?',
+      destructive: true,
     );
     if (!confirmed) return;
     if (await cubit.remove(v.id) && context.mounted) {
@@ -314,52 +407,77 @@ class _SavedVerseDetails extends StatelessWidget {
     final v = context.select((BibleNotesCubit c) =>
         c.state.items.where((x) => x.id == savedVerseId).firstOrNull);
     if (v == null) return const SizedBox.shrink();
+    final gutter = context.pageGutter;
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xl),
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.xl),
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.bookmark, color: AppColors.wpaBlue),
+            const IconTile(icon: Icons.bookmark_rounded, size: 40),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(v.reference, style: context.text.headlineSmall),
+                  const SizedBox(height: 2),
+                  _SavedFrom(v),
+                  Text(
+                    'Saved ${DateFormats.shortDate(v.createdAt)}',
+                    style: context.text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text(v.reference, style: context.text.titleMedium)),
             _VersionButton(savedVerseId: v.id),
           ],
         ),
-        const SizedBox(height: AppSpacing.xs),
-        _SavedFrom(v),
-        Text(
-          'Saved ${DateFormats.shortDate(v.createdAt)}',
-          style: context.text.bodySmall,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            border: Border.all(color: AppColors.line),
+          ),
           child: _SavedVerseText(savedVerseId: v.id),
         ),
-        if (v.note case final note?) _NoteBox(note),
-        const SizedBox(height: AppSpacing.md),
+        if (v.note case final note?) ...[
+          const SizedBox(height: AppSpacing.md),
+          _NoteBox(note, labelled: true),
+        ],
+        const SizedBox(height: AppSpacing.lg),
         Wrap(
           spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
-            TextButton.icon(
+            FilledButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                onOpenReading(seriesId: v.seriesId, contentId: v.contentId);
+                onOpenReading(v.origin);
               },
-              icon: const Icon(Icons.menu_book_outlined),
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
               label: const Text('Open reading'),
             ),
-            TextButton.icon(
+            OutlinedButton.icon(
               onPressed: () => _editNote(context, v),
-              icon: Icon(v.hasNote ? Icons.edit_outlined : Icons.edit_note),
+              icon: Icon(
+                v.hasNote ? Icons.edit_outlined : Icons.edit_note,
+                size: 18,
+              ),
               label: Text(v.hasNote ? 'Edit note' : 'Add note'),
             ),
             TextButton.icon(
               onPressed: () => _remove(context, v),
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(Icons.delete_outline, size: 18),
               label: const Text('Remove'),
-              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.error,
+                minimumSize: const Size(0, 46),
+              ),
             ),
           ],
         ),
@@ -399,7 +517,12 @@ class _VersionButton extends StatelessWidget {
         c.state.abbreviationOf(c.state.texts[savedVerseId]?.bibleId));
     return TextButton.icon(
       onPressed: () => _pick(context),
-      icon: const Icon(Icons.menu_book_outlined, size: 18),
+      style: TextButton.styleFrom(
+        backgroundColor: AppColors.sagePale,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        minimumSize: const Size(0, 36),
+      ),
+      icon: const Icon(Icons.menu_book_outlined, size: 16),
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -422,26 +545,15 @@ class _SavedVerseText extends StatelessWidget {
     final load =
         context.select((BibleNotesCubit c) => c.state.texts[savedVerseId]);
     if (load == null || load.status.isLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-        child: LoadingState(),
-      );
+      return const LoadingState();
     }
     if (load.status.isFailure || load.text.isEmpty) {
-      return Row(
-        children: [
-          const Expanded(child: Text('Unable to load scripture')),
-          TextButton(
-            onPressed: () =>
-                context.read<BibleNotesCubit>().loadText(savedVerseId),
-            child: const Text('Retry'),
-          ),
-        ],
+      return ErrorState(
+        'Unable to load scripture',
+        centered: false,
+        onRetry: () => context.read<BibleNotesCubit>().loadText(savedVerseId),
       );
     }
-    return Text(
-      load.text,
-      style: context.text.bodyLarge?.copyWith(height: 1.5),
-    );
+    return Text(load.text, style: context.textStyles.reading);
   }
 }

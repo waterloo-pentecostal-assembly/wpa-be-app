@@ -2,10 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../application/forum/thread_cubit.dart';
+import '../../../domain/forum/policies.dart';
 import '../../design_system/components.dart';
-import '../../foundation/layout/content_constraint.dart';
+import 'comment_length.dart';
 
-/// Comment composer at the bottom of a thread, with reply/edit banners.
+/// Comment composer pinned at the bottom of a thread (design
+/// "reply-composer"), with reply/edit banners.
 class CommentInputArea extends StatelessWidget {
   const CommentInputArea({
     super.key,
@@ -23,77 +25,137 @@ class CommentInputArea extends StatelessWidget {
     final cubit = context.read<ThreadCubit>();
     final replyTo = context.select((ThreadCubit c) => c.state.replyTo);
     final editing = context.select((ThreadCubit c) => c.state.editing);
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(color: color),
-        );
+    final gutter = context.pageGutter;
 
     return Container(
-      padding: const EdgeInsets.all(8),
-      color: Colors.white,
-      child: ContentConstraint(
-        child: Column(
-          children: [
-            if (replyTo != null)
-              ComposerBanner(
-                color: Colors.grey.shade100,
-                label: Text('Replying to ${replyTo.authorName}'),
-                onClose: cubit.cancelReply,
-              ),
-            if (editing != null)
-              ComposerBanner(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderColor: Colors.orange.withValues(alpha: 0.3),
-                label: Text(
-                  'Editing Comment',
-                  style: TextStyle(
-                    color: Colors.orange[800],
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                closeColor: Colors.orange[800],
-                onClose: () {
-                  cubit.cancelEdit();
-                  controller.clear();
-                  FocusScope.of(context).unfocus();
-                },
-              ),
-            Row(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kReadingMaxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    focusNode: focusNode,
-                    controller: controller,
-                    style: context.text.bodyMedium,
-                    decoration: InputDecoration(
-                      hintText: editing != null
-                          ? 'Edit your comment...'
-                          : 'Write a comment...',
-                      hintStyle: context.text.bodyMedium,
-                      border: border(Colors.grey.shade300),
-                      enabledBorder: border(Colors.grey.shade300),
-                      focusedBorder: border(Colors.black),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                if (replyTo != null)
+                  ComposerBanner(
+                    color: AppColors.sagePale,
+                    icon: Icons.reply_rounded,
+                    label: Text(
+                      'Replying to ${replyTo.authorName}',
+                      style: context.text.labelMedium
+                          ?.copyWith(color: AppColors.sage),
+                    ),
+                    closeColor: AppColors.sage,
+                    onClose: cubit.cancelReply,
+                  ),
+                if (editing != null)
+                  ComposerBanner(
+                    color: AppColors.amberPale,
+                    borderColor: AppColors.amber.withValues(alpha: 0.3),
+                    icon: Icons.edit_outlined,
+                    label: Text(
+                      'Editing Comment',
+                      style: context.text.labelMedium?.copyWith(
+                        color: AppColors.amberDeep,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    closeColor: AppColors.amberDeep,
+                    onClose: () {
+                      cubit.cancelEdit();
+                      controller.clear();
+                      FocusScope.of(context).unfocus();
+                    },
                   ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        focusNode: focusNode,
+                        controller: controller,
+                        minLines: 1,
+                        maxLines: 5,
+                        maxLength: kMaxCommentLength,
+                        // Counted under the row instead, so the send button
+                        // stays level with the field.
+                        buildCounter: _noCounter,
+                        keyboardType: TextInputType.multiline,
+                        style: context.text.bodyMedium,
+                        decoration: InputDecoration(
+                          hintText: editing != null
+                              ? 'Edit your comment...'
+                              : 'Write a comment...',
+                          fillColor: AppColors.paper,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    IconButton(
+                      tooltip: 'Send',
+                      onPressed: onSend,
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(44),
+                        backgroundColor: AppColors.sage,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Send',
-                  icon: const Icon(Icons.send),
-                  onPressed: onSend,
+                ValueListenableBuilder(
+                  valueListenable: controller,
+                  builder: (context, value, _) {
+                    final counter = commentLengthCounter(
+                      context,
+                      currentLength: value.text.characters.length,
+                      maxLength: kMaxCommentLength,
+                      isFocused: focusNode.hasFocus,
+                    );
+                    if (counter == null) return const SizedBox.shrink();
+                    return Padding(
+                      // Under the field's end, clear of the send button.
+                      padding: const EdgeInsetsDirectional.only(
+                        top: 4,
+                        end: 44 + AppSpacing.sm + 12,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: counter,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  static Widget? _noCounter(
+    BuildContext context, {
+    required int currentLength,
+    required int? maxLength,
+    required bool isFocused,
+  }) =>
+      null;
 }
 
+/// Tinted strip above the composer ("Replying to …", "Editing Comment").
 class ComposerBanner extends StatelessWidget {
   const ComposerBanner({
     super.key,
@@ -102,31 +164,37 @@ class ComposerBanner extends StatelessWidget {
     required this.onClose,
     this.borderColor,
     this.closeColor,
+    this.icon,
   });
 
   final Color color;
   final Color? borderColor;
   final Widget label;
   final Color? closeColor;
+  final IconData? icon;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.only(left: 12),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
         border: borderColor == null ? null : Border.all(color: borderColor!),
       ),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: closeColor),
+            const SizedBox(width: 8),
+          ],
           Expanded(child: label),
           IconButton(
             tooltip: 'Cancel',
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.close, size: 16, color: closeColor),
+            icon: Icon(Icons.close_rounded, size: 16, color: closeColor),
             onPressed: onClose,
           ),
         ],

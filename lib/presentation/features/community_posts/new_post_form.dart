@@ -5,6 +5,7 @@ import '../../../application/community_posts/new_post_cubit.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/overlay_form.dart';
 import '../../foundation/feedback/toast.dart';
+import 'post_card.dart';
 import 'post_copy.dart';
 
 /// Shows the new prayer request / testimony form over the current screen.
@@ -19,6 +20,8 @@ void showNewPostForm(BuildContext context, PostCopy copy) {
   );
 }
 
+/// The design's community composer: a heading, the text field, the
+/// anonymous option and CANCEL / POST.
 class NewPostForm extends StatelessWidget {
   const NewPostForm({
     super.key,
@@ -51,63 +54,66 @@ class NewPostForm extends StatelessWidget {
         return OverlayFormCard(
           onDismiss: onClose,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: TextField(
-                keyboardType: TextInputType.multiline,
-                maxLines: null,
-                autofocus: true,
-                onChanged: cubit.bodyChanged,
-                style: context.textStyles.input,
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  hintText: copy.newPostHint,
-                  hintStyle: context.textStyles.input
-                      .copyWith(color: Colors.grey.shade300),
-                ),
-              ),
-            ),
-            Padding(
-              padding: state.bodyError.isEmpty
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.only(bottom: 16),
-              child: Text(
-                state.bodyError,
-                style: context.textStyles.input.copyWith(
-                  fontSize: 12,
-                  color: AppColors.error.withValues(alpha: 0.8),
-                ),
-              ),
-            ),
-            Wrap(
-              runSpacing: 16,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    RoundCheckbox(
-                      value: state.isAnonymous,
-                      onChanged: cubit.anonymousChanged,
-                    ),
-                    const SizedBox(width: 4),
-                    Text('Anonymous', style: context.text.bodyMedium),
-                  ],
+                IconTile(icon: postKindIcon(copy)),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Eyebrow('Share with your church family'),
+                      const SizedBox(height: 3),
+                      Text(
+                        copy.isPrayerRequest
+                            ? 'How can we pray with you?'
+                            : 'Where have you seen God at work?',
+                        style: context.text.titleLarge,
+                      ),
+                    ],
+                  ),
                 ),
-                Wrap(
-                  children: [
-                    PillButton(
-                      label: 'CANCEL',
-                      variant: PillButtonVariant.secondary,
-                      onPressed: onClose,
-                    ),
-                    const SizedBox(width: 16),
-                    PillButton(
-                      label: 'POST',
-                      onPressed: state.isValid ? () => _post(context) : null,
-                    ),
-                  ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            TextField(
+              keyboardType: TextInputType.multiline,
+              minLines: 4,
+              maxLines: null,
+              autofocus: true,
+              onChanged: cubit.bodyChanged,
+              style: context.textStyles.input,
+              decoration: InputDecoration(hintText: copy.newPostHint),
+            ),
+            if (state.bodyError.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                state.bodyError,
+                style: context.text.bodySmall?.copyWith(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            _AnonymousOption(
+              value: state.isAnonymous,
+              onChanged: cubit.anonymousChanged,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                PillButton(
+                  label: 'CANCEL',
+                  variant: PillButtonVariant.secondary,
+                  onPressed: onClose,
+                ),
+                PillButton(
+                  label: 'POST',
+                  onPressed: state.isValid ? () => _post(context) : null,
                 ),
               ],
             ),
@@ -118,33 +124,44 @@ class NewPostForm extends StatelessWidget {
   }
 }
 
-/// Small round checkbox (anonymous toggle).
-class RoundCheckbox extends StatelessWidget {
-  const RoundCheckbox(
-      {super.key, required this.value, required this.onChanged});
+/// "Anonymous" checkbox row with a short explanation.
+class _AnonymousOption extends StatelessWidget {
+  const _AnonymousOption({required this.value, required this.onChanged});
 
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      checked: value,
-      child: GestureDetector(
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        side: const BorderSide(color: AppColors.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.md),
         onTap: () => onChanged(!value),
-        child: Container(
-          height: 18,
-          width: 18,
-          decoration: BoxDecoration(
-            border: value ? null : Border.all(color: Colors.grey.shade200),
-            borderRadius: BorderRadius.circular(48),
-            color: value
-                ? AppColors.wpaBlue.withValues(alpha: 0.65)
-                : Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 14, 6),
+          child: Row(
+            children: [
+              Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Anonymous', style: context.text.titleSmall),
+                    Text(
+                      'Your name and photo won’t appear with this post.',
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          child: value
-              ? const Icon(Icons.check, size: 16, color: Colors.white)
-              : const SizedBox(),
         ),
       ),
     );

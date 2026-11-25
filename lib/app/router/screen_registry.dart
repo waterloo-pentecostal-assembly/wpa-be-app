@@ -15,6 +15,8 @@ import '../../application/challenge_groups/invite_members_cubit.dart';
 import '../../application/community_posts/post_list_cubit.dart';
 import '../../application/completions/content_detail_cubit.dart';
 import '../../application/engage/engage_home_cubit.dart';
+import '../../application/featured_content/featured_content_cubit.dart';
+import '../../application/featured_content/featured_content_detail_cubit.dart';
 import '../../application/forum/forum_cubit.dart';
 import '../../application/forum/thread_cubit.dart';
 import '../../application/notification_settings/notification_settings_cubit.dart';
@@ -22,6 +24,7 @@ import '../../application/prayer_requests/prayer_requests_cubits.dart';
 import '../../application/profile/profile_cubit.dart';
 import '../../application/testimonies/testimonies_cubits.dart';
 import '../../domain/authentication/entities.dart';
+import '../../domain/featured_content/entities.dart';
 import '../../domain/prayer_requests/entities.dart';
 import '../../domain/testimonies/entities.dart';
 import '../../presentation/features/admin/admin_home_page.dart';
@@ -40,11 +43,13 @@ import '../../presentation/features/community/invite_members_page.dart';
 import '../../presentation/features/community_posts/post_copy.dart';
 import '../../presentation/features/community_posts/posts_page.dart';
 import '../../presentation/features/engage/engage_home_page.dart';
+import '../../presentation/features/featured_content/featured_content_page.dart';
 import '../../presentation/features/forum/forum_page.dart';
 import '../../presentation/features/forum/thread_detail_page.dart';
 import '../../presentation/features/profile/notification_settings_page.dart';
 import '../../presentation/features/profile/profile_page.dart';
 import '../app_info.dart';
+import '../constants.dart';
 import '../injection.dart';
 import 'routes.dart';
 
@@ -73,14 +78,44 @@ abstract final class ScreenRegistry {
 
   // ---- engage ------------------------------------------------------------
 
-  static Widget engageHome() => BlocProvider(
-        create: (_) => EngageHomeCubit(
-          bibleSeriesRepository: getIt(),
-          achievementsRepository: getIt(),
-          mediaRepository: getIt(),
-          session: getIt(),
+  static Widget engageHome() => MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => EngageHomeCubit(
+              bibleSeriesRepository: getIt(),
+              achievementsRepository: getIt(),
+              session: getIt(),
+            )..load(),
+          ),
+          // What is featured now (the section is hidden when nothing is).
+          BlocProvider(
+            create: (_) => FeaturedContentCubit(
+              featuredContentRepository: getIt(),
+              scriptureFor: _featuredScripture,
+            )..load(),
+          ),
+        ],
+        child: const EngageHomePage(fallbackGiveUrl: kWpaGiveUrl),
+      );
+
+  static Widget featuredContent(FeaturedContentRoute route) => BlocProvider(
+        create: (_) => FeaturedContentDetailCubit(
+          featuredId: route.featuredId,
+          featuredContentRepository: getIt(),
+          scriptureFor: _featuredScripture,
         )..load(),
-        child: const EngageHomePage(),
+        child: const FeaturedContentPage(),
+      );
+
+  /// The reader for a featured item's passage.
+  static ScriptureCubit _featuredScripture(FeaturedContent item) =>
+      ScriptureCubit(
+        source: FeaturedContentScripture(featuredContentId: item.id),
+        bibleSeriesRepository: getIt(),
+        biblePassageRepository: getIt(),
+        bibleVersionRepository: getIt(),
+        bibleReaderRepository: getIt(),
+        events: getIt(),
       );
 
   static Widget allBibleSeries() => BlocProvider(
@@ -115,8 +150,10 @@ abstract final class ScreenRegistry {
           // Loaded by the page once the content's passage ids are known.
           BlocProvider(
             create: (_) => ScriptureCubit(
-              bibleSeriesId: route.seriesId,
-              contentId: route.contentId,
+              source: SeriesDayScripture(
+                seriesId: route.seriesId,
+                contentId: route.contentId,
+              ),
               bibleSeriesRepository: getIt(),
               biblePassageRepository: getIt(),
               bibleVersionRepository: getIt(),

@@ -8,8 +8,14 @@ import 'post_copy.dart';
 
 enum PostMenuAction { delete, close, report }
 
+/// Icon of a post kind: a heart for prayer requests, a sparkle for
+/// testimonies.
+IconData postKindIcon(PostCopy copy) => copy.isPrayerRequest
+    ? Icons.favorite_border_rounded
+    : Icons.auto_awesome_outlined;
+
 /// Card of a prayer request / testimony with a menu and a trailing
-/// react button or indicator.
+/// react button or indicator (design "community-post").
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -26,29 +32,31 @@ class PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final kindColor = copy.isPrayerRequest ? AppColors.sage : AppColors.amber;
     return AppCard(
-      child: Stack(
+      accent: kindColor,
+      padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 48),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(child: _AuthorAndDate(post: post)),
-                    _PostMenu(post: post, copy: copy, onSelected: onMenuAction),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(post.body, style: context.text.bodyMedium),
-                const SizedBox(height: 8),
-              ],
-            ),
+          Row(
+            children: [
+              Expanded(child: _AuthorAndDate(post: post)),
+              const SizedBox(width: AppSpacing.sm),
+              StatusBadge(
+                copy.isPrayerRequest ? 'Prayer' : 'Testimony',
+                icon: postKindIcon(copy),
+                color:
+                    copy.isPrayerRequest ? AppColors.sage : AppColors.amberDeep,
+              ),
+              _PostMenu(post: post, copy: copy, onSelected: onMenuAction),
+            ],
           ),
-          Positioned(bottom: 8, right: 0, child: trailing),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 12, 10, 14),
+            child: Text(post.body, style: context.textStyles.quote),
+          ),
+          Padding(padding: const EdgeInsets.only(right: 10), child: trailing),
         ],
       ),
     );
@@ -62,20 +70,29 @@ class _AuthorAndDate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = post.isAnonymous ? 'Anonymous' : post.author.fullName;
     return Row(
       children: [
-        AppAvatar(imageUrl: post.isAnonymous ? null : post.author.thumbnailUrl),
-        const SizedBox(width: 8),
+        AppAvatar(
+          imageUrl: post.isAnonymous ? null : post.author.thumbnailUrl,
+          name: name,
+        ),
+        const SizedBox(width: 10),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                post.isAnonymous ? 'Anonymous' : post.author.fullName,
-                style: context.text.labelLarge,
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.titleSmall,
               ),
-              Text(DateFormats.readableDate(post.date),
-                  style: context.text.labelSmall),
+              const SizedBox(height: 1),
+              Text(
+                DateFormats.readableDate(post.date),
+                style: context.text.labelSmall,
+              ),
             ],
           ),
         ),
@@ -99,15 +116,21 @@ class _PostMenu extends StatelessWidget {
     BuildContext context,
     PostMenuAction value,
     IconData icon,
-    String label,
-  ) =>
+    String label, {
+    Color color = AppColors.ink,
+  }) =>
       PopupMenuItem(
         value: value,
         child: Row(
           children: [
-            Icon(icon, size: AppSizes.icon),
-            const SizedBox(width: 4),
-            Expanded(child: Text(label, style: context.text.bodyMedium)),
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: context.text.labelLarge?.copyWith(color: color),
+              ),
+            ),
           ],
         ),
       );
@@ -116,16 +139,40 @@ class _PostMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<PostMenuAction>(
       onSelected: onSelected,
+      icon: const Icon(
+        Icons.more_horiz_rounded,
+        size: 22,
+        color: AppColors.inkSoft,
+      ),
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(36),
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+      ),
       itemBuilder: (context) => [
         if (post.isMine) ...[
-          _item(context, PostMenuAction.delete, Icons.delete, 'DELETE'),
+          _item(
+            context,
+            PostMenuAction.delete,
+            Icons.delete_outline_rounded,
+            'DELETE',
+            color: AppColors.error,
+          ),
           if (!post.isClosed)
-            _item(context, PostMenuAction.close, Icons.check, copy.closeLabel),
+            _item(
+              context,
+              PostMenuAction.close,
+              Icons.check_circle_outline_rounded,
+              copy.closeLabel,
+            ),
         ] else
-          _item(context, PostMenuAction.report, Icons.error,
-              'REPORT AS INAPPROPRIATE'),
+          _item(
+            context,
+            PostMenuAction.report,
+            Icons.flag_outlined,
+            'REPORT AS INAPPROPRIATE',
+          ),
       ],
-      child: const Icon(Icons.more_horiz, size: AppSizes.icon),
     );
   }
 }
@@ -147,21 +194,25 @@ class ReactButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget button;
     if (hasReacted) {
-      return _StatusText(copy.reactedLabel);
+      // Not tappable once reacted.
+      button = SoftButton(
+        label: copy.reactedLabel,
+        icon: Icons.check_rounded,
+        selected: true,
+        onPressed: null,
+      );
+    } else if (isReacting) {
+      button = const SoftButton(label: '...', onPressed: null);
+    } else {
+      button = SoftButton(
+        label: copy.reactLabel,
+        icon: postKindIcon(copy),
+        onPressed: onPressed,
+      );
     }
-    if (isReacting) return const _StatusText('...', color: Colors.black87);
-    return TextButton(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        minimumSize: const Size(0, 32),
-        backgroundColor: AppColors.cardGrey,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: onPressed,
-      child: Text(copy.reactLabel, style: context.text.labelLarge),
-    );
+    return Align(alignment: Alignment.centerLeft, child: button);
   }
 }
 
@@ -175,25 +226,45 @@ class ReactionIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!post.isApproved) {
-      return _StatusText('Pending',
-          color: AppColors.warning.withValues(alpha: 0.8));
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.amberPale,
+            borderRadius: BorderRadius.circular(AppRadii.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: AppColors.amberDeep,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'Pending',
+                style: context.text.labelMedium
+                    ?.copyWith(color: AppColors.amberDeep),
+              ),
+            ],
+          ),
+        ),
+      );
     }
-    return _StatusText(
-      countedPhrase(copy.reactionCountPrefix, post.reactionCount, 'other'),
+    return Row(
+      children: [
+        Icon(postKindIcon(copy), size: 16, color: AppColors.sage),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            countedPhrase(
+                copy.reactionCountPrefix, post.reactionCount, 'other'),
+            style: context.text.labelMedium?.copyWith(color: AppColors.sage),
+          ),
+        ),
+      ],
     );
   }
-}
-
-class _StatusText extends StatelessWidget {
-  const _StatusText(this.text, {this.color = Colors.black54});
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child:
-            Text(text, style: context.text.labelLarge?.copyWith(color: color)),
-      );
 }

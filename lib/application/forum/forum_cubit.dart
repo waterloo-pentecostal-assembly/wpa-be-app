@@ -135,8 +135,13 @@ class ForumCubit extends Cubit<ForumState> {
     }
   }
 
-  /// Creates a thread and follows it automatically.
-  Future<void> createThread(String title) async {
+  /// Creates a thread, posts [comment] (when not blank) as its first comment
+  /// and follows the thread automatically.
+  ///
+  /// The comment is a second write: the rules only let a comment be added to
+  /// a thread that already exists. When it fails the thread stays and the
+  /// author is told to add the comment from the thread.
+  Future<void> createThread(String title, {String comment = ''}) async {
     final user = _session.currentUser;
     if (user == null) {
       _message('You must be signed in to create a thread.');
@@ -153,6 +158,27 @@ class ForumCubit extends Cubit<ForumState> {
       _safeEmit(state.copyWith(
         followedThreadIds: {...state.followedThreadIds, threadId},
       ));
+      final body = comment.trim();
+      if (body.isNotEmpty) {
+        try {
+          await _forum.addComment(
+            NewComment(
+              threadId: threadId,
+              body: body,
+              authorId: user.id,
+              authorName: user.fullName,
+              authorImageUrl: user.profilePhotoUrl,
+            ),
+            forumId,
+          );
+        } catch (e, stackTrace) {
+          reportError(e, stackTrace);
+          _message(
+            "Your thread was posted, but its first comment wasn't. "
+            'Open the thread to add it.',
+          );
+        }
+      }
       await _notifications.followThread(threadId);
       _events.emit(ThreadFollowChanged(threadId: threadId, isFollowing: true));
     } catch (e, stackTrace) {

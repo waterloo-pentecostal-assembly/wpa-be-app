@@ -71,22 +71,51 @@ class _VerseNotesList extends StatelessWidget {
         .toList();
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Text('Notes', style: context.text.titleLarge),
-        ),
+        const Eyebrow('Your notes'),
+        const SizedBox(height: 4),
+        Text('Notes', style: context.text.headlineSmall),
+        const SizedBox(height: AppSpacing.md),
         for (final note in notes)
-          ListTile(
-            title: Text(note.reference, style: context.text.titleSmall),
-            subtitle: Text(
-              note.note ?? '',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: AppCard(
+              radius: AppRadii.lg,
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              onTap: () => showNoteEditor(context, savedVerse: note),
+              child: Row(
+                children: [
+                  const IconTile(
+                    icon: Icons.notes_rounded,
+                    size: 38,
+                    color: AppColors.amberDeep,
+                    background: AppColors.amberPale,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(note.reference, style: context.text.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          note.note ?? '',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textStyles.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.inkFaint,
+                  ),
+                ],
+              ),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showNoteEditor(context, savedVerse: note),
           ),
       ],
     );

@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/bible_series/entities.dart';
-import '../../../design_system/theme.dart';
+import '../../../design_system/components.dart';
 
+/// Paragraphs of selectable text.
 class TextBodyView extends StatelessWidget {
   const TextBodyView({super.key, required this.body});
 
@@ -10,22 +11,22 @@ class TextBodyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final paragraph in body.paragraphs)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: SelectableText(paragraph, style: context.text.bodyLarge),
-            ),
-        ],
-      ),
+    final style = context.text.bodyLarge
+        ?.copyWith(height: 1.65, color: AppColors.inkReading);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < body.paragraphs.length; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.md),
+            child: SelectableText(body.paragraphs[i], style: style),
+          ),
+      ],
     );
   }
 }
 
+/// A serif section title within the content.
 class TitleBodyView extends StatelessWidget {
   const TitleBodyView({super.key, required this.body});
 
@@ -34,12 +35,8 @@ class TitleBodyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(
-        body.text,
-        style: context.text.headlineSmall,
-        textAlign: TextAlign.center,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Text(body.text, style: context.text.headlineMedium),
     );
   }
 }

@@ -66,12 +66,15 @@ void main() {
     expect(content.contentId, 'c5');
   });
 
-  test('hasActiveBibleSeries reads the newest visible series flag', () async {
+  test('hasActiveBibleSeries is true when any visible series is active',
+      () async {
     expect(await repository.hasActiveBibleSeries(), isFalse);
-    await series().doc('old').set(seriesDoc(startDay: 1));
-    await series().doc('new').set(seriesDoc(startDay: 5, isActive: false));
+    await series().doc('old').set(seriesDoc(startDay: 1, isActive: false));
+    await series().doc('hidden').set(seriesDoc(startDay: 3, isVisible: false));
     expect(await repository.hasActiveBibleSeries(), isFalse);
-    await series().doc('newest').set(seriesDoc(startDay: 9));
+    await series().doc('running').set(seriesDoc(startDay: 5));
+    // A newer, not-yet-active series must not hide the running one.
+    await series().doc('upcoming').set(seriesDoc(startDay: 9, isActive: false));
     expect(await repository.hasActiveBibleSeries(), isTrue);
   });
 

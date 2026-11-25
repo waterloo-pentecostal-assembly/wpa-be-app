@@ -88,27 +88,27 @@ class _AudioSeekBarState extends State<AudioSeekBar> {
         ? widget.bufferedPosition.inMilliseconds.toDouble().clamp(0.0, max)
         : null;
     final shownDuration = Duration(milliseconds: shown.round());
-    final timeStyle = context.text.labelMedium
-        ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final timeStyle = context.text.labelSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SliderTheme(
-          data: SliderThemeData(
-            trackHeight: 6,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-            thumbColor: AppColors.wpaBlue,
-            activeTrackColor: AppColors.wpaBlue,
-            secondaryActiveTrackColor: AppColors.wpaBlue.withValues(alpha: 0.3),
-            inactiveTrackColor: AppColors.wpaBlue.withValues(alpha: 0.12),
-            disabledThumbColor: AppColors.wpaBlue.withValues(alpha: 0.4),
-            disabledActiveTrackColor: AppColors.wpaBlue.withValues(alpha: 0.4),
-            disabledInactiveTrackColor:
-                AppColors.wpaBlue.withValues(alpha: 0.12),
-            disabledSecondaryActiveTrackColor:
-                AppColors.wpaBlue.withValues(alpha: 0.2),
+          data: const SliderThemeData(
+            trackHeight: 5,
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
+            overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
+            thumbColor: AppColors.sage,
+            activeTrackColor: AppColors.sage,
+            secondaryActiveTrackColor: AppColors.sageLine,
+            inactiveTrackColor: AppColors.sageSoft,
+            disabledThumbColor: AppColors.sageLine,
+            disabledActiveTrackColor: AppColors.sageLine,
+            disabledInactiveTrackColor: AppColors.sageSoft,
+            disabledSecondaryActiveTrackColor: AppColors.sageSoft,
           ),
           child: Slider(
             value: shown,
@@ -123,7 +123,7 @@ class _AudioSeekBarState extends State<AudioSeekBar> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(horizontal: 22),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

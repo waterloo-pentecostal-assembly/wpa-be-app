@@ -59,6 +59,18 @@ class BibleReaderRepository implements IBibleReaderRepository {
     return saved..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
+  /// One equality filter, served by Firestore's automatic single-field index.
+  @override
+  Future<List<SavedVerse>> getSavedVersesForFeaturedContent(
+    String featuredContentId,
+  ) async {
+    final snapshot = await _savedVerses()
+        .where('featured_content_id', isEqualTo: featuredContentId)
+        .get();
+    final saved = await parseAllSkippingInvalid(snapshot.docs, parseSavedVerse);
+    return saved..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
   @override
   Future<PageResult<SavedVerse>> getSavedVersesPage({
     required int limit,
@@ -83,10 +95,7 @@ class BibleReaderRepository implements IBibleReaderRepository {
       verseIds: v.verseIds,
       reference: v.reference,
       note: v.note,
-      seriesId: v.seriesId,
-      contentId: v.contentId,
-      seriesTitle: v.seriesTitle,
-      day: v.day,
+      origin: v.origin,
       createdAt: now,
       updatedAt: now,
     );

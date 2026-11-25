@@ -51,6 +51,7 @@ class _Bar extends StatelessWidget {
           context,
           title: 'Remove saved verses',
           message: 'Your note on ${withNotes.join(', ')} will be deleted too.',
+          destructive: true,
         );
         if (!confirmed) return;
       }
@@ -74,58 +75,94 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<ScriptureCubit>();
     final isSaved = state.isSelectionSaved;
-    return Material(
-      elevation: 8,
-      color: Colors.white,
+    final gutter = context.pageGutter;
+    return ColoredBox(
+      color: AppColors.paper,
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      state.selectionReference,
-                      style: context.text.titleMedium,
-                      overflow: TextOverflow.ellipsis,
+          padding: EdgeInsets.fromLTRB(gutter, AppSpacing.sm, gutter, 10),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kReadingMaxWidth),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.xl),
+                  border: Border.all(color: AppColors.sageLine),
+                  boxShadow: AppShadows.soft,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Eyebrow(
+                                state.selection.length == 1
+                                    ? 'Verse selected'
+                                    : 'Passage selected',
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                state.selectionReference,
+                                style: context.text.titleLarge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Clear selection',
+                          onPressed: cubit.clearSelection,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.inkSoft,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Clear selection',
-                    onPressed: cubit.clearSelection,
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Row(
+                        children: [
+                          _Action(
+                            icon: Icons.edit_note,
+                            label: 'Note',
+                            onTap: () => showNoteEditor(context),
+                          ),
+                          _Action(
+                            icon: isSaved
+                                ? Icons.bookmark
+                                : Icons.bookmark_border,
+                            label: isSaved ? 'Unsave' : 'Save',
+                            highlighted: isSaved,
+                            onTap: () => _toggleSave(context),
+                          ),
+                          _Action(
+                            icon: Icons.compare_arrows,
+                            label: 'Compare',
+                            onTap: () => showCompareSheet(context),
+                          ),
+                          _Action(
+                            icon: Icons.copy,
+                            label: 'Copy',
+                            onTap: () => _copy(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Row(
-                children: [
-                  _Action(
-                    icon: Icons.edit_note,
-                    label: 'Note',
-                    onTap: () => showNoteEditor(context),
-                  ),
-                  _Action(
-                    icon: isSaved ? Icons.bookmark : Icons.bookmark_border,
-                    label: isSaved ? 'Unsave' : 'Save',
-                    onTap: () => _toggleSave(context),
-                  ),
-                  _Action(
-                    icon: Icons.compare_arrows,
-                    label: 'Compare',
-                    onTap: () => showCompareSheet(context),
-                  ),
-                  _Action(
-                    icon: Icons.copy,
-                    label: 'Copy',
-                    onTap: () => _copy(context),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -134,32 +171,48 @@ class _Bar extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.icon, required this.label, required this.onTap});
+  const _Action({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
+  /// Filled sage (e.g. the selection is saved).
+  final bool highlighted;
+
   @override
   Widget build(BuildContext context) {
+    final fg = highlighted ? Colors.white : AppColors.sage;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: AppColors.wpaBlue),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                label,
-                style: context.text.labelMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: highlighted ? AppColors.sage : AppColors.sagePale,
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: fg, size: 22),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    style: context.text.labelMedium?.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -35,16 +35,17 @@ void main() {
       verseIds: ['JHN.3.16'],
       reference: 'John 3:16',
       note: 'Love first',
-      seriesId: 's1',
-      contentId: 'c1',
-      seriesTitle: 'Hope in Hard Times',
-      day: 3,
+      origin: SeriesDayOrigin(
+        seriesId: 's1',
+        contentId: 'c1',
+        seriesTitle: 'Hope in Hard Times',
+        day: 3,
+      ),
     ));
     await reader.addSavedVerse(const NewSavedVerse(
       verseIds: ['PSA.23.1'],
       reference: 'Psalms 23:1',
-      seriesId: 's2',
-      contentId: 'c7',
+      origin: SeriesDayOrigin(seriesId: 's2', contentId: 'c7'),
     ));
   });
 
@@ -249,6 +250,28 @@ void main() {
 
     verify(() => navigator.openContent(seriesId: 's1', contentId: 'c1'))
         .called(1);
+  });
+
+  testWidgets('featured content says so and opens the featured screen',
+      (tester) async {
+    passages.passages['COL.1.3'] = buildPassage(
+      id: 'COL.1.3',
+      reference: 'Colossians 1:3',
+      verses: {'COL.1.3': 'We give thanks to God'},
+    );
+    await reader.addSavedVerse(const NewSavedVerse(
+      verseIds: ['COL.1.3'],
+      reference: 'Colossians 1:3',
+      origin: FeaturedContentOrigin(featuredContentId: 'f1'),
+    ));
+    await pump(tester);
+    expect(find.text('Featured on home'), findsOneWidget);
+
+    await tester.tap(find.text('Colossians 1:3'));
+    await settle(tester);
+    await tester.tap(find.text('Open reading'));
+    await settle(tester);
+    verify(() => navigator.openFeaturedContent('f1')).called(1);
   });
 }
 

@@ -6,10 +6,12 @@ import '../../../application/common/load_status.dart';
 import '../../../domain/challenge_groups/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
 import '../../foundation/navigation/app_navigator.dart';
 import 'group_forms.dart';
 import 'group_widgets.dart';
+
+/// Minimum card width before the group lists go to two columns.
+const _cardMinWidth = 320.0;
 
 /// Community tab. For now it holds challenge groups: invites, the user's
 /// groups, and creating / joining a group. Expects a [CommunityCubit] above
@@ -36,15 +38,15 @@ class CommunityPage extends StatelessWidget {
               context.navigator.openChallengeGroup(state.openGroupId!),
         ),
       ],
-      child: Scaffold(
-        body: SafeArea(
-          child: ListView(
-            children: const [
-              PageHeading('Community'),
-              ContentConstraint(child: _ChallengeGroupsSection()),
-              SizedBox(height: AppSpacing.xl),
-            ],
-          ),
+      child: const Scaffold(
+        body: PageScrollView(
+          children: [
+            PageHeading(
+              'Community',
+              padding: EdgeInsets.only(top: 20, bottom: 18),
+            ),
+            _ChallengeGroupsSection(),
+          ],
         ),
       ),
     );
@@ -56,87 +58,165 @@ class _ChallengeGroupsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<CommunityCubit>();
     return BlocBuilder<CommunityCubit, CommunityState>(
       builder: (context, state) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Challenge Groups', style: context.text.titleLarge),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Go through the series together. See how your group is '
-                'doing and nudge anyone who could use encouragement.',
-                style: context.textStyles.muted,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _GroupsHero(),
+            if (state.invites.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xxl),
+              const SectionHeader(eyebrow: 'Waiting for you', title: 'Invites'),
+              AdaptiveWrapGrid(
+                minItemWidth: _cardMinWidth,
+                maxColumns: 2,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => showCreateGroupSheet(
-                      context,
-                      onSubmit: (d) => cubit.createGroup(
-                        name: d.name,
-                        description: d.description,
-                        isPublic: d.isPublic,
-                      ),
+                  for (final group in state.invites)
+                    InviteCard(
+                      group: group,
+                      invite: state.inviteFor(group),
+                      isPending: state.pendingInviteIds.contains(group.id),
                     ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Create group'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => showJoinGroupSheet(
-                      context,
-                      onSubmit: cubit.joinWithCode,
-                    ),
-                    icon: const Icon(Icons.vpn_key_outlined),
-                    label: const Text('Join with code'),
-                  ),
                 ],
               ),
-              if (state.invites.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xl),
-                Text('Invites', style: context.text.titleMedium),
-                const SizedBox(height: AppSpacing.sm),
-                for (final group in state.invites)
-                  InviteCard(
-                    group: group,
-                    invite: state.inviteFor(group),
-                    isPending: state.pendingInviteIds.contains(group.id),
-                  ),
-              ],
-              const SizedBox(height: AppSpacing.xl),
-              Text('My groups', style: context.text.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              if (state.status.isFailure)
-                ErrorState(state.errorMessage ?? 'Unable to load groups')
-              else if (state.status.isLoading)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (state.groups.isEmpty)
-                const EmptyState(
-                  "You're not in a challenge group yet. Create one and "
-                  'invite others, or join with a code.',
-                )
-              else
-                for (final group in state.groups) GroupCard(group: group),
-              const SizedBox(height: AppSpacing.xl),
-              const _FindGroupSection(),
             ],
-          ),
+            const SizedBox(height: AppSpacing.xxl),
+            const SectionHeader(eyebrow: 'Your groups', title: 'My groups'),
+            _myGroups(state),
+            const SizedBox(height: AppSpacing.xxl),
+            const _FindGroupSection(),
+          ],
         );
       },
     );
   }
+
+  Widget _myGroups(CommunityState state) {
+    if (state.status.isFailure) {
+      return ErrorState(
+        state.errorMessage ?? 'Unable to load groups',
+        centered: false,
+      );
+    }
+    if (state.status.isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.xl),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (state.groups.isEmpty) {
+      return const AppCard(
+        shadow: false,
+        child: EmptyState(
+          "You're not in a challenge group yet. Create one and "
+          'invite others, or join with a code.',
+          icon: Icons.emoji_events_outlined,
+        ),
+      );
+    }
+    return AdaptiveWrapGrid(
+      minItemWidth: _cardMinWidth,
+      maxColumns: 2,
+      children: [for (final group in state.groups) GroupCard(group: group)],
+    );
+  }
 }
 
-/// A group the user belongs to.
+/// Dark hero introducing challenge groups, with the create / join actions.
+class _GroupsHero extends StatelessWidget {
+  const _GroupsHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<CommunityCubit>();
+    final copy = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Eyebrow('Better together', color: AppColors.sageSoft),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Challenge Groups',
+          style: context.text.headlineMedium?.copyWith(color: Colors.white),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Go through the series together. See how your group is '
+          'doing and nudge anyone who could use encouragement.',
+          style: context.text.bodyMedium?.copyWith(
+            color: Colors.white.withValues(alpha: 0.72),
+          ),
+        ),
+      ],
+    );
+    final actions = Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.sageDark,
+          ),
+          onPressed: () => showCreateGroupSheet(
+            context,
+            onSubmit: (d) => cubit.createGroup(
+              name: d.name,
+              description: d.description,
+              isPublic: d.isPublic,
+            ),
+          ),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text('Create group'),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            foregroundColor: Colors.white,
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          onPressed: () => showJoinGroupSheet(
+            context,
+            onSubmit: cubit.joinWithCode,
+          ),
+          icon: const Icon(Icons.vpn_key_outlined, size: 18),
+          label: const Text('Join with code'),
+        ),
+      ],
+    );
+    return HeroCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 560) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const GroupBadge(icon: Icons.groups_outlined),
+                const SizedBox(height: AppSpacing.lg),
+                copy,
+                const SizedBox(height: AppSpacing.lg),
+                actions,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              const GroupBadge(icon: Icons.groups_outlined, size: 60),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(child: copy),
+              const SizedBox(width: AppSpacing.xl),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: actions,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A group the user belongs to (dark sage card).
 class GroupCard extends StatelessWidget {
   const GroupCard({super.key, required this.group});
 
@@ -146,19 +226,28 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = group.members.length;
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      radius: AppRadii.md,
+      color: AppColors.sageDark,
+      borderColor: AppColors.sageDark,
+      radius: AppRadii.xl,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () => context.navigator.openChallengeGroup(group.id),
       child: Row(
         children: [
+          IconTile(
+            icon: Icons.emoji_events_outlined,
+            color: AppColors.amberPale,
+            background: Colors.white.withValues(alpha: 0.1),
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Eyebrow('Challenge group', color: AppColors.sageSoft),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   group.name,
-                  style: context.text.titleMedium,
+                  style: context.text.titleLarge?.copyWith(color: Colors.white),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -168,16 +257,35 @@ class GroupCard extends StatelessWidget {
                     count == 1 ? '1 member' : '$count members',
                     if (group.isPublic) 'Public',
                   ].join(' · '),
-                  style: context.text.bodySmall,
+                  style: context.text.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                FacePile(
+                  people: [
+                    for (final m in group.members) (m.thumbnailUrl, m.fullName),
+                  ],
+                  size: 26,
+                  ringColor: AppColors.sageDark,
                 ),
               ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          AvatarStack(
-            imageUrls: [for (final m in group.members) m.thumbnailUrl],
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.arrow_forward_rounded,
+              size: 18,
+              color: AppColors.sage,
+            ),
           ),
-          const Icon(Icons.chevron_right),
         ],
       ),
     );
@@ -215,23 +323,43 @@ class InviteCard extends StatelessWidget {
     final count = group.members.length;
     final from = invite?.invitedByName ?? '';
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      radius: AppRadii.md,
-      color: AppColors.wpaBlue.withValues(alpha: 0.08),
+      accent: AppColors.amber,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(group.name, style: context.text.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            [
-              if (from.isNotEmpty) '$from invited you',
-              count == 1 ? '1 member' : '$count members',
-            ].join(' · '),
-            style: context.text.bodySmall,
+          Row(
+            children: [
+              const IconTile(
+                icon: Icons.mail_outline_rounded,
+                size: 40,
+                color: AppColors.amberDeep,
+                background: AppColors.amberPale,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      group.name,
+                      style: context.text.titleLarge,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      [
+                        if (from.isNotEmpty) '$from invited you',
+                        count == 1 ? '1 member' : '$count members',
+                      ].join(' · '),
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -269,7 +397,10 @@ class _FindGroupSection extends StatelessWidget {
       builder: (context, state) {
         final Widget results;
         if (state.discoverStatus.isFailure) {
-          results = ErrorState(state.discoverError ?? 'Unable to load groups');
+          results = ErrorState(
+            state.discoverError ?? 'Unable to load groups',
+            centered: false,
+          );
         } else if (state.discoverStatus.isLoading &&
             state.publicGroups.isEmpty) {
           results = const Padding(
@@ -277,12 +408,16 @@ class _FindGroupSection extends StatelessWidget {
             child: Center(child: CircularProgressIndicator()),
           );
         } else if (state.publicGroups.isEmpty) {
-          results = EmptyState(state.discoverQuery.trim().isEmpty
-              ? 'No public groups yet. Create one and make it public.'
-              : 'No public groups match your search.');
+          results = EmptyState(
+            state.discoverQuery.trim().isEmpty
+                ? 'No public groups yet. Create one and make it public.'
+                : 'No public groups match your search.',
+            icon: Icons.travel_explore_rounded,
+          );
         } else {
-          results = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          results = AdaptiveWrapGrid(
+            minItemWidth: _cardMinWidth,
+            maxColumns: 2,
             children: [
               for (final group in state.publicGroups)
                 PublicGroupCard(
@@ -296,24 +431,26 @@ class _FindGroupSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Find a group', style: context.text.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
+            const SectionHeader(
+              eyebrow: 'Discover',
+              title: 'Find a group',
+              padding: EdgeInsets.only(top: AppSpacing.sm, bottom: 4),
+            ),
             Text(
               'Public groups anyone can join.',
               style: context.textStyles.muted,
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               key: const Key('find-group-search'),
               onChanged: cubit.discoverQueryChanged,
               textInputAction: TextInputAction.search,
               decoration: const InputDecoration(
                 hintText: 'Search by name or description',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.search_rounded),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.md),
             results,
           ],
         );
@@ -343,6 +480,7 @@ class PublicGroupCard extends StatelessWidget {
       title: 'Delete group',
       message: 'Delete ${group.name} for all of its members? This cannot be '
           'undone.',
+      destructive: true,
     );
     if (confirmed) await cubit.deletePublicGroup(group);
   }
@@ -362,70 +500,80 @@ class PublicGroupCard extends StatelessWidget {
           onPressed: null,
           child: SizedBox.square(
             dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
           ),
         ),
-      PublicGroupStatus.joinable => FilledButton(
+      PublicGroupStatus.joinable => FilledButton.icon(
           onPressed: () => cubit.joinPublicGroup(group),
-          child: const Text('Join'),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Join'),
         ),
     };
     return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      radius: AppRadii.md,
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  group.name,
-                  style: context.text.titleMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (group.description.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    group.description,
-                    style: context.text.bodySmall,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.xs),
-                Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AvatarStack(
-                      imageUrls: [
-                        for (final m in group.members) m.thumbnailUrl
-                      ],
-                      size: AppSizes.avatarSmall,
+                    Text(
+                      group.name,
+                      style: context.text.titleLarge,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        count == 1 ? '1 member' : '$count members',
-                        style: context.text.labelSmall,
+                    if (group.description.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        group.description,
+                        style: context.text.bodySmall,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
+                    ],
                   ],
                 ),
-              ],
-            ),
+              ),
+              if (canDelete)
+                IconButton(
+                  tooltip: 'Delete group',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _delete(context),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  color: AppColors.error,
+                ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          action,
-          if (canDelete)
-            IconButton(
-              tooltip: 'Delete group',
-              onPressed: () => _delete(context),
-              icon: const Icon(Icons.delete_outline),
-              color: AppColors.error,
-            ),
+          const SizedBox(height: AppSpacing.md),
+          const Divider(),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              FacePile(
+                people: [
+                  for (final m in group.members) (m.thumbnailUrl, m.fullName),
+                ],
+                size: AppSizes.avatarSmall,
+                max: 3,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  count == 1 ? '1 member' : '$count members',
+                  style: context.text.labelSmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              action,
+            ],
+          ),
         ],
       ),
     );

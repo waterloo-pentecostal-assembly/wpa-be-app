@@ -69,8 +69,7 @@ void main() {
   tearDown(() => events.dispose());
 
   ScriptureCubit build() => ScriptureCubit(
-        bibleSeriesId: _seriesId,
-        contentId: 'c1',
+        source: const SeriesDayScripture(seriesId: _seriesId, contentId: 'c1'),
         bibleSeriesRepository: series,
         biblePassageRepository: passages,
         bibleVersionRepository: versions,
@@ -97,8 +96,7 @@ void main() {
         id: id,
         verseIds: verseIds,
         reference: '',
-        seriesId: _seriesId,
-        contentId: contentId,
+        origin: SeriesDayOrigin(seriesId: _seriesId, contentId: contentId),
         note: note,
         createdAt: DateTime(2026),
         updatedAt: DateTime(2026),
@@ -339,8 +337,12 @@ void main() {
       expect(added.note, isNull);
       expect(added.verseIds, ['JHN.3.16', 'JHN.3.17']);
       expect(added.reference, 'John 3:16-17');
-      expect(added.seriesId, _seriesId);
-      expect(added.contentId, 'c1');
+      expect(
+        added.origin,
+        isA<SeriesDayOrigin>()
+            .having((o) => o.seriesId, 'seriesId', _seriesId)
+            .having((o) => o.contentId, 'contentId', 'c1'),
+      );
       expect(cubit.state.selection, isEmpty);
       expect(cubit.state.savedVerseIds, {'JHN.3.16', 'JHN.3.17'});
       expect(cubit.state.notedVerseIds, isEmpty);
@@ -372,8 +374,7 @@ void main() {
 
   group('series title and day', () {
     ScriptureCubit buildFor(String contentId) => ScriptureCubit(
-          bibleSeriesId: _seriesId,
-          contentId: contentId,
+          source: SeriesDayScripture(seriesId: _seriesId, contentId: contentId),
           bibleSeriesRepository: series,
           biblePassageRepository: passages,
           bibleVersionRepository: versions,
@@ -399,13 +400,17 @@ void main() {
       cubit.toggleVerse('JHN.3.17');
       await cubit.saveNote('Note');
 
+      const origin = SeriesDayOrigin(
+        seriesId: _seriesId,
+        contentId: 'day1-read',
+        seriesTitle: 'Series $_seriesId',
+        day: 2,
+      );
       for (final added in reader.added) {
-        expect(added.seriesTitle, 'Series $_seriesId');
-        expect(added.day, 2);
-        expect(added.contentId, 'day1-read');
+        expect(added.origin, origin);
       }
       expect(reader.added, hasLength(2));
-      expect(cubit.state.savedVerses.first.day, 2);
+      expect(cubit.state.savedVerses.first.origin, origin);
       expect(series.callCount('getBibleSeriesDetails'), 1);
       await cubit.close();
     });
@@ -420,8 +425,8 @@ void main() {
       cubit.toggleVerse('JHN.3.16');
       await cubit.toggleSaveSelection();
 
-      expect(reader.added.single.seriesTitle, '');
-      expect(reader.added.single.day, isNull);
+      expect(reader.added.single.origin,
+          const SeriesDayOrigin(seriesId: _seriesId, contentId: 'day1-read'));
       expect(cubit.state.message, 'Saved John 3:16');
       await cubit.close();
     });
@@ -630,6 +635,136 @@ void main() {
 
       events.emit(const SavedVerseDeleted('n1'));
       expect(cubit.state.notedVerseIds, isEmpty);
+      await cubit.close();
+    });
+  });
+
+  group('featured verse', () {
+    const origin = FeaturedContentOrigin(featuredContentId: 'f1');
+
+    ScriptureCubit buildFeatured() => ScriptureCubit(
+          source: const FeaturedContentScripture(featuredContentId: 'f1'),
+          bibleSeriesRepository: series,
+          biblePassageRepository: passages,
+          bibleVersionRepository: versions,
+          bibleReaderRepository: reader,
+          events: events,
+        );
+
+    Future<ScriptureCubit> loadedFeatured() async {
+      final cubit = buildFeatured();
+      await cubit.load([_john.id]);
+      await pumpEventQueue();
+      return cubit;
+    }
+
+    SavedVerse savedFrom(String id, SavedVerseOrigin origin) => SavedVerse(
+          id: id,
+          verseIds: const ['JHN.3.16'],
+          reference: 'John 3:16',
+          origin: origin,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+
+    test('reads in the preferred version', () async {
+      reader.preferredBibleId = 'web';
+      series.seriesList = [buildSeries(id: 'running', days: [])];
+      final cubit = await loadedFeatured();
+      expect(cubit.state.bibleId, 'web');
+      expect(cubit.state.passages[_john.id]!.passage!.bibleId, 'web');
+      await cubit.close();
+    });
+
+    test('else in the version of the series running now', () async {
+      series.seriesList = [buildSeries(id: 'running', days: [])];
+      final cubit = await loadedFeatured();
+      expect(series.lastIsActive, isTrue);
+      expect(cubit.state.seriesBibleId, 'bible-running');
+      expect(cubit.state.bibleId, 'bible-running');
+      await cubit.close();
+    });
+
+    test('else in the fallback version', () async {
+      final cubit = await loadedFeatured();
+      expect(cubit.state.seriesBibleId, isNull);
+      expect(cubit.state.bibleId, 'de4e12af7f28f599-02');
+      expect(cubit.state.passages[_john.id]!.status, LoadStatus.success);
+      await cubit.close();
+    });
+
+    test("shows only this featured verse's saved verses", () async {
+      reader.savedVerses.addAll([
+        savedFrom('mine', origin),
+        savedFrom(
+            'other', const FeaturedContentOrigin(featuredContentId: 'f2')),
+        savedFrom('day', const SeriesDayOrigin(seriesId: 's', contentId: 'c')),
+      ]);
+      final cubit = await loadedFeatured();
+      expect(reader.featuredQueries, ['f1']);
+      expect(reader.contentQueries, isEmpty);
+      expect(cubit.state.savedVerses.map((v) => v.id), ['mine']);
+
+      // Saves elsewhere: only this featured verse's are added.
+      events
+        ..emit(SavedVerseChanged(savedFrom(
+            'day2', const SeriesDayOrigin(seriesId: 's', contentId: 'c1'))))
+        ..emit(SavedVerseChanged(savedFrom('mine2', origin)));
+      await pumpEventQueue();
+      expect(cubit.state.savedVerses.map((v) => v.id), ['mine', 'mine2']);
+      await cubit.close();
+    });
+
+    test('saves the selection as a saved verse of the featured verse',
+        () async {
+      final cubit = await loadedFeatured();
+      cubit.toggleVerse('JHN.3.17');
+      await cubit.saveNote('Sent');
+      final added = reader.added.single;
+      expect(added.origin, origin);
+      expect(added.note, 'Sent');
+      expect(series.callCount('getBibleSeriesDetails'), 0);
+      await cubit.close();
+    });
+
+    test('toggleSaveAll saves the whole passage, then removes it', () async {
+      final cubit = await loadedFeatured();
+      expect(cubit.state.allVerseIds, ['JHN.3.16', 'JHN.3.17']);
+      expect(cubit.state.isAllSaved, isFalse);
+
+      await cubit.toggleSaveAll();
+      expect(reader.added.single.verseIds, ['JHN.3.16', 'JHN.3.17']);
+      expect(reader.added.single.reference, 'John 3:16-17');
+      expect(cubit.state.isAllSaved, isTrue);
+      expect(cubit.state.selection, isEmpty);
+      expect(cubit.state.message, 'Saved John 3:16-17');
+
+      await cubit.toggleSaveAll();
+      expect(reader.savedVerses, isEmpty);
+      expect(cubit.state.isAllSaved, isFalse);
+      expect(cubit.state.message, 'Removed from saved');
+      await cubit.close();
+    });
+
+    test('toggleSaveAll removes every saved verse that overlaps', () async {
+      reader.savedVerses.addAll([
+        savedFrom('a', origin),
+        SavedVerse(
+          id: 'b',
+          verseIds: const ['JHN.3.17'],
+          reference: 'John 3:17',
+          origin: origin,
+          note: 'Kept?',
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        ),
+      ]);
+      final cubit = await loadedFeatured();
+      expect(cubit.state.isAllSaved, isTrue);
+      expect(cubit.state.passageSavedVerses.map((v) => v.id), ['a', 'b']);
+
+      await cubit.toggleSaveAll();
+      expect(reader.savedVerses, isEmpty);
       await cubit.close();
     });
   });

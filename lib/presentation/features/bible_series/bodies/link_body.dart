@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/bible_series/entities.dart';
-import '../../../design_system/theme.dart';
-import '../../../design_system/tokens.dart';
+import '../../../design_system/components.dart';
 import '../../../foundation/platform/external_links.dart';
 
+/// Optional title and a card that opens the link externally.
 class LinkBodyView extends StatelessWidget {
   const LinkBodyView({super.key, required this.body});
 
@@ -12,39 +12,39 @@ class LinkBodyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        children: [
-          if (body.title.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(body.title, style: context.text.headlineSmall),
-            ),
-          Semantics(
-            button: true,
-            link: true,
-            child: GestureDetector(
-              onTap: () => openExternal(context, tryParseUri(body.link)),
-              child: Container(
-                constraints:
-                    const BoxConstraints(minWidth: AppSizes.linkButtonWidth),
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.cardGrey,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (body.title.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Text(body.title, style: context.text.titleLarge),
+          ),
+        Semantics(
+          button: true,
+          link: true,
+          child: AppCard(
+            padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+            radius: AppRadii.lg,
+            onTap: () => openExternal(context, tryParseUri(body.link)),
+            child: Row(
+              children: [
+                const IconTile(icon: Icons.open_in_new_rounded, size: 40),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(body.text, style: context.text.titleSmall),
                 ),
-                child: Text(
-                  body.text,
-                  style: context.text.titleSmall,
-                  textAlign: TextAlign.center,
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: AppColors.sage,
                 ),
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

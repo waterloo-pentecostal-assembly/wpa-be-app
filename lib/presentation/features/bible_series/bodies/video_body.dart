@@ -3,7 +3,7 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../../../../domain/bible_series/entities.dart';
-import '../../../design_system/theme.dart';
+import '../../../design_system/components.dart';
 
 /// YouTube links use the YouTube player; other links use video_player.
 class VideoBodyView extends StatefulWidget {
@@ -51,51 +51,66 @@ class _VideoBodyViewState extends State<VideoBodyView> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.body.title.isNotEmpty) ...[
-            Text(widget.body.title, style: context.text.titleLarge),
-            const SizedBox(height: 16),
-          ],
-          if (!_initialized)
-            Container(
-              height: 200,
-              color: Colors.black12,
-              child: const Center(child: CircularProgressIndicator()),
-            )
-          else if (_youtube != null)
-            Theme(
-              data: Theme.of(context).copyWith(
-                extensions: [
-                  ...Theme.of(context).extensions.values,
-                  const YoutubePlayerTheme(progressBarActiveColor: Colors.red),
-                ],
-              ),
-              child: YoutubePlayer(controller: _youtube!),
-            )
-          else
-            AspectRatio(
-              aspectRatio: _video!.value.aspectRatio,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  VideoPlayer(_video!),
-                  _ControlsOverlay(controller: _video!),
-                  VideoProgressIndicator(
-                    _video!,
-                    allowScrubbing: true,
-                    colors: const VideoProgressColors(
-                      playedColor: Colors.red,
-                      backgroundColor: Colors.grey,
-                      bufferedColor: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.body.title.isNotEmpty) ...[
+          Text(widget.body.title, style: context.text.titleLarge),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(AppRadii.xl)),
+            boxShadow: AppShadows.soft,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.xl),
+            child: _player(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _player(BuildContext context) {
+    if (!_initialized) {
+      return Container(
+        height: 200,
+        color: AppColors.sageDark,
+        child: const Center(
+          child: CircularProgressIndicator(color: AppColors.sageSoft),
+        ),
+      );
+    }
+    if (_youtube != null) {
+      return Theme(
+        data: Theme.of(context).copyWith(
+          extensions: [
+            ...Theme.of(context).extensions.values,
+            const YoutubePlayerTheme(
+              progressBarActiveColor: AppColors.sageSoft,
             ),
+          ],
+        ),
+        child: YoutubePlayer(controller: _youtube!),
+      );
+    }
+    return AspectRatio(
+      aspectRatio: _video!.value.aspectRatio,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          VideoPlayer(_video!),
+          _ControlsOverlay(controller: _video!),
+          VideoProgressIndicator(
+            _video!,
+            allowScrubbing: true,
+            colors: const VideoProgressColors(
+              playedColor: AppColors.sageSoft,
+              backgroundColor: AppColors.inkFaint,
+              bufferedColor: AppColors.line,
+            ),
+          ),
         ],
       ),
     );
@@ -118,11 +133,22 @@ class _ControlsOverlay extends StatelessWidget {
           reverseDuration: const Duration(milliseconds: 200),
           child: value.isPlaying
               ? const SizedBox.expand()
-              : Container(
-                  color: Colors.black26,
-                  child: const Center(
-                    child:
-                        Icon(Icons.play_arrow, color: Colors.white, size: 100),
+              : ColoredBox(
+                  color: AppColors.sageDeep.withValues(alpha: 0.35),
+                  child: Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.92),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: AppColors.sage,
+                        size: 44,
+                      ),
+                    ),
                   ),
                 ),
         ),

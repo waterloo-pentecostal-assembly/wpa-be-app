@@ -77,24 +77,31 @@ class _CompareSheetState extends State<CompareSheet> {
         final comparison = state.comparison;
         return ListView(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xl),
+              AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
           children: [
-            Text('Compare $_reference', style: context.text.titleLarge),
+            const Eyebrow('Compare versions'),
+            const SizedBox(height: 4),
+            Text('Compare $_reference', style: context.text.headlineSmall),
             const SizedBox(height: AppSpacing.lg),
-            _VersionHeader(
-              abbreviation: state.abbreviationOf(state.bibleId),
-              name: state.versionOf(state.bibleId)?.name ?? '',
+            _VersionCard(
+              header: _VersionHeader(
+                abbreviation: state.abbreviationOf(state.bibleId),
+                name: state.versionOf(state.bibleId)?.name ?? '',
+              ),
+              child: _Verses(_current),
             ),
-            _Verses(_current),
-            const Divider(height: AppSpacing.xxl),
-            _VersionHeader(
-              abbreviation: comparison == null
-                  ? 'Choose a version'
-                  : state.abbreviationOf(comparison.bibleId),
-              name: state.versionOf(comparison?.bibleId)?.name ?? '',
-              onTap: state.versionsStatus.isSuccess ? _pickVersion : null,
+            const SizedBox(height: AppSpacing.md),
+            _VersionCard(
+              tinted: true,
+              header: _VersionHeader(
+                abbreviation: comparison == null
+                    ? 'Choose a version'
+                    : state.abbreviationOf(comparison.bibleId),
+                name: state.versionOf(comparison?.bibleId)?.name ?? '',
+                onTap: state.versionsStatus.isSuccess ? _pickVersion : null,
+              ),
+              child: _comparison(context, state),
             ),
-            _comparison(context, state),
           ],
         );
       },
@@ -112,7 +119,10 @@ class _CompareSheetState extends State<CompareSheet> {
     if (comparison == null &&
         state.versionsStatus.isSuccess &&
         state.defaultCompareBibleId == null) {
-      return const Text('No other versions are available');
+      return Text(
+        'No other versions are available',
+        style: context.textStyles.muted,
+      );
     }
     if (comparison == null || comparison.status.isLoading) {
       return const Padding(
@@ -128,6 +138,34 @@ class _CompareSheetState extends State<CompareSheet> {
       );
     }
     return _Verses(comparison.verses);
+  }
+}
+
+/// A version's verses in a rounded card (the comparison one is tinted).
+class _VersionCard extends StatelessWidget {
+  const _VersionCard({
+    required this.header,
+    required this.child,
+    this.tinted = false,
+  });
+
+  final Widget header;
+  final Widget child;
+  final bool tinted;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      color: tinted ? AppColors.sagePale : AppColors.surface,
+      borderColor: tinted ? AppColors.sageSoft : AppColors.line,
+      shadow: !tinted,
+      radius: AppRadii.xl,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, const SizedBox(height: AppSpacing.sm), child],
+      ),
+    );
   }
 }
 
@@ -147,25 +185,42 @@ class _VersionHeader extends StatelessWidget {
     final label = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(abbreviation, style: context.text.titleMedium),
-        if (onTap != null) const Icon(Icons.arrow_drop_down),
+        Text(
+          abbreviation,
+          style: context.text.labelLarge?.copyWith(color: AppColors.sage),
+        ),
+        if (onTap != null)
+          const Icon(Icons.arrow_drop_down, color: AppColors.sage, size: 20),
       ],
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          if (onTap == null) label else InkWell(onTap: onTap, child: label),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              name,
-              style: context.textStyles.muted,
-              overflow: TextOverflow.ellipsis,
+    return Row(
+      children: [
+        if (onTap == null)
+          label
+        else
+          Material(
+            color: AppColors.surface,
+            shape: const StadiumBorder(
+              side: BorderSide(color: AppColors.sageLine),
+            ),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+                child: label,
+              ),
             ),
           ),
-        ],
-      ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            name,
+            style: context.text.bodySmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -179,7 +234,7 @@ class _Verses extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text.rich(
       TextSpan(
-        style: context.text.bodyLarge?.copyWith(height: 1.5),
+        style: context.textStyles.reading.copyWith(fontSize: 17),
         children: [
           for (final v in verses) ...[
             TextSpan(
@@ -208,11 +263,6 @@ class _Retry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(message)),
-        TextButton(onPressed: onRetry, child: const Text('Retry')),
-      ],
-    );
+    return ErrorState(message, centered: false, onRetry: onRetry);
   }
 }

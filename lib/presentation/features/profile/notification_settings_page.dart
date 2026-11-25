@@ -5,7 +5,6 @@ import '../../../application/notification_settings/notification_settings_cubit.d
 import '../../../domain/notification_settings/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
 
 typedef _SettingCopy = (NotificationSetting, String, String?);
 
@@ -61,6 +60,9 @@ const _forum = <_SettingCopy>[
 ];
 
 /// Push notification preferences. Expects a [NotificationSettingsCubit].
+///
+/// One column of grouped switches; the two groups sit side by side on wide
+/// windows.
 class NotificationSettingsPage extends StatelessWidget {
   const NotificationSettingsPage({super.key});
 
@@ -71,34 +73,45 @@ class NotificationSettingsPage extends StatelessWidget {
       listener: (context, s) => AppToast.error(context, s.errorMessage!),
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: Column(
             children: [
-              const AppHeader(title: 'Notification Settings'),
+              const AppHeader(
+                title: 'Notification Settings',
+                eyebrow: 'Your preferences',
+              ),
               Expanded(
                 child: BlocBuilder<NotificationSettingsCubit,
                     NotificationSettingsState>(
                   builder: (context, state) {
                     final cubit = context.read<NotificationSettingsCubit>();
-                    Widget row(_SettingCopy copy) => SwitchRow(
-                          title: copy.$2,
-                          subtitle: copy.$3,
-                          value: state.valueOf(copy.$1),
-                          enabled: state.isEnabled,
-                          onChanged: (v) => cubit.toggle(copy.$1, v),
+                    Widget group(String label, List<_SettingCopy> rows) =>
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            LabeledDivider(label),
+                            RowGroup(
+                              children: [
+                                for (final copy in rows)
+                                  SwitchRow(
+                                    title: copy.$2,
+                                    subtitle: copy.$3,
+                                    value: state.valueOf(copy.$1),
+                                    enabled: state.isEnabled,
+                                    onChanged: (v) => cubit.toggle(copy.$1, v),
+                                  ),
+                              ],
+                            ),
+                          ],
                         );
-                    return ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    return PageScrollView(
+                      safeTop: false,
                       children: [
-                        ContentConstraint(
-                          child: Column(
-                            children: [
-                              const LabeledDivider('General'),
-                              for (final c in _general) row(c),
-                              const SizedBox(height: 24),
-                              const LabeledDivider('Discussion Forum'),
-                              for (final c in _forum) row(c),
-                            ],
-                          ),
+                        TwoColumn(
+                          breakpoint: 760,
+                          stackedGap: 0,
+                          start: group('General', _general),
+                          end: group('Discussion Forum', _forum),
                         ),
                       ],
                     );

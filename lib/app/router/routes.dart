@@ -28,6 +28,7 @@ abstract final class Paths {
   static const content = 'series/:seriesId/content/:contentId';
   static const forum = 'forums/:forumId';
   static const thread = 'forums/:forumId/threads/:threadId';
+  static const featuredContent = 'featured/:featuredId';
   static const prayerRequests = 'prayer-requests';
   static const testimonies = 'testimonies';
 
@@ -127,6 +128,20 @@ class ContentRoute extends AppRoute {
             '${_seg(contentId)}',
         queryParameters: contentType == null ? null : {'type': contentType},
       );
+}
+
+/// A featured verse or pastor's encouragement (opened from the home screen
+/// or a saved verse).
+class FeaturedContentRoute extends AppRoute {
+  const FeaturedContentRoute({required this.featuredId});
+
+  static FeaturedContentRoute parse(Map<String, String> path) =>
+      FeaturedContentRoute(featuredId: path['featuredId']!);
+
+  final String featuredId;
+
+  @override
+  Uri get uri => Uri(path: '${Paths.engage}/featured/${_seg(featuredId)}');
 }
 
 class ForumRoute extends AppRoute {

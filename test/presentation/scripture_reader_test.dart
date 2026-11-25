@@ -86,8 +86,10 @@ void main() {
           ),
           BlocProvider(
             create: (_) => ScriptureCubit(
-              bibleSeriesId: _seriesId,
-              contentId: 'read',
+              source: const SeriesDayScripture(
+                seriesId: _seriesId,
+                contentId: 'read',
+              ),
               bibleSeriesRepository: series,
               biblePassageRepository: passages,
               bibleVersionRepository: FakeBibleVersionRepository()
@@ -299,8 +301,7 @@ void main() {
       id: 'n1',
       verseIds: const ['JHN.3.16'],
       reference: 'John 3:16',
-      seriesId: _seriesId,
-      contentId: 'read',
+      origin: const SeriesDayOrigin(seriesId: _seriesId, contentId: 'read'),
       note: 'Love',
       createdAt: DateTime(2026),
       updatedAt: DateTime(2026),

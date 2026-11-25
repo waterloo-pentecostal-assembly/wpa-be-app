@@ -7,7 +7,6 @@ import '../../../application/common/load_status.dart';
 import '../../../domain/challenge_groups/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
-import '../../foundation/layout/content_constraint.dart';
 
 /// Search people by name, pick them, and invite them to a challenge group.
 /// Expects an [InviteMembersCubit] above it.
@@ -36,19 +35,28 @@ class InviteMembersPage extends StatelessWidget {
       ],
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: BlocBuilder<InviteMembersCubit, InviteMembersState>(
             builder: (context, state) {
               final submitting = state.submitStatus == FormStatus.submitting;
               return Column(
                 children: [
                   AppHeader(
+                    eyebrow: 'Grow the group',
                     title: 'Invite people',
                     trailing: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
                       onPressed: state.canSubmit ? cubit.submit : null,
                       child: submitting
                           ? const SizedBox.square(
                               dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : Text(state.selected.isEmpty
                               ? 'Invite'
@@ -73,63 +81,90 @@ class InviteMembersPage extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     final cubit = context.read<InviteMembersCubit>();
-    return ContentConstraint(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: TextField(
-              autofocus: true,
-              onChanged: cubit.queryChanged,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                hintText: 'Search by name',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+    final gutter = context.pageGutter;
+    final full = state.openSeats <= 0;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kReadingMaxWidth),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(gutter, AppSpacing.xl, gutter, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                autofocus: true,
+                onChanged: cubit.queryChanged,
+                textInputAction: TextInputAction.search,
+                style: context.textStyles.input,
+                decoration: const InputDecoration(
+                  hintText: 'Search by name',
+                  prefixIcon: Icon(Icons.person_search_outlined),
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-            child: Text(
-              state.openSeats > 0
-                  ? '${state.openSeats} '
-                      '${state.openSeats == 1 ? 'spot' : 'spots'} left in '
-                      '${state.group?.name ?? 'the group'}'
-                  : '${state.group?.name ?? 'The group'} is full',
-              style: context.textStyles.muted,
-            ),
-          ),
-          if (state.selected.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
+              const SizedBox(height: AppSpacing.md),
+              Row(
                 children: [
-                  for (final user in state.selected)
-                    InputChip(
-                      label: Text(user.fullName),
-                      onDeleted: () => cubit.toggle(user),
-                      deleteButtonTooltipMessage: 'Remove ${user.fullName}',
+                  Icon(
+                    full ? Icons.block_rounded : Icons.event_seat_outlined,
+                    size: 16,
+                    color: full ? AppColors.amberDeep : AppColors.sage,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      !full
+                          ? '${state.openSeats} '
+                              '${state.openSeats == 1 ? 'spot' : 'spots'} '
+                              'left in ${state.group?.name ?? 'the group'}'
+                          : '${state.group?.name ?? 'The group'} is full',
+                      style: context.textStyles.muted,
                     ),
+                  ),
                 ],
               ),
-            ),
-          const SizedBox(height: AppSpacing.sm),
-          Expanded(child: _results(context, state)),
-        ],
+              if (state.selected.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final user in state.selected)
+                      InputChip(
+                        avatar: AppAvatar(
+                          imageUrl: user.thumbnailUrl,
+                          name: user.fullName,
+                          size: 24,
+                        ),
+                        label: Text(user.fullName),
+                        backgroundColor: AppColors.sagePale,
+                        side: const BorderSide(color: AppColors.sageLine),
+                        labelStyle: context.text.labelMedium
+                            ?.copyWith(color: AppColors.sageDark),
+                        onDeleted: () => cubit.toggle(user),
+                        deleteButtonTooltipMessage: 'Remove ${user.fullName}',
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Expanded(child: _results(context, state)),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _results(BuildContext context, InviteMembersState state) {
     if (!state.isSearchable) {
-      return const EmptyState(
-          'Type at least two letters of a first or last name.');
+      return const Align(
+        alignment: Alignment.topCenter,
+        child: EmptyState(
+          'Type at least two letters of a first or last name.',
+          icon: Icons.person_search_outlined,
+        ),
+      );
     }
     if (state.searchStatus.isFailure) {
       return ErrorState(state.searchError ?? 'Unable to search');
@@ -138,16 +173,32 @@ class InviteMembersPage extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (state.results.isEmpty) {
-      return const EmptyState(
-        'No one found. Try a first or last name.',
+      return const Align(
+        alignment: Alignment.topCenter,
+        child: EmptyState(
+          'No one found. Try a first or last name.',
+          icon: Icons.search_off_rounded,
+        ),
       );
     }
-    return ListView.builder(
-      itemCount: state.results.length,
-      itemBuilder: (context, i) {
-        final user = state.results[i];
-        return CandidateTile(user: user, status: state.statusOf(user));
-      },
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            itemCount: state.results.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final user = state.results[i];
+              return CandidateTile(user: user, status: state.statusOf(user));
+            },
+          ),
+        ),
+      ),
     );
   }
 }
@@ -168,15 +219,25 @@ class CandidateTile extends StatelessWidget {
     };
     final selectable = status == InviteCandidateStatus.available ||
         status == InviteCandidateStatus.selected;
+    final checked = status != InviteCandidateStatus.available;
     return CheckboxListTile(
-      value: status != InviteCandidateStatus.available,
+      value: checked,
       onChanged: selectable
           ? (_) => context.read<InviteMembersCubit>().toggle(user)
           : null,
-      secondary: AppAvatar(imageUrl: user.thumbnailUrl, size: 36),
-      title: Text(user.fullName),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      tileColor:
+          status == InviteCandidateStatus.selected ? AppColors.sagePale : null,
+      secondary: AppAvatar(
+        imageUrl: user.thumbnailUrl,
+        name: user.fullName,
+        size: 38,
+      ),
+      title: Text(user.fullName, style: context.text.titleSmall),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: context.text.bodySmall),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      shape: const RoundedRectangleBorder(),
     );
   }
 }

@@ -6,10 +6,10 @@ abstract final class AppToast {
   static const _duration = Duration(seconds: 3);
 
   static void error(BuildContext context, String message) =>
-      _show(context, message, Colors.red.withValues(alpha: 0.9));
+      _show(context, message, const Color(0xffb3402f));
 
   static void info(BuildContext context, String message) =>
-      _show(context, message, const Color(0xff4BB543).withValues(alpha: 0.9));
+      _show(context, message, const Color(0xff1b3b33));
 
   static void _show(BuildContext context, String message, Color color) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -19,16 +19,25 @@ abstract final class AppToast {
       builder: (context) => Positioned(
         left: 24,
         right: 24,
-        bottom: 50 + MediaQuery.paddingOf(context).bottom,
+        bottom: 96 + MediaQuery.paddingOf(context).bottom,
         child: IgnorePointer(
           child: Center(
             child: Material(
               color: Colors.transparent,
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                constraints: const BoxConstraints(maxWidth: 480),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(25),
+                  borderRadius: BorderRadius.circular(14),
                   color: color,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x261b3b33),
+                      blurRadius: 24,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Text(
                   message,

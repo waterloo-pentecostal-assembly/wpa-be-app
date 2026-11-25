@@ -29,6 +29,9 @@ abstract class AppNavigator {
     required String contentId,
     String? contentType,
   });
+
+  /// A featured verse or pastor's encouragement.
+  void openFeaturedContent(String featuredId);
   void openPrayerRequests({PostsTab tab = PostsTab.all});
   void openTestimonies({PostsTab tab = PostsTab.all});
   void openForum(String forumId);
