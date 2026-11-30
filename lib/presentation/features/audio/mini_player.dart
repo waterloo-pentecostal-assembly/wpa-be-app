@@ -61,10 +61,10 @@ class _MiniPlayerBar extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadii.lg),
-                boxShadow: AppShadows.raised,
+                boxShadow: context.colors.shadowRaised,
               ),
               child: Material(
-                color: AppColors.sageDark,
+                color: context.colors.sageDark,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -82,7 +82,7 @@ class _MiniPlayerBar extends StatelessWidget {
                                   ? Container(
                                       width: 40,
                                       height: 40,
-                                      color: AppColors.sage,
+                                      color: context.colors.sageFill,
                                       child: const Icon(
                                         Icons.headphones_outlined,
                                         size: 20,
@@ -142,7 +142,7 @@ class _MiniPlayerBar extends StatelessWidget {
                       LinearProgressIndicator(
                         value: progress.clamp(0.0, 1.0),
                         minHeight: 3,
-                        color: AppColors.sageSoft,
+                        color: context.colors.onHeroSoft,
                         backgroundColor: Colors.white.withValues(alpha: 0.12),
                       ),
                     ],

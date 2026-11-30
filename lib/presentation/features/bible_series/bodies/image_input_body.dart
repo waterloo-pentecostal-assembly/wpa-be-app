@@ -41,8 +41,8 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      color: AppColors.sagePale,
-      borderColor: AppColors.sageLine,
+      color: context.colors.sagePale,
+      borderColor: context.colors.sageLine,
       shadow: false,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       onTap: onTap,
@@ -142,9 +142,9 @@ class _UploadedImage extends StatelessWidget {
               GestureDetector(
                 onTap: () => _showZoomable(context, url),
                 child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    borderRadius: BorderRadius.all(Radius.circular(18)),
-                    boxShadow: AppShadows.soft,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(Radius.circular(18)),
+                    boxShadow: context.colors.shadowSoft,
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(18),

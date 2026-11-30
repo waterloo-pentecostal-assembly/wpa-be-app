@@ -100,11 +100,11 @@ class _ThreadDetailPageState extends State<ThreadDetailPage> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           if (state.isHidden)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
                               child: Icon(
                                 Icons.visibility_off,
-                                color: AppColors.inkSoft,
+                                color: context.colors.inkSoft,
                                 semanticLabel: 'Hidden',
                               ),
                             ),
@@ -174,9 +174,9 @@ class _ReadOnlyNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(top: BorderSide(color: context.colors.line)),
       ),
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: SafeArea(
@@ -184,7 +184,7 @@ class _ReadOnlyNotice extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.lock_outline, size: 16, color: AppColors.inkSoft),
+            Icon(Icons.lock_outline, size: 16, color: context.colors.inkSoft),
             const SizedBox(width: 8),
             Flexible(
               child: Text(

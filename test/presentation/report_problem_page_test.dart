@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wpa_app/application/appearance/appearance_cubit.dart';
 import 'package:wpa_app/application/authentication/authentication_cubit.dart';
 import 'package:wpa_app/application/bug_reports/bug_report_cubit.dart';
 import 'package:wpa_app/application/links/links_cubit.dart';
 import 'package:wpa_app/application/profile/profile_cubit.dart';
 import 'package:wpa_app/domain/bug_reports/entities.dart';
+import 'package:wpa_app/infrastructure/appearance/appearance_settings_store.dart';
 import 'package:wpa_app/presentation/design_system/components.dart';
 import 'package:wpa_app/presentation/features/profile/profile_page.dart';
 import 'package:wpa_app/presentation/features/profile/report_problem_page.dart';
@@ -143,9 +145,11 @@ void main() {
     final profile = ProfileCubit(FakeUserProfileRepository(session), session);
     final auth = AuthenticationCubit(FakeAuthenticationFacade(), session);
     final links = LinksCubit(FakeLinksRepository());
+    final appearance = AppearanceCubit(InMemoryAppearanceSettings());
     addTearDown(profile.close);
     addTearDown(auth.close);
     addTearDown(links.close);
+    addTearDown(appearance.close);
     await tester.pumpWidget(RepositoryProvider<AppNavigator>.value(
       value: navigator,
       child: MultiBlocProvider(
@@ -153,6 +157,7 @@ void main() {
           BlocProvider.value(value: profile),
           BlocProvider.value(value: auth),
           BlocProvider.value(value: links),
+          BlocProvider.value(value: appearance),
         ],
         child: MaterialApp(
           theme: buildAppTheme(),

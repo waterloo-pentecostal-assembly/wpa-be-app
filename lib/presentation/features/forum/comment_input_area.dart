@@ -28,9 +28,9 @@ class CommentInputArea extends StatelessWidget {
     final gutter = context.pageGutter;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(top: BorderSide(color: context.colors.line)),
       ),
       padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
       child: SafeArea(
@@ -43,29 +43,29 @@ class CommentInputArea extends StatelessWidget {
               children: [
                 if (replyTo != null)
                   ComposerBanner(
-                    color: AppColors.sagePale,
+                    color: context.colors.sagePale,
                     icon: Icons.reply_rounded,
                     label: Text(
                       'Replying to ${replyTo.authorName}',
                       style: context.text.labelMedium
-                          ?.copyWith(color: AppColors.sage),
+                          ?.copyWith(color: context.colors.sage),
                     ),
-                    closeColor: AppColors.sage,
+                    closeColor: context.colors.sage,
                     onClose: cubit.cancelReply,
                   ),
                 if (editing != null)
                   ComposerBanner(
-                    color: AppColors.amberPale,
-                    borderColor: AppColors.amber.withValues(alpha: 0.3),
+                    color: context.colors.amberPale,
+                    borderColor: context.colors.amber.withValues(alpha: 0.3),
                     icon: Icons.edit_outlined,
                     label: Text(
                       'Editing Comment',
                       style: context.text.labelMedium?.copyWith(
-                        color: AppColors.amberDeep,
+                        color: context.colors.amberDeep,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    closeColor: AppColors.amberDeep,
+                    closeColor: context.colors.amberDeep,
                     onClose: () {
                       cubit.cancelEdit();
                       controller.clear();
@@ -91,7 +91,7 @@ class CommentInputArea extends StatelessWidget {
                           hintText: editing != null
                               ? 'Edit your comment...'
                               : 'Write a comment...',
-                          fillColor: AppColors.paper,
+                          fillColor: context.colors.paper,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 12,
@@ -106,7 +106,7 @@ class CommentInputArea extends StatelessWidget {
                       icon: const Icon(Icons.send_rounded, size: 18),
                       style: IconButton.styleFrom(
                         fixedSize: const Size.square(44),
-                        backgroundColor: AppColors.sage,
+                        backgroundColor: context.colors.sageFill,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppRadii.md),

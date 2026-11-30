@@ -58,14 +58,17 @@ Future<void> loadAppFonts() async {
 
 final _taken = <String, int>{};
 
-/// Writes the render tree under [boundaryKey] to build/screenshots/.
+/// Writes the render tree under [boundaryKey] to build/screenshots/, named
+/// after the test (with [prefix], e.g. `dark_`).
 Future<void> captureScreenshot(
   WidgetTester tester,
-  GlobalKey boundaryKey,
-) async {
-  final base = tester.testDescription
-      .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')
-      .replaceAll(RegExp(r'_+$'), '');
+  GlobalKey boundaryKey, {
+  String prefix = '',
+}) async {
+  final base = prefix +
+      tester.testDescription
+          .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')
+          .replaceAll(RegExp(r'_+$'), '');
   final n = _taken.update(base, (v) => v + 1, ifAbsent: () => 1);
   final name = n == 1 ? base : '${base}_$n';
   final boundary =

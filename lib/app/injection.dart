@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import '../application/common/app_events.dart';
 import '../domain/achievements/interfaces.dart';
+import '../domain/appearance/interfaces.dart';
 import '../domain/audio/interfaces.dart';
 import '../domain/admin/interfaces.dart';
 import '../domain/authentication/interfaces.dart';
@@ -65,18 +66,21 @@ String get _emulatorHost =>
     defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
 
 /// Registers services, repositories and app-wide singletons. Screen cubits
-/// are created by `router/screen_registry.dart`. [audioPlayer] and
-/// [diagnosticsLog] are created by `bootstrap` (it starts the background
-/// audio service, and errors are logged from the start).
+/// are created by `router/screen_registry.dart`. [audioPlayer],
+/// [diagnosticsLog] and [appearance] are created by `bootstrap` (it starts
+/// the background audio service, errors are logged from the start, and the
+/// saved theme is read before the first frame).
 void configureDependencies(
   AppConfig config, {
   required IAudioPlayer audioPlayer,
   required DiagnosticsLog diagnosticsLog,
+  required IAppearanceSettings appearance,
 }) {
   getIt
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<IAudioPlayer>(audioPlayer)
     ..registerSingleton<DiagnosticsLog>(diagnosticsLog)
+    ..registerSingleton<IAppearanceSettings>(appearance)
     // Firebase SDKs
     ..registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance)
     ..registerLazySingleton<FirebaseMessaging>(() => FirebaseMessaging.instance)

@@ -75,7 +75,7 @@ class CurrentSeriesCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.xxl),
-        boxShadow: AppShadows.raised,
+        boxShadow: context.colors.shadowRaised,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.xxl),
@@ -83,7 +83,7 @@ class CurrentSeriesCard extends StatelessWidget {
           children: [
             Positioned.fill(
               child: ColoredBox(
-                color: AppColors.sageDark,
+                color: context.colors.sageDark,
                 child: series.imageUrl.isEmpty
                     ? null
                     : AppNetworkImage(url: series.imageUrl),
@@ -96,9 +96,9 @@ class CurrentSeriesCard extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      AppColors.sageDeep.withValues(alpha: 0.2),
-                      AppColors.sageDeep.withValues(alpha: 0.45),
-                      AppColors.sageDeep.withValues(alpha: 0.94),
+                      context.colors.sageDeep.withValues(alpha: 0.2),
+                      context.colors.sageDeep.withValues(alpha: 0.45),
+                      context.colors.sageDeep.withValues(alpha: 0.94),
                     ],
                     stops: const [0, 0.38, 1],
                   ),
@@ -132,7 +132,7 @@ class CurrentSeriesCard extends StatelessWidget {
                       Text(
                         'Continue your journey with',
                         style: context.textStyles.eyebrow
-                            .copyWith(color: AppColors.sageSoft),
+                            .copyWith(color: context.colors.onHeroSoft),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -156,9 +156,9 @@ class CurrentSeriesCard extends StatelessWidget {
                       AppProgressBar(
                         value: userProgress / 100,
                         target: expectedProgress / 100,
-                        color: AppColors.sageSoft,
+                        color: context.colors.onHeroSoft,
                         trackColor: Colors.white.withValues(alpha: 0.22),
-                        markerColor: AppColors.amberPale,
+                        markerColor: context.colors.onHeroWarm,
                         semanticsLabel: 'Series progress',
                       ),
                       const SizedBox(height: 4),

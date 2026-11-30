@@ -12,7 +12,7 @@ class TextBodyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = context.text.bodyLarge
-        ?.copyWith(height: 1.65, color: AppColors.inkReading);
+        ?.copyWith(height: 1.65, color: context.colors.inkReading);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

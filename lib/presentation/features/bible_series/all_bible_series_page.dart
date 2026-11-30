@@ -153,9 +153,9 @@ class _SeriesText extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (series.isActive) ...[
-                  const StatusBadge(
+                  StatusBadge(
                     'Current',
-                    background: AppColors.sagePale,
+                    background: context.colors.sagePale,
                   ),
                   const SizedBox(height: 6),
                 ],
@@ -178,9 +178,9 @@ class _SeriesText extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: AppColors.inkFaint,
+            color: context.colors.inkFaint,
             size: 20,
           ),
         ],

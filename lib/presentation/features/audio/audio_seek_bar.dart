@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/theme.dart';
-import '../../design_system/tokens.dart';
 import '../../foundation/formatting/durations.dart';
 
 /// Scrubbable progress bar with elapsed / remaining time and buffered
@@ -97,18 +96,18 @@ class _AudioSeekBarState extends State<AudioSeekBar> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SliderTheme(
-          data: const SliderThemeData(
+          data: SliderThemeData(
             trackHeight: 5,
-            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
-            overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
-            thumbColor: AppColors.sage,
-            activeTrackColor: AppColors.sage,
-            secondaryActiveTrackColor: AppColors.sageLine,
-            inactiveTrackColor: AppColors.sageSoft,
-            disabledThumbColor: AppColors.sageLine,
-            disabledActiveTrackColor: AppColors.sageLine,
-            disabledInactiveTrackColor: AppColors.sageSoft,
-            disabledSecondaryActiveTrackColor: AppColors.sageSoft,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+            thumbColor: context.colors.sage,
+            activeTrackColor: context.colors.sage,
+            secondaryActiveTrackColor: context.colors.sageLine,
+            inactiveTrackColor: context.colors.sageSoft,
+            disabledThumbColor: context.colors.sageLine,
+            disabledActiveTrackColor: context.colors.sageLine,
+            disabledInactiveTrackColor: context.colors.sageSoft,
+            disabledSecondaryActiveTrackColor: context.colors.sageSoft,
           ),
           child: Slider(
             value: shown,

@@ -35,7 +35,7 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(color: borderColor ?? AppColors.line),
+      side: BorderSide(color: borderColor ?? context.colors.line),
     );
     Widget content = Padding(padding: padding, child: child);
     final stripe = accent;
@@ -60,10 +60,10 @@ class AppCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: shadow ? AppShadows.soft : null,
+          boxShadow: shadow ? context.colors.shadowSoft : null,
         ),
         child: Material(
-          color: color ?? AppColors.surface,
+          color: color ?? context.colors.surface,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child:
@@ -97,20 +97,20 @@ class HeroCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        color: flat ? AppColors.sage : null,
+        color: flat ? context.colors.sageFill : null,
         gradient: flat
             ? null
-            : const LinearGradient(
+            : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  AppColors.sageGlow,
-                  AppColors.sageDark,
-                  AppColors.sageDeep
+                  context.colors.sageGlow,
+                  context.colors.sageDark,
+                  context.colors.sageDeep
                 ],
                 stops: [0, 0.38, 1],
               ),
-        boxShadow: AppShadows.raised,
+        boxShadow: context.colors.shadowRaised,
       ),
       child: DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white),
@@ -130,8 +130,8 @@ class IconTile extends StatelessWidget {
     this.icon,
     this.iconWidget,
     this.size = AppSizes.iconTile,
-    this.color = AppColors.sage,
-    this.background = AppColors.sagePale,
+    this.color,
+    this.background,
     this.iconSize,
   }) : assert(
           (icon == null) != (iconWidget == null),
@@ -144,12 +144,14 @@ class IconTile extends StatelessWidget {
   /// like it.
   final Widget? iconWidget;
   final double size;
-  final Color color;
-  final Color background;
+  final Color? color;
+  final Color? background;
   final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
+    final background = this.background ?? context.colors.sagePale;
+    final color = this.color ?? context.colors.sage;
     return Container(
       width: size,
       height: size,
@@ -171,14 +173,14 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge(
     this.label, {
     super.key,
-    this.color = AppColors.sage,
+    this.color,
     this.background,
     this.icon,
     this.iconWidget,
   });
 
   final String label;
-  final Color color;
+  final Color? color;
 
   /// Optional pill background.
   final Color? background;
@@ -189,6 +191,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.sage;
     final text = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -232,9 +235,9 @@ class AppProgressBar extends StatelessWidget {
     super.key,
     required this.value,
     this.target,
-    this.color = AppColors.sage,
-    this.trackColor = AppColors.sageSoft,
-    this.markerColor = AppColors.amber,
+    this.color,
+    this.trackColor,
+    this.markerColor,
     this.height = 6,
     this.semanticsLabel,
   });
@@ -244,14 +247,17 @@ class AppProgressBar extends StatelessWidget {
 
   /// 0..1; drawn as a short vertical marker.
   final double? target;
-  final Color color;
-  final Color trackColor;
-  final Color markerColor;
+  final Color? color;
+  final Color? trackColor;
+  final Color? markerColor;
   final double height;
   final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
+    final markerColor = this.markerColor ?? context.colors.amber;
+    final trackColor = this.trackColor ?? context.colors.sageSoft;
+    final color = this.color ?? context.colors.sage;
     final v = value.clamp(0.0, 1.0);
     final t = target?.clamp(0.0, 1.0);
     return Semantics(
@@ -323,7 +329,7 @@ class PlaceholderBox extends StatelessWidget {
         child: Container(
           width: width,
           height: height,
-          color: AppColors.placeholder,
+          color: context.colors.placeholder,
         ),
       );
 }

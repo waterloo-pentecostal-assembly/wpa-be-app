@@ -29,9 +29,9 @@ class AudioPlayerCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
-        color: AppColors.sagePale,
+        color: context.colors.sagePale,
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: AppColors.sageSoft),
+        border: Border.all(color: context.colors.sageSoft),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -40,9 +40,9 @@ class AudioPlayerCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const IconTile(
+              IconTile(
                 icon: Icons.headphones_outlined,
-                background: AppColors.surface,
+                background: context.colors.surface,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -81,7 +81,7 @@ class AudioPlayerCard extends StatelessWidget {
               IconButton(
                 tooltip: 'Back 10 seconds',
                 iconSize: 30,
-                color: AppColors.sage,
+                color: context.colors.sage,
                 icon: const Icon(Icons.replay_10),
                 onPressed: isCurrent ? cubit.skipBackward : null,
               ),
@@ -96,7 +96,7 @@ class AudioPlayerCard extends StatelessWidget {
               IconButton(
                 tooltip: 'Forward 30 seconds',
                 iconSize: 30,
-                color: AppColors.sage,
+                color: context.colors.sage,
                 icon: const Icon(Icons.forward_30),
                 onPressed: isCurrent ? cubit.skipForward : null,
               ),
@@ -132,8 +132,8 @@ class PlayPauseButton extends StatelessWidget {
         width: size,
         height: size,
         padding: EdgeInsets.all(size * 0.3),
-        decoration: const BoxDecoration(
-          color: AppColors.sage,
+        decoration: BoxDecoration(
+          color: context.colors.sageFill,
           shape: BoxShape.circle,
         ),
         child: const CircularProgressIndicator(
@@ -153,11 +153,11 @@ class PlayPauseButton extends StatelessWidget {
         fixedSize: Size.square(size),
         minimumSize: Size.square(size),
         padding: EdgeInsets.zero,
-        backgroundColor: AppColors.sage,
+        backgroundColor: context.colors.sageFill,
         foregroundColor: Colors.white,
         shape: const CircleBorder(),
         elevation: size >= 56 ? 2 : 0,
-        shadowColor: AppColors.sageDark.withValues(alpha: 0.4),
+        shadowColor: context.colors.sageDark.withValues(alpha: 0.4),
       ),
     );
   }
@@ -181,11 +181,11 @@ class _SpeedButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        backgroundColor: AppColors.surface,
-        disabledBackgroundColor: AppColors.surface.withValues(alpha: 0.6),
+        backgroundColor: context.colors.surface,
+        disabledBackgroundColor: context.colors.surface.withValues(alpha: 0.6),
         minimumSize: const Size(52, 34),
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        shape: const StadiumBorder(side: BorderSide(color: AppColors.sageSoft)),
+        shape: StadiumBorder(side: BorderSide(color: context.colors.sageSoft)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Semantics(
@@ -194,7 +194,9 @@ class _SpeedButton extends StatelessWidget {
         child: Text(
           _label(speed),
           style: context.textStyles.buttonSmall.copyWith(
-            color: onPressed == null ? AppColors.inkFaint : AppColors.sage,
+            color: onPressed == null
+                ? context.colors.inkFaint
+                : context.colors.sage,
           ),
         ),
       ),
@@ -214,14 +216,14 @@ class _ErrorRow extends StatelessWidget {
       margin: const EdgeInsets.only(top: AppSpacing.sm),
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
-        color: AppColors.errorPale,
+        color: context.colors.errorPale,
         borderRadius: BorderRadius.circular(AppRadii.md),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: AppColors.error,
+            color: context.colors.error,
             size: 20,
           ),
           const SizedBox(width: AppSpacing.sm),

@@ -12,7 +12,7 @@ Problems reported from the app (Profile → **Report a Problem**, `/profile/repo
 | `category` *(string)* | `not_working`, `looks_wrong`, `crash` or `other` |
 | `description` *(string)* | What happened, in the user's words. Trimmed, 1–2000 characters |
 | `summary` *(string)* | One line: app version, device and OS, e.g. `Version 3.0.1 (12) · iPhone 16 Pro · iOS 18.1`. May be `''` |
-| `status` *(string)* | `new` when sent. For admins to change (e.g. `in_progress`, `resolved`); the app never reads it |
+| `status` *(string)* | `new` when sent. Admins change it in the admin console to `in_progress`, `resolved` or `wont_fix`; the app never reads it |
 | `created_at` *(timestamp)* | Server time it was saved |
 | `app` *(map)* | `version` (`APP_VERSION`), `build_number`, `package_version`, `package_name`, `installer_store` (e.g. `com.android.vending`, `com.apple.testflight`, or null), `installed_at` / `updated_at` *(timestamps)*, `environment` (`dev` / `localDev` / `prod`), `build_mode` (`release` / `profile` / `debug`), `flutter_version`, `dart_version`, `firebase_project` |
 | `device` *(map)* | `platform` (`ios` / `android`), `os`, `os_version`, `os_version_detail`, `model`, `is_physical_device`, `ram_mb`, `ram_available_mb`, `disk_free_mb`, `disk_total_mb`, `processors`, `app_memory_mb`, `app_peak_memory_mb`. iOS also: `model_id` (e.g. `iPhone17,1`), `is_ios_app_on_mac`. Android also: `manufacturer`, `brand`, `device`, `product`, `hardware`, `sdk`, `security_patch`, `build`, `abis`, `is_low_ram_device` |
@@ -22,6 +22,7 @@ Problems reported from the app (Profile → **Report a Problem**, `/profile/repo
 | `notifications` *(map)* | `permission` (`authorized`, `denied`, `notDetermined`, `provisional`), `push_token` (matches `users/{uid}/devices/{token}`; null when there is none). iOS also: `alert`, `badge`, `sound`, `lock_screen`, `notification_center` (`enabled` / `disabled` / `notSupported`) |
 | `account` *(map)* | `user_id`, `name`, `email`, `is_admin`, `is_verified`, `email_verified`, `account_created`, `last_sign_in` *(timestamps)*, `sign_in_providers` |
 | `session` *(map)* | `app_started_at` *(timestamp)*, `minutes_since_start`, `recent_screens` (up to 20 `{location, at}`, newest first, e.g. `/engage/series/s1/content/c1`), `recent_errors` (up to 10 `{type, message, stack, at}`, newest first; `stack` is the top 12 frames) |
+| `history`, `admin_notes`, `updated_at`, `updated_by` | Written by the admin console (wpa-be-admin **Bug Reports** page): status changes `[{at, by, by_email, from, to}]` and notes for other admins `[{id, text, at, by, by_email}]`. The app never writes or reads them |
 
 Any detail the app could not read is missing, and its section has a `<name>_error` string instead (e.g. `device.device_info_error`, `notifications.push_token_error`). A section that failed entirely is `{error: "…"}`. If collecting failed outright, the report has no diagnostics maps at all.
 
@@ -55,20 +56,8 @@ Any detail the app could not read is missing, and its section has a `<name>_erro
 
 One `bug_reports.doc().set(...)` per report, by the signed-in user. Offline, Firestore keeps the write and sends it when back online; the app tells the user so after waiting 15 s.
 
-### Backend changes needed (wpa-be-firebase)
+### Backend (wpa-be-firebase, wpa-be-admin)
 
-- **Security rules:** signed-in users can `create` `bug_reports/{id}` when `request.resource.data.user_id == request.auth.uid` (and, optionally, `status == 'new'` and `description` is a non-empty string of at most 2000 characters). No user reads, updates or deletes; admins read and update. Until this rule is deployed, sending fails with "You do not have permission to execute this operation".
-
-  ```
-  match /bug_reports/{reportId} {
-    allow create: if request.auth != null
-      && request.resource.data.user_id == request.auth.uid
-      && request.resource.data.status == 'new'
-      && request.resource.data.description is string
-      && request.resource.data.description.size() > 0
-      && request.resource.data.description.size() <= 2000;
-    allow read, update: if isAdmin();   // however admins are checked today
-  }
-  ```
-
-- **Optional:** a function on create that notifies the team (email or chat), and an admin-site list ordered by `created_at` descending, filtered by `status` (a composite index on `status` + `created_at`).
+- **Security rules** (`firestore/firestore.rules` in wpa-be-firebase): signed-in users, including unverified ones, can `create` `bug_reports/{id}` when `user_id` is their own uid, `status` is `new`, `category` is one of the four values, `description` is a string of 1 to 2000 characters, `created_at` is the server time, and there are no top-level fields beyond the ones the app writes. Users can't read, update or delete reports, or write anything under them; admins read and update. Until the rules are deployed (`firebase deploy --only firestore:rules`), sending fails with "You do not have permission to execute this operation".
+- **Triage:** the admin console's **Bug Reports** page (`/bug-reports` in wpa-be-admin) lists reports newest first by status, shows the diagnostics, and lets admins change the status, add notes, email the reporter, copy a GitHub issue or delete a report. It works through the service account, so it doesn't depend on the admin rules above.
+- **Optional:** a function on create that notifies the team (email or chat).

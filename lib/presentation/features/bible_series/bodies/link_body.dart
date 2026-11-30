@@ -35,10 +35,10 @@ class LinkBodyView extends StatelessWidget {
                   child: Text(body.text, style: context.text.titleSmall),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
                   size: 18,
-                  color: AppColors.sage,
+                  color: context.colors.sage,
                 ),
               ],
             ),

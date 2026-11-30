@@ -580,7 +580,8 @@ void main() {
         // The encouragement and the first verse (the third is off screen).
         final cards = shown(find.byWidgetPredicate((w) =>
             w is AppCard &&
-            (w.color == AppColors.amberPale || w.color == AppColors.sagePale)));
+            (w.color == AppPalette.light.amberPale ||
+                w.color == AppPalette.light.sagePale)));
         expect(cards, findsNWidgets(2));
         expect(
           tester.getSize(cards.at(0)).height,

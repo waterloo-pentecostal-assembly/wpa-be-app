@@ -38,14 +38,14 @@ class DevotionalCard extends StatelessWidget {
         child: Stack(
           children: [
             // Decorative corner (the design's soft circle).
-            const Positioned(
+            Positioned(
               top: -56,
               right: -56,
               child: SizedBox.square(
                 dimension: 128,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.sagePale,
+                    color: context.colors.sagePale,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -66,7 +66,7 @@ class DevotionalCard extends StatelessWidget {
                   ),
                   if (devotional.reference.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Eyebrow(devotional.reference, color: AppColors.sage),
+                    Eyebrow(devotional.reference, color: context.colors.sage),
                   ],
                   const SizedBox(height: AppSpacing.lg),
                   const Divider(height: 1),
@@ -77,12 +77,12 @@ class DevotionalCard extends StatelessWidget {
                         child: Text(
                           'Read devotional',
                           style: context.text.labelLarge
-                              ?.copyWith(color: AppColors.sage),
+                              ?.copyWith(color: context.colors.sage),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
-                        color: AppColors.sage,
+                        color: context.colors.sage,
                       ),
                     ],
                   ),
@@ -120,7 +120,7 @@ class DevotionalByline extends StatelessWidget {
       date ?? 'COMMUNITY DEVOTIONAL',
       style: date == null
           ? context.textStyles.eyebrow
-              .copyWith(fontSize: 10, color: AppColors.inkSoft)
+              .copyWith(fontSize: 10, color: context.colors.inkSoft)
           : context.text.labelSmall,
     );
     return Row(
@@ -144,8 +144,8 @@ class DevotionalByline extends StatelessWidget {
                   author.fullName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style:
-                      context.text.titleSmall?.copyWith(color: AppColors.ink),
+                  style: context.text.titleSmall
+                      ?.copyWith(color: context.colors.ink),
                 ),
                 if (date != null) ...[const SizedBox(height: 1), label],
               ] else
@@ -232,7 +232,7 @@ class DevotionalPreviewCard extends StatelessWidget {
                 ),
                 if (devotional.reference.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Eyebrow(devotional.reference, color: AppColors.sage),
+                  Eyebrow(devotional.reference, color: context.colors.sage),
                 ],
                 const SizedBox(height: 12),
                 Text(
@@ -240,7 +240,7 @@ class DevotionalPreviewCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: context.textStyles.quote
-                      .copyWith(color: AppColors.inkSoft),
+                      .copyWith(color: context.colors.inkSoft),
                 ),
               ],
             ),
@@ -257,12 +257,12 @@ class DevotionalPreviewCard extends StatelessWidget {
                           child: Text(
                             'Read & reflect',
                             style: context.text.labelLarge
-                                ?.copyWith(color: AppColors.sage),
+                                ?.copyWith(color: context.colors.sage),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
-                          color: AppColors.sage,
+                          color: context.colors.sage,
                         ),
                       ],
                     ),

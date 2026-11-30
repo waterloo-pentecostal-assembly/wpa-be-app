@@ -77,7 +77,7 @@ class _Bar extends StatelessWidget {
     final isSaved = state.isSelectionSaved;
     final gutter = context.pageGutter;
     return ColoredBox(
-      color: AppColors.paper,
+      color: context.colors.paper,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -89,10 +89,10 @@ class _Bar extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 12),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: context.colors.surface,
                   borderRadius: BorderRadius.circular(AppRadii.xl),
-                  border: Border.all(color: AppColors.sageLine),
-                  boxShadow: AppShadows.soft,
+                  border: Border.all(color: context.colors.sageLine),
+                  boxShadow: context.colors.shadowSoft,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -121,9 +121,9 @@ class _Bar extends StatelessWidget {
                         IconButton(
                           tooltip: 'Clear selection',
                           onPressed: cubit.clearSelection,
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
-                            color: AppColors.inkSoft,
+                            color: context.colors.inkSoft,
                           ),
                         ),
                       ],
@@ -187,12 +187,13 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = highlighted ? Colors.white : AppColors.sage;
+    final fg = highlighted ? Colors.white : context.colors.sage;
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Material(
-          color: highlighted ? AppColors.sage : AppColors.sagePale,
+          color:
+              highlighted ? context.colors.sageFill : context.colors.sagePale,
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: InkWell(
             onTap: onTap,

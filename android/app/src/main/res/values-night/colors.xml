@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode: keep in sync with AppPalette.dark.paper
+         (lib/presentation/design_system/palette.dart). -->
+    <color name="launch_background">#101614</color>
+</resources>

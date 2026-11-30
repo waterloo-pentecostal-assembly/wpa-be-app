@@ -1,9 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../application/appearance/appearance_cubit.dart';
 import '../../../application/authentication/authentication_cubit.dart';
 import '../../../application/links/links_cubit.dart';
 import '../../../application/profile/profile_cubit.dart';
+import '../../../domain/appearance/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
 import '../../foundation/navigation/app_navigator.dart';
@@ -15,7 +17,7 @@ import '../../foundation/platform/picked_image.dart';
 const kHelpEmailSubject = 'WPA_BE_APP_Help_Request';
 
 /// Profile tab. Expects a [ProfileCubit] above it, plus the app-scope
-/// [AuthenticationCubit] and [LinksCubit].
+/// [AuthenticationCubit], [LinksCubit] and [AppearanceCubit].
 ///
 /// Phone: the profile card above the settings groups. Tablet: the card on
 /// the left, the groups on the right.
@@ -66,6 +68,7 @@ class ProfilePage extends StatelessWidget {
                         onTap: () =>
                             context.navigator.openNotificationSettings(),
                       ),
+                      const AppearanceRow(),
                     ],
                   ),
                   const _OtherSection(),
@@ -185,7 +188,7 @@ class _Photo extends StatelessWidget {
               child: GestureDetector(
                 onTap: state.isUploading ? null : () => _pick(context),
                 child: Container(
-                  color: AppColors.sageDark.withValues(alpha: 0.72),
+                  color: context.colors.sageDark.withValues(alpha: 0.72),
                   width: _diameter,
                   height: 28,
                   alignment: Alignment.center,
@@ -223,6 +226,65 @@ class _LogoutButton extends StatelessWidget {
       label: Text(
         'Logout',
         style: context.text.labelLarge?.copyWith(color: Colors.white),
+      ),
+    );
+  }
+}
+
+/// Light / dark / system theme choice.
+class AppearanceRow extends StatelessWidget {
+  const AppearanceRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select((AppearanceCubit c) => c.state.mode);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconTile(icon: Icons.contrast_rounded, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Appearance', style: context.text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Light, dark, or match your device',
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SegmentedTabs<AppearanceMode>(
+            selected: mode,
+            onChanged: context.read<AppearanceCubit>().setMode,
+            options: const [
+              SegmentOption(
+                value: AppearanceMode.system,
+                label: 'System',
+                icon: Icons.brightness_auto_outlined,
+              ),
+              SegmentOption(
+                value: AppearanceMode.light,
+                label: 'Light',
+                icon: Icons.light_mode_outlined,
+              ),
+              SegmentOption(
+                value: AppearanceMode.dark,
+                label: 'Dark',
+                icon: Icons.dark_mode_outlined,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

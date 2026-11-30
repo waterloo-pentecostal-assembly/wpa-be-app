@@ -45,7 +45,7 @@ class _LoadingStateState extends State<LoadingState>
           width: 9,
           height: 9,
           decoration: BoxDecoration(
-            color: AppColors.sage.withValues(alpha: alpha),
+            color: context.colors.sage.withValues(alpha: alpha),
             shape: BoxShape.circle,
           ),
         ),
@@ -156,19 +156,20 @@ class ErrorState extends StatelessWidget {
       mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 1),
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
           child: Icon(
             Icons.error_outline_rounded,
             size: 18,
-            color: AppColors.error,
+            color: context.colors.error,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Text(
             message,
-            style: context.text.bodyMedium?.copyWith(color: AppColors.inkSoft),
+            style: context.text.bodyMedium
+                ?.copyWith(color: context.colors.inkSoft),
           ),
         ),
       ],

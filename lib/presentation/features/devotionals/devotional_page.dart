@@ -74,7 +74,7 @@ class _Reading extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Eyebrow(devotional.reference, color: AppColors.sage),
+            child: Eyebrow(devotional.reference, color: context.colors.sage),
           ),
         ],
         const SizedBox(height: AppSpacing.lg),

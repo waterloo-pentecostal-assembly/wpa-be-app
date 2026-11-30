@@ -172,15 +172,16 @@ class _GroupDetailsFormSheetState extends State<GroupDetailsFormSheet> {
         AppCard(
           padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
           shadow: false,
-          color: _isPublic ? AppColors.sagePale : AppColors.surface,
-          borderColor: _isPublic ? AppColors.sageLine : AppColors.line,
+          color: _isPublic ? context.colors.sagePale : context.colors.surface,
+          borderColor:
+              _isPublic ? context.colors.sageLine : context.colors.line,
           child: Row(
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: Icon(
                   _isPublic ? Icons.public_rounded : Icons.lock_outline_rounded,
-                  color: AppColors.sage,
+                  color: context.colors.sage,
                   size: 20,
                 ),
               ),
@@ -252,16 +253,17 @@ class _SubmitError extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 18,
-            color: AppColors.error,
+            color: context.colors.error,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
-              style: context.text.bodySmall?.copyWith(color: AppColors.error),
+              style:
+                  context.text.bodySmall?.copyWith(color: context.colors.error),
             ),
           ),
         ],

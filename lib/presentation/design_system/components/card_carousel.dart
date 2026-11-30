@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundation/layout/window_size.dart';
+import '../theme.dart';
 import '../tokens.dart';
 
 /// Swipeable cards that snap into place, with a dot for each position
@@ -247,7 +248,9 @@ class _Dots extends StatelessWidget {
               width: i == current ? 18 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: i == current ? AppColors.sage : AppColors.sageLine,
+                color: i == current
+                    ? context.colors.sage
+                    : context.colors.sageLine,
                 borderRadius: BorderRadius.circular(AppRadii.pill),
               ),
             ),

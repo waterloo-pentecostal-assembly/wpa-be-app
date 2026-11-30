@@ -121,11 +121,11 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const tile = IconTile(
+    final tile = IconTile(
       icon: Icons.menu_book_rounded,
       size: 48,
       color: Colors.white,
-      background: AppColors.sage,
+      background: context.colors.sageFill,
       iconSize: 24,
     );
     return Semantics(
@@ -146,8 +146,8 @@ class _BrandMark extends StatelessWidget {
                         children: [
                           Text(
                             'WPA',
-                            style: context.text.headlineSmall
-                                ?.copyWith(color: AppColors.sage, height: 1),
+                            style: context.text.headlineSmall?.copyWith(
+                                color: context.colors.sage, height: 1),
                           ),
                           const SizedBox(height: 3),
                           Text(

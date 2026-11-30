@@ -12,7 +12,7 @@ The codebase was prepared for this in commits `ce5befa`, `9bc6fa1` and the Phase
 ### May replace
 | What | Notes |
 |---|---|
-| `lib/presentation/design_system/**` | `tokens.dart` (colours, spacing, radii, durations, sizes, asset paths), `theme.dart` (`buildAppTheme()`, `AppTextStyles` `ThemeExtension`, `context.text` / `context.textStyles`), `components/**` (`AppHeader`, `PageHeading`, `SectionHeader`, `PillButton`, `AppCard`, `AppAvatar`, `SettingsRow`, `SwitchRow`, `LoadingState`, `EmptyState`, `ErrorState`, `OverlayFormCard`, …). |
+| `lib/presentation/design_system/**` | `palette.dart` (`AppPalette`: the light and dark colours, `context.colors`), `tokens.dart` (spacing, radii, durations, sizes, asset paths), `theme.dart` (`buildAppTheme(palette)`, `AppTextStyles` `ThemeExtension`, `context.text` / `context.textStyles`), `components/**` (`AppHeader`, `PageHeading`, `SectionHeader`, `PillButton`, `AppCard`, `AppAvatar`, `SettingsRow`, `SwitchRow`, `LoadingState`, `EmptyState`, `ErrorState`, `OverlayFormCard`, …). |
 | `lib/presentation/features/**` | Every screen and feature widget, including the tab shell (`features/shell/app_shell.dart`) and the foreground push banner. |
 | The widget classes referenced in `lib/app/router/screen_registry.dart` | Swap the `child:` of each registry entry. Keep the `BlocProvider`/`create:` lines unless a cubit's constructor changes, and it should not (see §2). |
 | Fonts and assets | `assets/fonts/*`, `assets/images/*`, and the `flutter:` → `fonts:` / `assets:` section of `pubspec.yaml`. Update `AppAssets` in `tokens.dart`. |
@@ -20,7 +20,7 @@ The codebase was prepared for this in commits `ce5befa`, `9bc6fa1` and the Phase
 Changing a screen class also means updating the imports where `lib/app/` references presentation code:
 - `lib/app/router/screen_registry.dart`: every screen, plus `PostCopy`, `UnverifiedUserTile`, `PendingPostTile`.
 - `lib/app/router/app_router.dart`: `RouteScreens._defaultShell` builds `AppShell`.
-- `lib/app/app.dart`: `theme: buildAppTheme()`. (`NewPostCubitFactory`, which it also provides, lives in `application/community_posts/new_post_cubit.dart`.)
+- `lib/app/app.dart`: `theme: buildAppTheme()`, `darkTheme: buildAppTheme(AppPalette.dark)`. (`NewPostCubitFactory`, which it also provides, lives in `application/community_posts/new_post_cubit.dart`.)
 
 ### Must not change
 - `lib/domain`, `lib/application`, `lib/infrastructure`, `lib/services`.
@@ -81,7 +81,7 @@ App (lib/app/app.dart)
 - [ ] **Deep links land correctly.** Every `notificationType` in `deep_links.dart` opens the right screen and params, including the focused comment in thread detail, `tab=mine` on prayer requests and testimonies, and the admin fallback for non-admins. `test/app/deep_links_test.dart` and `app_router_test.dart` cover the routing. Check by hand that each target screen renders correctly when it is the **first** screen pushed over the branch root.
 - [ ] **Layouts are verified at compact, medium and expanded** (for example 390, 700, 1024 and 1366 px wide). Use `context.windowSize` (never cache it), wrap reading-width content in `ContentConstraint`, and use `ResponsiveGrid` / `SliverGridDelegateWithMaxCrossAxisExtent` for grids. Don't size anything as a fraction of `MediaQuery…width`.
 - [ ] **Text scale up to 200% doesn't overflow.** Size from `Theme.textTheme` / tokens. Scale fixed heights that contain text with `MediaQuery.textScalerOf(context).scale(...)`, as the engage carousels and the series day tabs do today. No automated test covers this yet. Consider adding a variant of `screens_test.dart` with `MediaQuery(data: …copyWith(textScaler: TextScaler.linear(2)))`.
-- [ ] Dark mode (optional). Today there is only a light theme: `MaterialApp.router(theme: buildAppTheme())`, with no `darkTheme`.
+- [ ] **Dark mode works.** Users pick System / Light / Dark under Profile → Appearance (`AppearanceCubit`). Take every colour from `context.colors` (`AppPalette`), never a raw `Color(0x…)`, and keep each token's role: `sage` for text and icons, `sageFill` / `errorFill` behind white text, `sageInk` on sage tints, `onHeroSoft` / `onHeroWarm` on hero cards (dark in both themes). `screens_test.dart` pumps every screen in both themes; look at the `dark_*` screenshots too.
 - [ ] `dart format --set-exit-if-changed .`, `flutter analyze` and `flutter test` pass. CI runs all three.
 - [ ] **Look at it.** `flutter test test/presentation/screens_test.dart --dart-define=SCREENSHOTS=true` writes PNGs of every smoke-tested screen (inside the real shell, real fonts) at phone, tablet-portrait and tablet-landscape sizes to `build/screenshots/`.
 
@@ -157,7 +157,7 @@ Before `ce5befa`, styling went through two DI singletons, `TextFactory` (`lib/pr
 | `smallBoldTextStyle` (12 / bold) | `textStyles.verseNumber` | Verse numbers in scripture. |
 | `authenticationButton` (16 / 600 / white) | `textStyles.authButton` | LOGIN / SIGN UP / reset buttons. |
 
-Old colour overrides (`color: Colors.white`, `Colors.black54`, `kDarkGreyColor`, …) are now `copyWith(color: …)` at the call site, using `AppColors` tokens.
+Old colour overrides (`color: Colors.white`, `Colors.black54`, `kDarkGreyColor`, …) are now `copyWith(color: …)` at the call site, using `context.colors` tokens (originally `AppColors`, replaced by `AppPalette` for dark mode).
 
 ### Layout (`LayoutFactory` → tokens)
 | Old value | Current token | Used for |

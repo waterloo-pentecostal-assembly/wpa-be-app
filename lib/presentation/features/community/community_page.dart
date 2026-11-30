@@ -180,7 +180,7 @@ class _GroupsHero extends StatelessWidget {
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Eyebrow('Better together', color: AppColors.sageSoft),
+        Eyebrow('Better together', color: context.colors.onHeroSoft),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Challenge Groups',
@@ -202,8 +202,9 @@ class _GroupsHero extends StatelessWidget {
       children: [
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.surface,
-            foregroundColor: AppColors.sageDark,
+            // White on the hero card in both themes.
+            backgroundColor: Colors.white,
+            foregroundColor: context.colors.sageDark,
           ),
           onPressed: () => showCreateGroupSheet(
             context,
@@ -274,8 +275,8 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = group.members.length;
     return AppCard(
-      color: AppColors.sageDark,
-      borderColor: AppColors.sageDark,
+      color: context.colors.sageDark,
+      borderColor: context.colors.sageDark,
       radius: AppRadii.xl,
       padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () => context.navigator.openChallengeGroup(group.id),
@@ -283,7 +284,7 @@ class GroupCard extends StatelessWidget {
         children: [
           IconTile(
             icon: Icons.emoji_events_outlined,
-            color: AppColors.amberPale,
+            color: context.colors.onHeroWarm,
             background: Colors.white.withValues(alpha: 0.1),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -291,7 +292,7 @@ class GroupCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Eyebrow('Challenge group', color: AppColors.sageSoft),
+                Eyebrow('Challenge group', color: context.colors.onHeroSoft),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   group.name,
@@ -315,7 +316,7 @@ class GroupCard extends StatelessWidget {
                     for (final m in group.members) (m.thumbnailUrl, m.fullName),
                   ],
                   size: 26,
-                  ringColor: AppColors.sageDark,
+                  ringColor: context.colors.sageDark,
                 ),
               ],
             ),
@@ -324,14 +325,14 @@ class GroupCard extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
+            decoration: BoxDecoration(
+              color: context.colors.surface,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.arrow_forward_rounded,
               size: 18,
-              color: AppColors.sage,
+              color: context.colors.sage,
             ),
           ),
         ],
@@ -371,17 +372,17 @@ class InviteCard extends StatelessWidget {
     final count = group.members.length;
     final from = invite?.invitedByName ?? '';
     return AppCard(
-      accent: AppColors.amber,
+      accent: context.colors.amber,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const IconTile(
+              IconTile(
                 icon: Icons.mail_outline_rounded,
                 size: 40,
-                color: AppColors.amberDeep,
-                background: AppColors.amberPale,
+                color: context.colors.amberDeep,
+                background: context.colors.amberPale,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -595,7 +596,7 @@ class PublicGroupCard extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _delete(context),
                   icon: const Icon(Icons.delete_outline_rounded),
-                  color: AppColors.error,
+                  color: context.colors.error,
                 ),
             ],
           ),

@@ -171,13 +171,13 @@ class _PinnedActions extends StatelessWidget {
                   duration: AppDurations.fast,
                   decoration: BoxDecoration(
                     color: collapsed
-                        ? AppColors.paper
-                        : AppColors.paper.withValues(alpha: 0),
+                        ? context.colors.paper
+                        : context.colors.paper.withValues(alpha: 0),
                     border: Border(
                       bottom: BorderSide(
                         color: collapsed
-                            ? AppColors.line
-                            : AppColors.line.withValues(alpha: 0),
+                            ? context.colors.line
+                            : context.colors.line.withValues(alpha: 0),
                       ),
                     ),
                   ),
@@ -264,7 +264,7 @@ class _Hero extends StatelessWidget {
         children: [
           Eyebrow(
             DateFormats.dateRange(series.startDate, series.endDate),
-            color: AppColors.sageSoft,
+            color: context.colors.onHeroSoft,
           ),
           const SizedBox(height: 6),
           Text(
@@ -368,7 +368,7 @@ class _HeroFrame extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.xxl),
-        boxShadow: AppShadows.raised,
+        boxShadow: context.colors.shadowRaised,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadii.xxl),
@@ -377,7 +377,7 @@ class _HeroFrame extends StatelessWidget {
           children: [
             Positioned.fill(
               child: ColoredBox(
-                color: AppColors.sageDark,
+                color: context.colors.sageDark,
                 child: imageUrl.isEmpty ? null : AppNetworkImage(url: imageUrl),
               ),
             ),
@@ -388,10 +388,10 @@ class _HeroFrame extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      AppColors.sageDeep.withValues(alpha: 0.5),
-                      AppColors.sageDeep.withValues(alpha: 0.1),
-                      AppColors.sageDeep.withValues(alpha: 0.35),
-                      AppColors.sageDeep.withValues(alpha: 0.92),
+                      context.colors.sageDeep.withValues(alpha: 0.5),
+                      context.colors.sageDeep.withValues(alpha: 0.1),
+                      context.colors.sageDeep.withValues(alpha: 0.35),
+                      context.colors.sageDeep.withValues(alpha: 0.92),
                     ],
                     stops: const [0, 0.28, 0.5, 1],
                   ),
@@ -423,13 +423,15 @@ class _DiscussionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The filled pill is white over the hero image in both themes.
+    final fg = outlined ? context.colors.ink : context.colors.sageDark;
     return Material(
-      color:
-          outlined ? AppColors.surface : Colors.white.withValues(alpha: 0.92),
+      color: outlined
+          ? context.colors.surface
+          : Colors.white.withValues(alpha: 0.92),
       shape: StadiumBorder(
-        side: outlined
-            ? const BorderSide(color: AppColors.line)
-            : BorderSide.none,
+        side:
+            outlined ? BorderSide(color: context.colors.line) : BorderSide.none,
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -439,13 +441,16 @@ class _DiscussionPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.chat_bubble_outline_rounded,
                 size: 16,
-                color: AppColors.ink,
+                color: fg,
               ),
               const SizedBox(width: 6),
-              Text('Discussion', style: context.text.labelMedium),
+              Text(
+                'Discussion',
+                style: context.text.labelMedium?.copyWith(color: fg),
+              ),
             ],
           ),
         ),

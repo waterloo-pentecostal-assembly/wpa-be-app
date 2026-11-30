@@ -28,19 +28,28 @@ class DayTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, border) = selected
-        ? (AppColors.sage, AppColors.sage)
+        ? (context.colors.sageFill, context.colors.sageFill)
         : switch (status) {
-            DayStatus.completed => (AppColors.dayCompleted, AppColors.sageLine),
-            DayStatus.late => (AppColors.dayLate, const Color(0xffe8d3b6)),
-            DayStatus.neutral => (AppColors.dayNeutral, AppColors.line),
+            DayStatus.completed => (
+                context.colors.dayCompleted,
+                context.colors.sageLine
+              ),
+            DayStatus.late => (
+                context.colors.dayLate,
+                context.colors.amberLine
+              ),
+            DayStatus.neutral => (
+                context.colors.dayNeutral,
+                context.colors.line
+              ),
           };
-    final fg = selected ? Colors.white : AppColors.ink;
-    final soft = selected ? Colors.white : AppColors.inkSoft;
+    final fg = selected ? Colors.white : context.colors.ink;
+    final soft = selected ? Colors.white : context.colors.inkSoft;
     final mark = selected
         ? Colors.white
         : status == DayStatus.late
-            ? AppColors.amberDeep
-            : AppColors.sage;
+            ? context.colors.amberDeep
+            : context.colors.sage;
     return AnimatedContainer(
       duration: AppDurations.fast,
       transform: Matrix4.translationValues(0, selected ? -3 : 0, 0),
@@ -48,7 +57,7 @@ class DayTab extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: border),
-        boxShadow: AppShadows.soft,
+        boxShadow: context.colors.shadowSoft,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: FittedBox(
@@ -83,8 +92,9 @@ class DayTab extends StatelessWidget {
                               width: 6,
                               height: 6,
                               decoration: BoxDecoration(
-                                color:
-                                    selected ? Colors.white : AppColors.amber,
+                                color: selected
+                                    ? Colors.white
+                                    : context.colors.amber,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -106,16 +116,17 @@ class CompletionStatusIcon extends StatelessWidget {
     required this.isCompleted,
     required this.isDraft,
     this.size = 15,
-    this.color = AppColors.sage,
+    this.color,
   });
 
   final bool isCompleted;
   final bool isDraft;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.sage;
     if (isCompleted) {
       return Icon(Icons.done_rounded,
           size: size, color: color, semanticLabel: 'Completed');
@@ -173,8 +184,8 @@ class ContentRow extends StatelessWidget {
                 : 'Tap to begin';
     return AppCard(
       padding: EdgeInsets.zero,
-      color: done ? const Color(0xfff7faf8) : null,
-      borderColor: done ? AppColors.sageLine : null,
+      color: done ? context.colors.sageWash : null,
+      borderColor: done ? context.colors.sageLine : null,
       radius: 18,
       onTap: () => context.navigator.openContent(
         seriesId: seriesId,
@@ -208,11 +219,11 @@ class ContentRow extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               if (isPlaying)
-                const Padding(
-                  padding: EdgeInsets.only(right: 6),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
                   child: Icon(
                     Icons.play_arrow_outlined,
-                    color: AppColors.sage,
+                    color: context.colors.sage,
                     semanticLabel: 'Playing',
                   ),
                 ),
@@ -220,8 +231,8 @@ class ContentRow extends StatelessWidget {
                 Container(
                   width: 27,
                   height: 27,
-                  decoration: const BoxDecoration(
-                    color: AppColors.sage,
+                  decoration: BoxDecoration(
+                    color: context.colors.sageFill,
                     shape: BoxShape.circle,
                   ),
                   child: const CompletionStatusIcon(
@@ -238,9 +249,9 @@ class ContentRow extends StatelessWidget {
                   size: 18,
                 )
               else
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
-                  color: AppColors.inkFaint,
+                  color: context.colors.inkFaint,
                 ),
             ],
           ),
@@ -270,10 +281,10 @@ class DayCompletionNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: complete ? AppColors.sagePale : null,
+        color: complete ? context.colors.sagePale : null,
         borderRadius: BorderRadius.circular(AppRadii.lg),
         border: Border.all(
-          color: complete ? AppColors.sageLine : AppColors.inputLine,
+          color: complete ? context.colors.sageLine : context.colors.inputLine,
         ),
       ),
       child: Row(
@@ -281,7 +292,8 @@ class DayCompletionNote extends StatelessWidget {
           IconTile(
             icon: complete ? Icons.done_rounded : Icons.auto_awesome_outlined,
             size: 36,
-            background: complete ? AppColors.surface : AppColors.sagePale,
+            background:
+                complete ? context.colors.surface : context.colors.sagePale,
           ),
           const SizedBox(width: 12),
           Expanded(

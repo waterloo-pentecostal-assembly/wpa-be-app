@@ -158,7 +158,7 @@ class _BibleVersionPickerState extends State<BibleVersionPicker> {
               AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.xs),
           child: Eyebrow(
             language.isEmpty ? 'Other' : language,
-            color: AppColors.inkSoft,
+            color: context.colors.inkSoft,
           ),
         ));
       }
@@ -199,7 +199,7 @@ class _VersionTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: Material(
-        color: isSelected ? AppColors.sagePale : Colors.transparent,
+        color: isSelected ? context.colors.sagePale : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadii.md),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.md),
@@ -215,10 +215,14 @@ class _VersionTile extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.sage : AppColors.surface,
+                      color: isSelected
+                          ? context.colors.sageFill
+                          : context.colors.surface,
                       borderRadius: BorderRadius.circular(AppRadii.sm),
                       border: Border.all(
-                        color: isSelected ? AppColors.sage : AppColors.line,
+                        color: isSelected
+                            ? context.colors.sageFill
+                            : context.colors.line,
                       ),
                     ),
                     child: Text(
@@ -227,7 +231,7 @@ class _VersionTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.text.labelMedium?.copyWith(
-                        color: isSelected ? Colors.white : AppColors.sage,
+                        color: isSelected ? Colors.white : context.colors.sage,
                       ),
                     ),
                   ),
@@ -251,9 +255,9 @@ class _VersionTile extends StatelessWidget {
                   ),
                   if (isSelected) ...[
                     const SizedBox(width: AppSpacing.sm),
-                    const Icon(
+                    Icon(
                       Icons.check_rounded,
-                      color: AppColors.sage,
+                      color: context.colors.sage,
                       size: 20,
                     ),
                   ],

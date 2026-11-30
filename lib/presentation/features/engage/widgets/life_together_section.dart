@@ -78,8 +78,9 @@ class PostsPreview<T extends CommunityPost> extends StatelessWidget {
               IconTile(
                 iconWidget: postKindIcon(copy),
                 size: 40,
-                color: prayer ? AppColors.sage : AppColors.amberDeep,
-                background: prayer ? AppColors.sagePale : AppColors.amberPale,
+                color: prayer ? context.colors.sage : context.colors.amberDeep,
+                background:
+                    prayer ? context.colors.sagePale : context.colors.amberPale,
               ),
               const SizedBox(width: 12),
             ],

@@ -227,7 +227,7 @@ class _GroupMenu extends StatelessWidget {
     _GroupAction value,
     IconData icon,
     String label, {
-    Color color = AppColors.ink,
+    Color? color,
   }) =>
       PopupMenuItem(
         value: value,
@@ -248,8 +248,8 @@ class _GroupMenu extends StatelessWidget {
       icon: const Icon(Icons.more_horiz_rounded, size: 20),
       style: IconButton.styleFrom(
         fixedSize: const Size.square(AppSizes.headerButton),
-        backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.line),
+        backgroundColor: context.colors.surface,
+        side: BorderSide(color: context.colors.line),
         shape: const CircleBorder(),
       ),
       enabled: !state.isBusy,
@@ -276,7 +276,7 @@ class _GroupMenu extends StatelessWidget {
             _GroupAction.delete,
             Icons.delete_outline_rounded,
             'Delete group',
-            color: AppColors.error,
+            color: context.colors.error,
           ),
       ],
     );
@@ -303,7 +303,7 @@ class _GroupHero extends StatelessWidget {
           const GroupBadge(),
           const SizedBox(height: AppSpacing.md),
           if (target != null) ...[
-            const Eyebrow('This series', color: AppColors.sageSoft),
+            Eyebrow('This series', color: context.colors.onHeroSoft),
             const SizedBox(height: AppSpacing.xs),
             Text(
               target.seriesTitle,
@@ -553,7 +553,7 @@ class MemberProgressTile extends StatelessWidget {
   }) {
     final member = row.member;
     return Container(
-      color: row.isMe ? AppColors.sagePale : null,
+      color: row.isMe ? context.colors.sagePale : null,
       padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
       child: Row(
         children: [
@@ -564,7 +564,7 @@ class MemberProgressTile extends StatelessWidget {
                 '$rank',
                 textAlign: TextAlign.center,
                 style: context.text.labelMedium?.copyWith(
-                  color: AppColors.inkFaint,
+                  color: context.colors.inkFaint,
                 ),
               ),
             ),
@@ -599,14 +599,15 @@ class MemberProgressTile extends StatelessWidget {
                     child: GroupProgressBar(
                       progress: row.progress,
                       target: target?.expectedProgress,
-                      color: behind ? AppColors.amber : AppColors.sage,
+                      color:
+                          behind ? context.colors.amber : context.colors.sage,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
                     _status,
                     style: context.text.bodySmall?.copyWith(
-                      color: behind ? AppColors.amberDeep : null,
+                      color: behind ? context.colors.amberDeep : null,
                     ),
                   ),
                 ],
@@ -639,9 +640,9 @@ class _NudgeButton extends StatelessWidget {
     if (row.wasNudged) {
       return Semantics(
         label: 'Nudged ${row.member.firstName}',
-        child: const SizedBox.square(
+        child: SizedBox.square(
           dimension: 44,
-          child: Icon(Icons.check_circle, color: AppColors.sage),
+          child: Icon(Icons.check_circle, color: context.colors.sage),
         ),
       );
     }
@@ -680,14 +681,14 @@ class _NudgeNote extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.inputLine),
+        border: Border.all(color: context.colors.inputLine),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.favorite_border_rounded,
             size: 18,
-            color: AppColors.sage,
+            color: context.colors.sage,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -732,10 +733,10 @@ class _InviteeTile extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(
+          Icon(
             Icons.schedule_rounded,
             size: 18,
-            color: AppColors.inkFaint,
+            color: context.colors.inkFaint,
           ),
         ],
       ),
@@ -752,13 +753,13 @@ class _OwnerBadge extends StatelessWidget {
       margin: const EdgeInsets.only(left: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.amberPale,
+        color: context.colors.amberPale,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
       child: Text(
         'Owner',
         style: context.text.labelSmall?.copyWith(
-          color: AppColors.amberDeep,
+          color: context.colors.amberDeep,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -801,7 +802,7 @@ class _MemberMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<_MemberAction>(
       tooltip: 'Options for ${row.member.firstName}',
-      icon: const Icon(Icons.more_vert_rounded, color: AppColors.inkSoft),
+      icon: Icon(Icons.more_vert_rounded, color: context.colors.inkSoft),
       onSelected: (action) => switch (action) {
         _MemberAction.makeOwner => _makeOwner(context),
         _MemberAction.remove => _remove(context),
@@ -813,11 +814,11 @@ class _MemberMenu extends StatelessWidget {
             child: Text('Make owner'),
           ),
         if (row.canRemove)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _MemberAction.remove,
             child: Text(
               'Remove from group',
-              style: TextStyle(color: AppColors.error),
+              style: TextStyle(color: context.colors.error),
             ),
           ),
       ],
@@ -890,7 +891,7 @@ class _ChooseNextOwnerSheetState extends State<ChooseNextOwnerSheet> {
                   final selected = _selected == member.userId;
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                    tileColor: selected ? AppColors.sagePale : null,
+                    tileColor: selected ? context.colors.sagePale : null,
                     leading: AppAvatar(
                       imageUrl: member.thumbnailUrl,
                       name: member.fullName,
@@ -901,7 +902,9 @@ class _ChooseNextOwnerSheetState extends State<ChooseNextOwnerSheet> {
                       selected
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
-                      color: selected ? AppColors.sage : AppColors.inkFaint,
+                      color: selected
+                          ? context.colors.sage
+                          : context.colors.inkFaint,
                     ),
                     selected: selected,
                     onTap: () => setState(() => _selected = member.userId),
@@ -921,9 +924,9 @@ class _ChooseNextOwnerSheetState extends State<ChooseNextOwnerSheet> {
               const SizedBox(width: AppSpacing.sm),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.error,
+                  backgroundColor: context.colors.error,
                   disabledBackgroundColor:
-                      AppColors.error.withValues(alpha: 0.3),
+                      context.colors.error.withValues(alpha: 0.3),
                 ),
                 onPressed: _selected == null
                     ? null

@@ -87,11 +87,11 @@ class _VerseNotesList extends StatelessWidget {
               onTap: () => showNoteEditor(context, savedVerse: note),
               child: Row(
                 children: [
-                  const IconTile(
+                  IconTile(
                     icon: Icons.notes_rounded,
                     size: 38,
-                    color: AppColors.amberDeep,
-                    background: AppColors.amberPale,
+                    color: context.colors.amberDeep,
+                    background: context.colors.amberPale,
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -109,9 +109,9 @@ class _VerseNotesList extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: AppColors.inkFaint,
+                    color: context.colors.inkFaint,
                   ),
                 ],
               ),

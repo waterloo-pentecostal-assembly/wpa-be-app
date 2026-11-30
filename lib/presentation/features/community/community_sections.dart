@@ -38,10 +38,10 @@ class CommunitySectionSwitcher extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: AppColors.line),
-        boxShadow: AppShadows.soft,
+        border: Border.all(color: context.colors.line),
+        boxShadow: context.colors.shadowSoft,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -85,14 +85,14 @@ class _Option extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.inkSoft;
+    final fg = selected ? Colors.white : context.colors.inkSoft;
     return Semantics(
       selected: selected,
       button: true,
       child: Padding(
         padding: const EdgeInsets.all(2),
         child: Material(
-          color: selected ? AppColors.sage : Colors.transparent,
+          color: selected ? context.colors.sageFill : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadii.md),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadii.md),

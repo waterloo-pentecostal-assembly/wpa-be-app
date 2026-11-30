@@ -135,13 +135,13 @@ class _DevotionalsHero extends StatelessWidget {
     final badge = IconTile(
       icon: kDevotionalIcon,
       size: 60,
-      color: AppColors.amber,
+      color: context.colors.amber,
       background: Colors.white.withValues(alpha: 0.08),
     );
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Eyebrow('Written by your community', color: AppColors.sageSoft),
+        Eyebrow('Written by your community', color: context.colors.onHeroSoft),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Devotionals for the journey',

@@ -107,11 +107,12 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
               Container(
                 margin: const EdgeInsets.only(top: AppSpacing.md),
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                decoration: const BoxDecoration(
-                  color: AppColors.sagePale,
-                  borderRadius: BorderRadius.all(Radius.circular(AppRadii.md)),
+                decoration: BoxDecoration(
+                  color: context.colors.sagePale,
+                  borderRadius:
+                      const BorderRadius.all(Radius.circular(AppRadii.md)),
                   border: Border(
-                    left: BorderSide(color: AppColors.sage, width: 3),
+                    left: BorderSide(color: context.colors.sage, width: 3),
                   ),
                 ),
                 child: Text(
@@ -121,7 +122,7 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
                   style: context.textStyles.reading.copyWith(
                     fontSize: 16,
                     height: 1.45,
-                    color: AppColors.inkSoft,
+                    color: context.colors.inkSoft,
                   ),
                 ),
               ),
@@ -143,13 +144,13 @@ class _NoteEditorSheetState extends State<NoteEditorSheet> {
                     tooltip: 'Delete note',
                     onPressed: _busy ? null : _delete,
                     icon: const Icon(Icons.delete_outline_rounded),
-                    color: AppColors.error,
+                    color: context.colors.error,
                   ),
                 const Spacer(),
                 TextButton(
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.inkSoft,
+                    foregroundColor: context.colors.inkSoft,
                   ),
                   child: const Text('Cancel'),
                 ),

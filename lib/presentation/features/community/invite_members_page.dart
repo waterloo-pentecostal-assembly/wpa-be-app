@@ -108,7 +108,8 @@ class InviteMembersPage extends StatelessWidget {
                   Icon(
                     full ? Icons.block_rounded : Icons.event_seat_outlined,
                     size: 16,
-                    color: full ? AppColors.amberDeep : AppColors.sage,
+                    color:
+                        full ? context.colors.amberDeep : context.colors.sage,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
@@ -137,10 +138,10 @@ class InviteMembersPage extends StatelessWidget {
                           size: 24,
                         ),
                         label: Text(user.fullName),
-                        backgroundColor: AppColors.sagePale,
-                        side: const BorderSide(color: AppColors.sageLine),
+                        backgroundColor: context.colors.sagePale,
+                        side: BorderSide(color: context.colors.sageLine),
                         labelStyle: context.text.labelMedium
-                            ?.copyWith(color: AppColors.sageDark),
+                            ?.copyWith(color: context.colors.sageInk),
                         onDeleted: () => cubit.toggle(user),
                         deleteButtonTooltipMessage: 'Remove ${user.fullName}',
                       ),
@@ -225,8 +226,9 @@ class CandidateTile extends StatelessWidget {
       onChanged: selectable
           ? (_) => context.read<InviteMembersCubit>().toggle(user)
           : null,
-      tileColor:
-          status == InviteCandidateStatus.selected ? AppColors.sagePale : null,
+      tileColor: status == InviteCandidateStatus.selected
+          ? context.colors.sagePale
+          : null,
       secondary: AppAvatar(
         imageUrl: user.thumbnailUrl,
         name: user.fullName,

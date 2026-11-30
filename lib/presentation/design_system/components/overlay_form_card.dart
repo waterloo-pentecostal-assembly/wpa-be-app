@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundation/layout/window_size.dart';
+import '../theme.dart';
 import '../tokens.dart';
 
 /// Floating form card over a soft scrim; tapping outside calls [onDismiss].
@@ -56,7 +57,7 @@ class _OverlayFormCardState extends State<OverlayFormCard>
               child: GestureDetector(
                 onTap: widget.onDismiss,
                 child: ColoredBox(
-                  color: AppColors.ink.withValues(alpha: 0.28),
+                  color: context.colors.ink.withValues(alpha: 0.28),
                 ),
               ),
             ),
@@ -72,8 +73,8 @@ class _OverlayFormCardState extends State<OverlayFormCard>
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadii.xxl),
-                        color: AppColors.paper,
-                        boxShadow: AppShadows.raised,
+                        color: context.colors.paper,
+                        boxShadow: context.colors.shadowRaised,
                       ),
                       child: ListView(
                         shrinkWrap: true,

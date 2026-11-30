@@ -5,13 +5,31 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppToast {
   static const _duration = Duration(seconds: 3);
 
-  static void error(BuildContext context, String message) =>
-      _show(context, message, const Color(0xffb3402f));
+  /// Colours come from the theme, so toasts follow light / dark mode: the
+  /// error colours of the [ColorScheme], and the [SnackBarThemeData] for
+  /// info.
+  static void error(BuildContext context, String message) {
+    final scheme = Theme.of(context).colorScheme;
+    _show(context, message, scheme.error, scheme.onError);
+  }
 
-  static void info(BuildContext context, String message) =>
-      _show(context, message, const Color(0xff1b3b33));
+  static void info(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    _show(
+      context,
+      message,
+      theme.snackBarTheme.backgroundColor ?? theme.colorScheme.inverseSurface,
+      theme.snackBarTheme.contentTextStyle?.color ??
+          theme.colorScheme.onInverseSurface,
+    );
+  }
 
-  static void _show(BuildContext context, String message, Color color) {
+  static void _show(
+    BuildContext context,
+    String message,
+    Color color,
+    Color textColor,
+  ) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     late final OverlayEntry entry;
@@ -45,7 +63,7 @@ abstract final class AppToast {
                   style: Theme.of(context)
                       .textTheme
                       .labelLarge
-                      ?.copyWith(color: Colors.white),
+                      ?.copyWith(color: textColor),
                 ),
               ),
             ),

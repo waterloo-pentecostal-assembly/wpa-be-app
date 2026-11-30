@@ -1,15 +1,16 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
 import '../tokens.dart';
 
 /// Colour pairs (background, foreground) for initials avatars.
-const _tones = [
-  (AppColors.sageSoft, AppColors.sage),
-  (AppColors.amberPale, AppColors.amberDeep),
-  (AppColors.lavender, AppColors.lavenderDeep),
-  (AppColors.mist, AppColors.mistDeep),
-];
+List<(Color, Color)> _tones(AppPalette c) => [
+      (c.sageSoft, c.sage),
+      (c.amberPale, c.amberDeep),
+      (c.lavender, c.lavenderDeep),
+      (c.mist, c.mistDeep),
+    ];
 
 /// Up to two initials from a display name ("Ada Lovelace" -> "AL").
 String initialsOf(String name) {
@@ -43,7 +44,7 @@ class AppAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = imageUrl;
-    final fallback = _fallback();
+    final fallback = _fallback(context);
     final avatar = ClipOval(
       child: SizedBox(
         height: size,
@@ -69,12 +70,13 @@ class AppAvatar extends StatelessWidget {
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     final initials = initialsOf(name ?? '');
     if (initials.isEmpty) {
       return Image.asset(AppAssets.profilePlaceholder, fit: BoxFit.cover);
     }
-    final (bg, fg) = _tones[name!.hashCode.abs() % _tones.length];
+    final tones = _tones(context.colors);
+    final (bg, fg) = tones[name!.hashCode.abs() % tones.length];
     return ColoredBox(
       color: bg,
       child: Center(
@@ -101,7 +103,7 @@ class FacePile extends StatelessWidget {
     required this.people,
     this.size = 30,
     this.max = 4,
-    this.ringColor = AppColors.surface,
+    this.ringColor,
     this.overflowCount,
   });
 
@@ -109,7 +111,9 @@ class FacePile extends StatelessWidget {
   final List<(String?, String?)> people;
   final double size;
   final int max;
-  final Color ringColor;
+
+  /// Ring around each face; defaults to [AppPalette.surface].
+  final Color? ringColor;
 
   /// Shown as `+N` after the faces. Defaults to the people not shown.
   final int? overflowCount;
@@ -122,6 +126,7 @@ class FacePile extends StatelessWidget {
     final count = shown.length + (rest > 0 ? 1 : 0);
     if (count == 0) return const SizedBox.shrink();
     final outer = size + 4;
+    final ring = ringColor ?? context.colors.surface;
     return SizedBox(
       height: outer,
       width: outer + step * (count - 1),
@@ -134,7 +139,7 @@ class FacePile extends StatelessWidget {
                 imageUrl: shown[i].$1,
                 name: shown[i].$2,
                 size: size,
-                borderColor: ringColor,
+                borderColor: ring,
               ),
             ),
           if (rest > 0)
@@ -146,8 +151,8 @@ class FacePile extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.sagePale,
-                  border: Border.all(color: ringColor, width: 2),
+                  color: context.colors.sagePale,
+                  border: Border.all(color: ring, width: 2),
                 ),
                 child: Text(
                   '+$rest',
@@ -156,7 +161,7 @@ class FacePile extends StatelessWidget {
                     fontFamily: 'DM Sans',
                     fontWeight: FontWeight.w700,
                     fontSize: size * 0.3,
-                    color: AppColors.sage,
+                    color: context.colors.sage,
                   ),
                 ),
               ),
@@ -187,11 +192,11 @@ class AppNetworkImage extends StatelessWidget {
     Widget placeholder(BuildContext _, String __) => Container(
           height: height,
           width: width,
-          color: AppColors.placeholder,
+          color: context.colors.placeholder,
           alignment: Alignment.center,
-          child: const Icon(
+          child: Icon(
             Icons.menu_book_outlined,
-            color: AppColors.inkFaint,
+            color: context.colors.inkFaint,
           ),
         );
     if (url.isEmpty) return placeholder(context, url);

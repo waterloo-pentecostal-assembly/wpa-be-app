@@ -96,7 +96,7 @@ class _Filters extends StatelessWidget {
                         labelStyle: context.text.labelMedium?.copyWith(
                           color: filter == selected
                               ? Colors.white
-                              : AppColors.inkSoft,
+                              : context.colors.inkSoft,
                         ),
                         selected: filter == selected,
                         onSelected: (_) =>
@@ -107,10 +107,10 @@ class _Filters extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_outline_rounded,
                       size: 14,
-                      color: AppColors.inkFaint,
+                      color: context.colors.inkFaint,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
@@ -228,7 +228,7 @@ class _SavedFrom extends StatelessWidget {
     if (text.isEmpty) return const SizedBox.shrink();
     return Text(
       text,
-      style: context.text.labelMedium?.copyWith(color: AppColors.sage),
+      style: context.text.labelMedium?.copyWith(color: context.colors.sage),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -299,18 +299,18 @@ class _NoteBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.amberPale,
+        color: context.colors.amberPale,
         borderRadius: BorderRadius.circular(AppRadii.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
             child: Icon(
               Icons.edit_note_rounded,
               size: 18,
-              color: AppColors.amberDeep,
+              color: context.colors.amberDeep,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -319,7 +319,7 @@ class _NoteBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (labelled) ...[
-                  const Eyebrow('Your note', color: AppColors.amberDeep),
+                  Eyebrow('Your note', color: context.colors.amberDeep),
                   const SizedBox(height: 4),
                 ],
                 Text(
@@ -439,9 +439,9 @@ class _SavedVerseDetails extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.colors.surface,
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            border: Border.all(color: AppColors.line),
+            border: Border.all(color: context.colors.line),
           ),
           child: _SavedVerseText(savedVerseId: v.id),
         ),
@@ -475,7 +475,7 @@ class _SavedVerseDetails extends StatelessWidget {
               icon: const Icon(Icons.delete_outline, size: 18),
               label: const Text('Remove'),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.error,
+                foregroundColor: context.colors.error,
                 minimumSize: const Size(0, 46),
               ),
             ),
@@ -518,7 +518,7 @@ class _VersionButton extends StatelessWidget {
     return TextButton.icon(
       onPressed: () => _pick(context),
       style: TextButton.styleFrom(
-        backgroundColor: AppColors.sagePale,
+        backgroundColor: context.colors.sagePale,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         minimumSize: const Size(0, 36),
       ),

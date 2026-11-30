@@ -34,7 +34,7 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
   - Back is `Navigator.maybePop(context)`. `AppHeader` does this by default.
   - Tapped notifications use `router.go` through `NotificationOpener` (see [deep links](#deep-link--screen-map)).
 - **App-scope state:** created in `_AppState` (`lib/app/app.dart`) and provided above the router.
-  - Blocs: `AuthenticationCubit`, which calls `checkAuthentication()` at start; `AudioPlayerCubit`; `LinksCubit`, which calls `load()` at start; `NotificationsCubit`.
+  - Blocs: `AuthenticationCubit`, which calls `checkAuthentication()` at start; `AudioPlayerCubit`; `AppearanceCubit` (light / dark / system, mapped to `MaterialApp.themeMode`); `LinksCubit`, which calls `load()` at start; `NotificationsCubit`.
   - Repository providers: `AppNavigator` and `NewPostCubitFactory`.
   - Fixed (B2/B3): Firebase, App Check, DI and FCM are initialised in `bootstrap()` before `runApp`. There is no in-app loader before the splash any more.
 - **State conventions:**
@@ -93,7 +93,7 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
   - `isSubmitting` → `Scaffold(LoadingState)`. The whole form is replaced.
   - otherwise `AuthLayout`: a white scrollable page, content centred with max width 520:
     - logo (`AppAssets.logo`, height 200, 60 px vertical padding)
-    - `errorMessage` in `AppColors.error` (an empty string leaves a blank line)
+    - `errorMessage` in `context.colors.error` (an empty string leaves a blank line)
     - a fields card with `Email Address` (email keyboard) and `Password` (obscured). Each field shows its cubit error as `errorText`.
     - right-aligned `Forgot Password?` (muted style)
     - full-width gradient button `LOGIN`: `wpaBlue` → `wpaBlue@70%`, `grey.shade400` when disabled
@@ -324,7 +324,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
       - white back `IconButton` (tooltip `Back`)
       - right-aligned white pill `Discussion` (`labelLarge`)
     - **Day tabs** (`DayTab`): a scrollable `TabBar` with no indicator and one tab per `seriesContentSnippet`.
-      - Each tab is a box, 70 wide × 108 high (height scaled by text scale), radius 10, coloured by `DayStatus`: completed → `AppColors.dayCompleted` (green@25%), late → `dayLate` (amber@25%), neutral → `dayNeutral` (`grey.shade100`).
+      - Each tab is a box, 70 wide × 108 high (height scaled by text scale), radius 10, coloured by `DayStatus`: completed → `context.colors.dayCompleted` (green@25%), late → `dayLate` (amber@25%), neutral → `dayNeutral` (`grey.shade100`).
       - Inside the box, in order:
         - `•` if today
         - month `JAN…DEC` (`labelLarge`)
@@ -384,7 +384,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - success → a `ListView` (horizontal padding 25, each item in a `ContentConstraint`) with the [body widgets](#content-body-catalogue) in order, then the `CompletionButton`. While verses are selected, the `VerseActionBar` is the scaffold's bottom bar (see [scripture reader](#scripture-reader)):
     - `isComplete == null` → nothing
     - `false` → grey `check_circle` (60, black87@50%, `lightGreenAccent` splash), semantics `Mark as complete`
-    - `true` → green `check_circle` (`AppColors.success@80%`), semantics `Mark as incomplete`
+    - `true` → green `check_circle` (`context.colors.success@80%`), semantics `Mark as incomplete`
 - **User actions → methods:**
   - grey check → `complete()`:
     - for content with at least one question body (`SeriesContent.isResponsePossible`):
@@ -448,7 +448,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - white card: margin 16, padding 16, radius 16, shadow `grey.shade400` blur 18, top-aligned, max width 720
   - contents:
     - an autofocused multiline `TextField`: hint `Prayer Request` / `Testimony`, input style, hint colour `grey.shade300`. It stops at 500 characters (`maxLength` = `PostCopy.maxBodyLength`; pasted text is cut there) and shows `n/500` under it from 400 (`nearLimitCounter(within: 100)`, `design_system/components/input_counter.dart`)
-    - `bodyError` in 12 pt `AppColors.error@80%`
+    - `bodyError` in 12 pt `context.colors.error@80%`
     - `RoundCheckbox` (18 px; `wpaBlue@65%` with a white check when on) + `Anonymous`
     - `CANCEL` (secondary grey pill) and `POST` (primary pill, `wpaBlue@75%`; @25% when disabled)
 - **User actions → methods:**
@@ -690,7 +690,7 @@ A section of the [Community](#community) tab. One generic widget, `PostsSection<
 - The kind icon (`postKindIcon(copy)`, `post_card.dart`) is drawn praying hands for prayer requests and raised (praise) hands for testimonies (`PrayingHandsIcon` / `PraiseHandsIcon`, `design_system/components/hand_icons.dart`; Material Icons has neither). It shows on the kind badge (14 px), the `PRAY` / `AMEN` button and the reaction line, the new post form, the empty states, the Community switcher, the home headings and the admin queue tiles.
 - Trailing widget:
   - **All tab:** `ReactButton`: `PRAY` (`cardGrey` pill) → `...` (black87) while the id is in `reactingIds` → `PRAYED!` (black54, not tappable) once `hasReacted`. The PRAY button also appears on your own posts.
-  - **My open / My answered tabs:** `ReactionIndicator`: `Pending` (`AppColors.warning@80%`) if not approved, otherwise `Prayed by N other(s)` (`Prayed by 1 other` / `Prayed by 3 others`).
+  - **My open / My answered tabs:** `ReactionIndicator`: `Pending` (`context.colors.warning@80%`) if not approved, otherwise `Prayed by N other(s)` (`Prayed by 1 other` / `Prayed by 3 others`).
 - Menu (`PopupMenuButton`):
   - mine → `DELETE` (`Icons.delete`), plus `PRAYER ANSWERED` (`Icons.check`) if not closed
   - others → `REPORT AS INAPPROPRIATE` (`Icons.error`)
@@ -783,7 +783,7 @@ A section of the [Community](#community) tab: reflections written by people in t
     - `uploadedImage` (`ImageData` picked in this session)
     - `errorMessage`, `errorId`
     - getter `isUploading`
-  - App scope: `AuthenticationCubit` (`signOut`, `initiateDelete`) and `LinksCubit` (`links`).
+  - App scope: `AuthenticationCubit` (`signOut`, `initiateDelete`), `LinksCubit` (`links`) and `AppearanceCubit` (`mode`, `setMode`).
 - **States → what is shown:** a `ListView` with `PageHeading` `Profile`, then a `ContentConstraint` column with 16 px side padding:
   - Photo (only when `user != null`):
     - a circle with diameter `min(150, shortestSide / 2)`
@@ -792,7 +792,7 @@ A section of the [Community](#community) tab: reflections written by people in t
   - full name (`titleSmall`)
   - `Logout` (red `bodyMedium` text button)
   - `BIBLE` + divider, then the `My Notes & Saved Verses` row (chevron)
-  - `SETTINGS` + divider, then the `Notification Settings` row (chevron)
+  - `SETTINGS` + divider, then the `Notification Settings` row (chevron) and the `Appearance` row (`Light, dark, or match your device`) with a `SegmentedTabs` of `System` / `Light` / `Dark`
   - `OTHER` + divider, then rows: `Privacy Policy`, `Terms of Use`, `Help`, `Report a Problem` (chevron), `Delete my Account` (`Icons.delete` instead of a chevron)
   - `Version <AppInfo.version>` (`bodyMedium`)
   - Change: the Other section is now **always** shown. It used to wait for links to load. A links load error (`LinksState.errorMessage`, fallback copy `An unknown error occured`) is not displayed.
@@ -801,6 +801,7 @@ A section of the [Community](#community) tab: reflections written by people in t
   - `Logout` → `AuthenticationCubit.signOut()`; the router redirects to `/sign-in`
   - `My Notes & Saved Verses` → `openBibleNotes()`, which pushes `/profile/bible-notes`
   - `Notification Settings` → `openNotificationSettings()`, which pushes `/profile/notification-settings`
+  - `System` / `Light` / `Dark` → `AppearanceCubit.setMode(AppearanceMode.system / light / dark)`; the whole app switches theme at once and the choice is saved on the device
   - `Privacy Policy` / `Terms of Use` → `openExternal(links.privacyPolicyLink / links.termsOfUseLink)`
   - `Help` → a `mailto:` link to `links.helpEmail` with subject `WPA_BE_APP_Help_Request`
   - `Report a Problem` → `openReportProblem()`, which pushes `/profile/report-problem` (it used to be a `mailto:` link to `links.reportEmail`; that link is no longer used)
@@ -952,8 +953,8 @@ One generic screen, `AdminQueuePage<T, C extends AdminQueueCubit<T>>` (`features
   - `VIEW` → dismiss, then `context.navigator.openNotification(data)` (see the [deep-link map](#deep-link--screen-map))
 
 ### Toasts
-- **API:** `AppToast.info(context, msg)` (`sageDark`) and `AppToast.error(context, msg)` (`AppColors.error`).
-- **Visual:** a rounded card (radius 14, max width 480, soft shadow) with white `labelLarge` text, inserted into the **root** overlay. It sits 96 px + bottom safe area from the bottom (above the navigation bar), lasts 3 s, and ignores pointer events.
+- **API:** `AppToast.info(context, msg)` (the snackbar colours: `sageDark` with white text) and `AppToast.error(context, msg)` (`colorScheme.error` with `onError` text). Both follow light / dark mode.
+- **Visual:** a rounded card (radius 14, max width 480, soft shadow) with `labelLarge` text, inserted into the **root** overlay. It sits 96 px + bottom safe area from the bottom (above the navigation bar), lasts 3 s, and ignores pointer events.
 - **Messages in use:**
   - `Error opening page` (any external link or `mailto`, the Give card)
   - post forms: `Prayer Request Submitted`, `Testimony Submitted` (info); `Unable to add prayer request.`, `Unable to add testimony.`
@@ -1190,9 +1191,11 @@ Still present and relevant to a UI rebuild:
 ## Appendix — Styles (theme roles and tokens)
 
 The November 2026 redesign follows the Figma file *Modernize Bible Engagement App* (export in `references/`): a "sage & paper" palette, **DM Sans** for UI text and **Newsreader** (serif) for display, headings and scripture. Both fonts are bundled under `assets/fonts/` (SIL OFL 1.1). Styles come from:
-- **`Theme.of(context).textTheme`**, also available as `context.text`. Defined in `lib/presentation/design_system/theme.dart` (Material 3, seeded from `AppColors.sage`; sizes respect the user's text scale).
-- **`AppTextStyles`**, a `ThemeExtension` available as `context.textStyles`: `input`, `muted`, `link`, `hint`, `verseNumber`, `authButton`, `eyebrow` (upper-case tracked sage label), `reading` (scripture), `quote` (post bodies), `stat` (big serif numbers), `buttonSmall`. `AppTextStyles.of` falls back to the defaults when the ambient theme has no extension.
-- **Tokens** in `lib/presentation/design_system/tokens.dart`: `AppColors` (`ink`, `inkSoft`, `inkFaint`, `paper`, `surface`, `sage`, `sageDark`, `sageSoft`, `sagePale`, `amber`, `amberPale`, `line`, …), `AppShadows` (`soft`, `raised`), `AppSpacing` (incl. page gutters 20 / 32 / 40 and `columnGap`), `AppRadii`, `AppDurations`, `AppSizes`, `AppAssets`.
+- **Colours** in `lib/presentation/design_system/palette.dart`: `AppPalette`, a `ThemeExtension` available as `context.colors`, with a `light` and a `dark` instance (`ink`, `inkSoft`, `inkFaint`, `paper`, `surface`, `sage`, `sageFill`, `sageInk`, `sageDark`, `sageSoft`, `sagePale`, `amber`, `amberPale`, `onHeroSoft`, `line`, `error`, `errorFill`, …, and the shadows `shadowSoft` / `shadowRaised`). Each field's doc comment gives its role. **To change the light colour theme, edit `AppPalette.light`**, then run `test/presentation/palette_test.dart` (contrast checks). Widgets never use raw `Color(0x…)` values.
+- **Light / dark mode:** `MaterialApp.router(theme: buildAppTheme(), darkTheme: buildAppTheme(AppPalette.dark), themeMode: …)`, driven by the app-scope `AppearanceCubit` (Profile → Appearance; System by default). The choice is stored on the device (`AppearanceSettingsStore`, shared preferences) and read in `bootstrap` before the first frame. The native launch screens (before Flutter starts) follow the **device** setting and use the page colour, `paper`: `android/app/src/main/res/values{,-night}/colors.xml` (`launch_background`; `values{,-night}-v31/styles.xml` set the Android 12+ splash background) and `ios/Runner/Assets.xcassets/LaunchBackground.colorset` (used by `LaunchScreen.storyboard`). `palette_test.dart` checks they match the palette.
+- **`Theme.of(context).textTheme`**, also available as `context.text`. Defined in `lib/presentation/design_system/theme.dart` (Material 3, built from an `AppPalette` and seeded from its `sage`; sizes respect the user's text scale).
+- **`AppTextStyles`**, a `ThemeExtension` available as `context.textStyles`: `input`, `muted`, `link`, `hint`, `verseNumber`, `authButton`, `eyebrow` (upper-case tracked sage label), `reading` (scripture), `quote` (post bodies), `stat` (big serif numbers), `buttonSmall`. `AppTextStyles.of` (and `context.colors`) fall back to the defaults for the ambient brightness when the theme has no extension.
+- **Tokens** in `lib/presentation/design_system/tokens.dart`: `AppSpacing` (incl. page gutters 20 / 32 / 40 and `columnGap`), `AppRadii`, `AppDurations`, `AppSizes`, `AppAssets`.
 - **Components** in `lib/presentation/design_system/components/`: `AppHeader` (round back button, centred eyebrow + serif title, hairline), `PageHeading` (eyebrow + large serif title), `SectionHeader` (eyebrow + serif section title), `Eyebrow`, `AppCard` (white, hairline, radius 20, optional accent stripe), `HeroCard` (dark sage gradient), `IconTile`, `StatusBadge`, `AppProgressBar` (optional target marker), `PlaceholderBox`, `AppAvatar` (initials fallback), `FacePile`, `AppNetworkImage`, `PrimaryButton` (52 px CTA with icon tile), `SoftButton`, `LinkButton`, `CardCarousel` (snapping cards with dots; the next card peeks in when not all fit; on phones the cards scroll out to the screen edge, on tablets they stay inside the carousel, cut off at its edges), `PrayingHandsIcon` / `PraiseHandsIcon` (drawn icons, sized and coloured like an `Icon`; `IconTile`, `SoftButton`, `StatusBadge` and `EmptyState` take them as `iconWidget`), `nearLimitCounter` (a text field counter shown near its `maxLength`), `CircleIconButton`, `PillButton`, `AddCircleButton`, `OverlayFormCard`, `SettingsRow`, `RowGroup`, `SwitchRow`, `LabeledDivider`, `PillTabBar`, `SegmentedTabs`, `LoadingState`, `EmptyState`, `ErrorState` (optional Retry), and the layout helpers `PageScrollView`, `TwoColumn` (`equalHeights`: side by side columns laid out as tall as the taller, for columns that can grow), `AdaptiveWrapGrid` (masonry card columns), `context.pageGutter`, `kPageMaxWidth` (1080), `kReadingMaxWidth` (720).
 
 | Role | Font, size / weight |

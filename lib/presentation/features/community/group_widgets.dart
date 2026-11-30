@@ -8,7 +8,7 @@ class GroupProgressBar extends StatelessWidget {
     super.key,
     required this.progress,
     this.target,
-    this.color = AppColors.sage,
+    this.color,
   });
 
   /// 0-100, or `null` when unknown (empty bar).
@@ -16,16 +16,17 @@ class GroupProgressBar extends StatelessWidget {
 
   /// Expected progress (0-100) by today.
   final double? target;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.sage;
     final target = this.target;
     return AppProgressBar(
       value: (progress ?? 0) / 100,
       target: target == null ? null : target / 100,
       color: color,
-      markerColor: AppColors.sageDark,
+      markerColor: context.colors.sageInk,
       height: 6,
     );
   }
@@ -54,7 +55,8 @@ class SmallSpinner extends StatelessWidget {
   }
 }
 
-/// The amber "trophy" badge of challenge groups.
+/// The amber "trophy" badge of challenge groups. Light in both themes, as it
+/// sits on hero cards as well as on sheets.
 class GroupBadge extends StatelessWidget {
   const GroupBadge({
     super.key,
@@ -69,8 +71,8 @@ class GroupBadge extends StatelessWidget {
   Widget build(BuildContext context) => IconTile(
         icon: icon,
         size: size,
-        color: AppColors.sageDark,
-        background: AppColors.amberPale,
+        color: context.colors.sageDark,
+        background: context.colors.onHeroWarm,
       );
 }
 

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wpa_app/application/admin/admin_queue_cubit.dart';
+import 'package:wpa_app/application/appearance/appearance_cubit.dart';
 import 'package:wpa_app/application/audio_player/audio_player_cubit.dart';
 import 'package:wpa_app/application/authentication/authentication_cubit.dart';
 import 'package:wpa_app/application/authentication/sign_in_cubit.dart';
@@ -29,14 +30,15 @@ import 'package:wpa_app/application/featured_content/featured_content_detail_cub
 import 'package:wpa_app/application/forum/forum_cubit.dart';
 import 'package:wpa_app/application/forum/thread_cubit.dart';
 import 'package:wpa_app/application/links/links_cubit.dart';
-import 'package:wpa_app/application/notifications/notifications_cubit.dart';
 import 'package:wpa_app/application/notification_settings/notification_settings_cubit.dart';
+import 'package:wpa_app/application/notifications/notifications_cubit.dart';
 import 'package:wpa_app/application/prayer_requests/prayer_requests_cubits.dart';
 import 'package:wpa_app/application/profile/profile_cubit.dart';
 import 'package:wpa_app/application/testimonies/testimonies_cubits.dart';
 import 'package:wpa_app/domain/achievements/entities.dart';
 import 'package:wpa_app/domain/achievements/interfaces.dart';
 import 'package:wpa_app/domain/admin/interfaces.dart';
+import 'package:wpa_app/domain/appearance/entities.dart';
 import 'package:wpa_app/domain/authentication/entities.dart';
 import 'package:wpa_app/domain/authentication/interfaces.dart';
 import 'package:wpa_app/domain/bible/entities.dart';
@@ -50,14 +52,15 @@ import 'package:wpa_app/domain/forum/entities.dart';
 import 'package:wpa_app/domain/forum/interfaces.dart';
 import 'package:wpa_app/domain/links/entities.dart';
 import 'package:wpa_app/domain/links/interface.dart';
-import 'package:wpa_app/domain/notifications/entities.dart';
 import 'package:wpa_app/domain/notification_settings/entities.dart';
 import 'package:wpa_app/domain/notification_settings/interfaces.dart';
+import 'package:wpa_app/domain/notifications/entities.dart';
 import 'package:wpa_app/domain/prayer_requests/entities.dart';
 import 'package:wpa_app/domain/prayer_requests/interfaces.dart';
 import 'package:wpa_app/domain/testimonies/entities.dart';
 import 'package:wpa_app/domain/user_profile/entities.dart';
 import 'package:wpa_app/domain/user_profile/interfaces.dart';
+import 'package:wpa_app/infrastructure/appearance/appearance_settings_store.dart';
 import 'package:wpa_app/infrastructure/session/app_session.dart';
 import 'package:wpa_app/presentation/design_system/theme.dart';
 import 'package:wpa_app/presentation/features/admin/admin_home_page.dart';
@@ -420,6 +423,9 @@ List<BlocProvider> _postProviders({bool lifeTogether = false}) {
 }
 
 void main() {
+  /// Whether [pumpScreen] uses the dark theme (set per group).
+  var darkTheme = false;
+
   setUpAll(() async {
     if (kScreenshots) await loadAppFonts();
     registerFallbackValue(const NewThread(
@@ -466,11 +472,18 @@ void main() {
               create: (_) =>
                   NotificationsCubit(const Stream<PushNotification>.empty()),
             ),
+            BlocProvider(
+              create: (_) => AppearanceCubit(InMemoryAppearanceSettings(
+                darkTheme ? AppearanceMode.dark : AppearanceMode.light,
+              )),
+            ),
           ],
           child: RepaintBoundary(
             key: boundary,
             child: MaterialApp(
               theme: buildAppTheme(),
+              darkTheme: buildAppTheme(AppPalette.dark),
+              themeMode: darkTheme ? ThemeMode.dark : ThemeMode.light,
               debugShowCheckedModeBanner: false,
               home: kScreenshots
                   ? AppShell(
@@ -490,592 +503,613 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
-    if (kScreenshots) await captureScreenshot(tester, boundary);
+    if (kScreenshots) {
+      await captureScreenshot(
+        tester,
+        boundary,
+        prefix: darkTheme ? 'dark_' : '',
+      );
+    }
   }
 
-  for (final width in kScreenshots
-      ? [for (final s in kScreenshotSizes) s.width]
-      : [390.0, 1024.0]) {
-    final w = '${width.toInt()}px';
+  // Every screen in the light and the dark theme.
+  for (final dark in [false, true]) {
+    group(dark ? 'dark' : 'light', () {
+      setUp(() => darkTheme = dark);
+      tearDown(() => darkTheme = false);
+      for (final width in kScreenshots
+          ? [for (final s in kScreenshotSizes) s.width]
+          : [390.0, 1024.0]) {
+        final w = '${width.toInt()}px';
 
-    testWidgets('sign in ($w)', (tester) async {
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => SignInCubit(_MockFacade()),
-          child: const SignInPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Email Address'), findsOneWidget);
-    });
-
-    testWidgets('engage home ($w)', (tester) async {
-      final series = _MockSeries();
-      final achievements = _MockAchievements();
-      when(series.hasActiveBibleSeries).thenAnswer((_) async => true);
-      when(() => series.getBibleSeries(
-            limit: any(named: 'limit'),
-            isActive: any(named: 'isActive'),
-          )).thenAnswer((_) async => [_series()]);
-      when(achievements.watchAchievements).thenAnswer(
-          (_) => Stream.value(const Achievements(seriesProgress: 2)));
-      when(achievements.getAchievements)
-          .thenAnswer((_) async => const Achievements(seriesProgress: 2));
-      final session = AppSession()..update(_user);
-      await pumpScreen(
-        tester,
-        MultiBlocProvider(
-          providers: [
+        testWidgets('sign in ($w)', (tester) async {
+          await pumpScreen(
+            tester,
             BlocProvider(
-              create: (_) => EngageHomeCubit(
-                bibleSeriesRepository: series,
-                achievementsRepository: achievements,
-                session: session,
-              )..load(),
+              create: (_) => SignInCubit(_MockFacade()),
+              child: const SignInPage(),
             ),
-            BlocProvider(
-              create: (_) {
-                final featured = _featured(series);
-                return FeaturedContentCubit(
+            width: width,
+          );
+          expect(find.text('Email Address'), findsOneWidget);
+        });
+
+        testWidgets('engage home ($w)', (tester) async {
+          final series = _MockSeries();
+          final achievements = _MockAchievements();
+          when(series.hasActiveBibleSeries).thenAnswer((_) async => true);
+          when(() => series.getBibleSeries(
+                limit: any(named: 'limit'),
+                isActive: any(named: 'isActive'),
+              )).thenAnswer((_) async => [_series()]);
+          when(achievements.watchAchievements).thenAnswer(
+              (_) => Stream.value(const Achievements(seriesProgress: 2)));
+          when(achievements.getAchievements)
+              .thenAnswer((_) async => const Achievements(seriesProgress: 2));
+          final session = AppSession()..update(_user);
+          await pumpScreen(
+            tester,
+            MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (_) => EngageHomeCubit(
+                    bibleSeriesRepository: series,
+                    achievementsRepository: achievements,
+                    session: session,
+                  )..load(),
+                ),
+                BlocProvider(
+                  create: (_) {
+                    final featured = _featured(series);
+                    return FeaturedContentCubit(
+                      featuredContentRepository: featured.repository,
+                      scriptureFor: featured.scriptureFor,
+                    )..load();
+                  },
+                ),
+                ..._postProviders(lifeTogether: true),
+              ],
+              child: const EngageHomePage(fallbackGiveUrl: ''),
+            ),
+            width: width,
+          );
+          expect(find.textContaining(RegExp('^Good (morning|evening)')),
+              findsOneWidget);
+          // Built once scrolled to on phones; no layout errors once shown.
+          await tester.scrollUntilVisible(
+            find.text('A MOMENT TO PAUSE'),
+            300,
+            scrollable: find
+                .byWidgetPredicate((w) =>
+                    w is Scrollable && w.axisDirection == AxisDirection.down)
+                .first,
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        });
+
+        for (final (name, id) in [
+          ('featured verse', 'f1'),
+          ("pastor's encouragement", 'p1'),
+        ]) {
+          testWidgets('$name ($w)', (tester) async {
+            final series = _MockSeries();
+            when(() => series.getBibleSeries(
+                  limit: any(named: 'limit'),
+                  isActive: any(named: 'isActive'),
+                )).thenAnswer((_) async => [_series()]);
+            final featured = _featured(series);
+            await pumpScreen(
+              tester,
+              BlocProvider(
+                create: (_) => FeaturedContentDetailCubit(
+                  featuredId: id,
                   featuredContentRepository: featured.repository,
                   scriptureFor: featured.scriptureFor,
-                )..load();
-              },
-            ),
-            ..._postProviders(lifeTogether: true),
-          ],
-          child: const EngageHomePage(fallbackGiveUrl: ''),
-        ),
-        width: width,
-      );
-      expect(find.textContaining(RegExp('^Good (morning|evening)')),
-          findsOneWidget);
-      // Built once scrolled to on phones; no layout errors once shown.
-      await tester.scrollUntilVisible(
-        find.text('A MOMENT TO PAUSE'),
-        300,
-        scrollable: find
-            .byWidgetPredicate(
-                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
-            .first,
-      );
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-    });
-
-    for (final (name, id) in [
-      ('featured verse', 'f1'),
-      ("pastor's encouragement", 'p1'),
-    ]) {
-      testWidgets('$name ($w)', (tester) async {
-        final series = _MockSeries();
-        when(() => series.getBibleSeries(
-              limit: any(named: 'limit'),
-              isActive: any(named: 'isActive'),
-            )).thenAnswer((_) async => [_series()]);
-        final featured = _featured(series);
-        await pumpScreen(
-          tester,
-          BlocProvider(
-            create: (_) => FeaturedContentDetailCubit(
-              featuredId: id,
-              featuredContentRepository: featured.repository,
-              scriptureFor: featured.scriptureFor,
-            )..load(),
-            child: const FeaturedContentPage(),
-          ),
-          width: width,
-        );
-        expect(
-          find.text(id == 'f1' ? 'Colossians 1:3-8' : 'Matthew 11:28'),
-          findsOneWidget,
-        );
-      });
-    }
-
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('all bible series ($w, text x$scale)', (tester) async {
-        final repo = _MockSeries();
-        when(() => repo.getBibleSeries(
-              limit: any(named: 'limit'),
-              isActive: any(named: 'isActive'),
-            )).thenAnswer((_) async => [
-              _series(),
-              _series(
-                id: 's2',
-                title: 'Sample Series With A Fairly Long Title',
-                subTitle: 'A subtitle long enough to wrap onto a second line '
-                    'on a phone',
+                )..load(),
+                child: const FeaturedContentPage(),
               ),
-              _series(id: 's3', subTitle: ''),
-            ]);
-        await pumpScreen(
-          tester,
-          BlocProvider(
-            create: (_) => AllBibleSeriesCubit(repo)..load(),
-            child: const AllBibleSeriesPage(),
-          ),
-          width: width,
-          textScale: scale,
-        );
-        expect(find.byType(BibleSeriesListCard), findsWidgets);
-        // Scroll to the last card; any overflow on the way fails the test.
-        await tester.drag(find.byType(ListView), const Offset(0, -2000));
-        await tester.pump();
-        expect(tester.takeException(), isNull);
-        expect(find.byType(BibleSeriesListCard), findsWidgets);
-      });
-    }
+              width: width,
+            );
+            expect(
+              find.text(id == 'f1' ? 'Colossians 1:3-8' : 'Matthew 11:28'),
+              findsOneWidget,
+            );
+          });
+        }
 
-    testWidgets('bible series detail ($w)', (tester) async {
-      final series = _MockSeries();
-      final completions = _MockCompletions();
-      when(() => series.getBibleSeriesDetails(bibleSeriesId: 's1'))
-          .thenAnswer((_) async => _series());
-      when(() => completions.getAllCompletions(bibleSeriesId: 's1'))
-          .thenAnswer((_) async => {});
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => BibleSeriesDetailCubit(
-            bibleSeriesId: 's1',
-            bibleSeriesRepository: series,
-            completionsRepository: completions,
-            analytics: _NoopAnalytics(),
-            events: AppEventBus(),
-          )..load(),
-          child: const BibleSeriesDetailPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Discussion'), findsOneWidget);
-      expect(find.text('READ'), findsWidgets);
-    });
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('all bible series ($w, text x$scale)', (tester) async {
+            final repo = _MockSeries();
+            when(() => repo.getBibleSeries(
+                  limit: any(named: 'limit'),
+                  isActive: any(named: 'isActive'),
+                )).thenAnswer((_) async => [
+                  _series(),
+                  _series(
+                    id: 's2',
+                    title: 'Sample Series With A Fairly Long Title',
+                    subTitle:
+                        'A subtitle long enough to wrap onto a second line '
+                        'on a phone',
+                  ),
+                  _series(id: 's3', subTitle: ''),
+                ]);
+            await pumpScreen(
+              tester,
+              BlocProvider(
+                create: (_) => AllBibleSeriesCubit(repo)..load(),
+                child: const AllBibleSeriesPage(),
+              ),
+              width: width,
+              textScale: scale,
+            );
+            expect(find.byType(BibleSeriesListCard), findsWidgets);
+            // Scroll to the last card; any overflow on the way fails the test.
+            await tester.drag(find.byType(ListView), const Offset(0, -2000));
+            await tester.pump();
+            expect(tester.takeException(), isNull);
+            expect(find.byType(BibleSeriesListCard), findsWidgets);
+          });
+        }
 
-    testWidgets('content detail with every body type ($w)', (tester) async {
-      final series = _MockSeries();
-      final completions = _MockCompletions();
-      when(() => series.getContentDetails(
-            bibleSeriesId: 's1',
-            seriesContentId: 'q',
-          )).thenAnswer((_) async => _content());
-      when(() => completions.getCompletionOrNull(seriesContentId: 'q'))
-          .thenAnswer((_) async => null);
-      when(() => series.getBibleSeriesDetails(bibleSeriesId: 's1'))
-          .thenAnswer((_) async => _series());
-      final passages = FakeBiblePassageRepository()
-        ..passages['JHN.3.16-JHN.3.17'] = buildPassage(
-          id: 'JHN.3.16-JHN.3.17',
-          reference: 'John 3:16-17',
-          verses: {
-            'JHN.3.16': 'For God so loved the world...',
-            'JHN.3.17': 'For God',
-          },
-          copyright: 'Copyright Biblica',
-        )
-        ..passages['PSA.23.1'] = buildPassage(
-          id: 'PSA.23.1',
-          reference: 'Psalm 23:1',
-          verses: {'PSA.23.1': 'The Lord is my shepherd'},
-          copyright: 'Copyright Biblica',
-        );
-      await pumpScreen(
-        tester,
-        MultiBlocProvider(
-          providers: [
+        testWidgets('bible series detail ($w)', (tester) async {
+          final series = _MockSeries();
+          final completions = _MockCompletions();
+          when(() => series.getBibleSeriesDetails(bibleSeriesId: 's1'))
+              .thenAnswer((_) async => _series());
+          when(() => completions.getAllCompletions(bibleSeriesId: 's1'))
+              .thenAnswer((_) async => {});
+          await pumpScreen(
+            tester,
             BlocProvider(
-              create: (_) => ContentDetailCubit(
+              create: (_) => BibleSeriesDetailCubit(
                 bibleSeriesId: 's1',
-                contentId: 'q',
                 bibleSeriesRepository: series,
                 completionsRepository: completions,
                 analytics: _NoopAnalytics(),
                 events: AppEventBus(),
+              )..load(),
+              child: const BibleSeriesDetailPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Discussion'), findsOneWidget);
+          expect(find.text('READ'), findsWidgets);
+        });
+
+        testWidgets('content detail with every body type ($w)', (tester) async {
+          final series = _MockSeries();
+          final completions = _MockCompletions();
+          when(() => series.getContentDetails(
+                bibleSeriesId: 's1',
+                seriesContentId: 'q',
+              )).thenAnswer((_) async => _content());
+          when(() => completions.getCompletionOrNull(seriesContentId: 'q'))
+              .thenAnswer((_) async => null);
+          when(() => series.getBibleSeriesDetails(bibleSeriesId: 's1'))
+              .thenAnswer((_) async => _series());
+          final passages = FakeBiblePassageRepository()
+            ..passages['JHN.3.16-JHN.3.17'] = buildPassage(
+              id: 'JHN.3.16-JHN.3.17',
+              reference: 'John 3:16-17',
+              verses: {
+                'JHN.3.16': 'For God so loved the world...',
+                'JHN.3.17': 'For God',
+              },
+              copyright: 'Copyright Biblica',
+            )
+            ..passages['PSA.23.1'] = buildPassage(
+              id: 'PSA.23.1',
+              reference: 'Psalm 23:1',
+              verses: {'PSA.23.1': 'The Lord is my shepherd'},
+              copyright: 'Copyright Biblica',
+            );
+          await pumpScreen(
+            tester,
+            MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (_) => ContentDetailCubit(
+                    bibleSeriesId: 's1',
+                    contentId: 'q',
+                    bibleSeriesRepository: series,
+                    completionsRepository: completions,
+                    analytics: _NoopAnalytics(),
+                    events: AppEventBus(),
+                    session: AppSession()..update(_user),
+                  )..load(),
+                ),
+                BlocProvider(
+                  create: (_) => ScriptureCubit(
+                    source: const SeriesDayScripture(
+                        seriesId: 's1', contentId: 'q'),
+                    bibleSeriesRepository: series,
+                    biblePassageRepository: passages,
+                    bibleVersionRepository: FakeBibleVersionRepository(),
+                    bibleReaderRepository: FakeBibleReaderRepository(),
+                    events: AppEventBus(),
+                  ),
+                ),
+              ],
+              child: const ContentDetailPage(contentType: 'REFLECT'),
+            ),
+            width: width,
+          );
+          expect(find.text('Born again'), findsOneWidget);
+          expect(find.text('John 3:16-17'), findsOneWidget);
+          expect(find.text('Psalm 23:1'), findsOneWidget);
+          expect(find.text('Copyright Biblica'), findsOneWidget);
+          expect(find.text('Version'), findsOneWidget); // versions not listed
+          final scrollable = find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          await tester.scrollUntilVisible(find.text('What stood out?'), 200,
+              scrollable: scrollable);
+          expect(find.text('What stood out?'), findsOneWidget);
+          await tester.scrollUntilVisible(find.text('Upload Photo!'), 200,
+              scrollable: scrollable);
+          expect(find.text('Upload Photo!'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.byIcon(Icons.check_circle),
+            200,
+            scrollable: scrollable,
+          );
+          expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        });
+
+        for (final section in [
+          CommunitySection.prayer,
+          CommunitySection.testimonies,
+          CommunitySection.devotionals,
+        ]) {
+          testWidgets('community ${section.name} ($w)', (tester) async {
+            await pumpScreen(
+              tester,
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider(
+                    create: (_) => CommunityCubit(
+                      challengeGroupsRepository:
+                          FakeChallengeGroupsRepository(),
+                      analytics: _NoopAnalytics(),
+                      session: AppSession()..update(_user),
+                    ),
+                  ),
+                  ..._postProviders(),
+                ],
+                child: CommunityPage(section: section),
+              ),
+              width: width,
+            );
+            final scrollable = find
+                .byWidgetPredicate((w) =>
+                    w is Scrollable && w.axisDirection == AxisDirection.down)
+                .first;
+            switch (section) {
+              case CommunitySection.prayer:
+                await tester.scrollUntilVisible(
+                    find.textContaining('(p2)'), 300,
+                    scrollable: scrollable);
+                expect(find.textContaining('(p1)'), findsOneWidget);
+              case CommunitySection.testimonies:
+                await tester.scrollUntilVisible(
+                    find.text('God provided a job.'), 300,
+                    scrollable: scrollable);
+              case _:
+                await tester.scrollUntilVisible(
+                    find.text('Faithfulness in the small things'), 300,
+                    scrollable: scrollable);
+                expect(find.text('Meeting God in the quiet'), findsOneWidget);
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+
+        testWidgets('devotional ($w)', (tester) async {
+          final repository = FakeDevotionalsRepository()
+            ..all = [
+              buildDevotional(
+                'd1',
+                body: 'In a world that is always loud, the invitation of Psalm '
+                    '46 is to stop striving.\n\nStillness is not doing '
+                    'nothing. It is trusting that God is God, and we are not.',
+              ),
+            ];
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => DevotionalDetailCubit(
+                devotionalId: 'd1',
+                devotionalsRepository: repository,
+              )..load(),
+              child: const DevotionalPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Meeting God in the quiet'), findsOneWidget);
+          expect(find.text('Maya Roberts'), findsOneWidget);
+          expect(find.textContaining('Stillness is not doing'), findsOneWidget);
+        });
+
+        testWidgets('forum ($w)', (tester) async {
+          final forum = _MockForum();
+          final settings = _MockSettings();
+          when(() => forum.watchForum('s1'))
+              .thenAnswer((_) => const Stream.empty());
+          when(() => forum.watchThreads('s1', isAdmin: any(named: 'isAdmin')))
+              .thenAnswer((_) => Stream.value([_thread()]));
+          when(settings.getNotificationSettings)
+              .thenAnswer((_) async => _settings);
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => ForumCubit(
+                forumId: 's1',
+                forumRepository: forum,
+                notificationSettings: settings,
+                session: AppSession()..update(_user),
+                events: AppEventBus(),
+              )..load(),
+              child: const ForumPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Forum'), findsOneWidget);
+          expect(find.text('What does being born again mean?'), findsOneWidget);
+          expect(find.text('2 Comments'), findsOneWidget);
+          expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+        });
+
+        testWidgets('thread detail ($w)', (tester) async {
+          final forum = _MockForum();
+          final settings = _MockSettings();
+          when(() => forum.watchThread('t1', 's1'))
+              .thenAnswer((_) => Stream.value(_thread()));
+          when(() => forum.watchComments('t1', 's1')).thenAnswer(
+            (_) => Stream.value([_comment('c1'), _comment('c2', parent: 'c1')]),
+          );
+          when(settings.getNotificationSettings)
+              .thenAnswer((_) async => _settings);
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => ThreadCubit(
+                forumId: 's1',
+                threadId: 't1',
+                forumRepository: forum,
+                notificationSettings: settings,
+                session: AppSession()..update(_user),
+                events: AppEventBus(),
+              )..load(),
+              child: const ThreadDetailPage(focusCommentId: 'c2'),
+            ),
+            width: width,
+          );
+          expect(find.text('Comment c1'), findsOneWidget);
+          expect(find.text('Comment c2'), findsOneWidget);
+          expect(find.text('Hide Replies'), findsOneWidget);
+          expect(find.text('Write a comment...'), findsOneWidget);
+        });
+
+        testWidgets('profile ($w)', (tester) async {
+          final session = AppSession()..update(_user);
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => ProfileCubit(_MockProfile(), session),
+              child: const ProfilePage(appVersion: '3.0.1'),
+            ),
+            width: width,
+          );
+          expect(find.text('Profile'), findsOneWidget);
+          expect(find.text('Ada Lovelace'), findsOneWidget);
+          expect(find.text('Version 3.0.1'), findsOneWidget);
+          expect(find.text('My Notes & Saved Verses'), findsOneWidget);
+        });
+
+        testWidgets('bible notes ($w)', (tester) async {
+          final reader = FakeBibleReaderRepository();
+          await reader.addSavedVerse(const NewSavedVerse(
+            verseIds: ['JHN.3.16'],
+            reference: 'John 3:16',
+            note:
+                'A long note that should wrap onto more than one line on phones',
+            origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c1'),
+          ));
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => BibleNotesCubit(
+                bibleReaderRepository: reader,
+                biblePassageRepository: FakeBiblePassageRepository(),
+                bibleSeriesRepository: FakeBibleSeriesRepository(),
+                bibleVersionRepository: FakeBibleVersionRepository(),
+                events: AppEventBus(),
+              )..load(),
+              child: const BibleNotesPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Notes & Saved Verses'), findsOneWidget);
+          expect(find.text('John 3:16'), findsOneWidget);
+        });
+
+        testWidgets('notification settings ($w)', (tester) async {
+          final settings = _MockSettings();
+          when(settings.getNotificationSettings)
+              .thenAnswer((_) async => _settings);
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => NotificationSettingsCubit(settings)..load(),
+              child: const NotificationSettingsPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Daily Engagement Reminder'), findsOneWidget);
+          expect(find.text('Comment Likes'), findsOneWidget);
+          expect(find.text('Nudges'), findsOneWidget);
+        });
+
+        testWidgets('report a problem ($w)', (tester) async {
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => BugReportCubit(
+                repository: FakeBugReportRepository(),
+                diagnostics: FakeDiagnosticsCollector(),
+              )..load(),
+              child: const ReportProblemPage(),
+            ),
+            width: width,
+          );
+          expect(find.text('Report a Problem'), findsOneWidget);
+          expect(find.text('Something isn’t working'), findsOneWidget);
+          expect(find.text('Sent with your report'), findsOneWidget);
+        });
+
+        testWidgets('community ($w)', (tester) async {
+          final groups = FakeChallengeGroupsRepository()
+            ..publicGroups[''] = [
+              buildGroup(
+                id: 'PUB234',
+                name: 'A public group with a long name that wraps',
+                description: 'We read together every morning before work and '
+                    'share one thing that stood out. Everyone is welcome to '
+                    'join, wherever you are in the series.',
+                isPublic: true,
+                memberIds: ['u2', 'u3', 'u4', 'u5', 'u6'],
+              ),
+            ];
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => CommunityCubit(
+                challengeGroupsRepository: groups,
+                analytics: _NoopAnalytics(),
                 session: AppSession()..update(_user),
               )..load(),
+              child: const CommunityPage(),
             ),
+            width: width,
+          );
+          groups.myGroups.add([
+            buildGroup(memberIds: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']),
+            buildGroup(
+              id: 'LNG234',
+              name: 'A group with a fairly long name that should wrap nicely',
+            ),
+          ]);
+          groups.myInvites.add([
+            buildGroup(id: 'INV234', memberIds: ['u2'], invitedIds: ['u1']),
+          ]);
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Challenge Groups'), findsOneWidget);
+          expect(find.byType(GroupCard), findsNWidgets(2));
+          expect(find.byType(InviteCard), findsOneWidget);
+          await tester.drag(
+              find.byType(ListView).first, const Offset(0, -2000));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(PublicGroupCard), findsOneWidget);
+        });
+
+        testWidgets('challenge group ($w)', (tester) async {
+          final groups = FakeChallengeGroupsRepository();
+          final achievements = FakeAchievementsRepository();
+          final series = FakeBibleSeriesRepository()
+            ..hasActive = true
+            ..seriesList = [_series()];
+          await pumpScreen(
+            tester,
             BlocProvider(
-              create: (_) => ScriptureCubit(
-                source:
-                    const SeriesDayScripture(seriesId: 's1', contentId: 'q'),
+              create: (_) => ChallengeGroupCubit(
+                groupId: 'ABC234',
+                challengeGroupsRepository: groups,
+                achievementsRepository: achievements,
                 bibleSeriesRepository: series,
-                biblePassageRepository: passages,
-                bibleVersionRepository: FakeBibleVersionRepository(),
-                bibleReaderRepository: FakeBibleReaderRepository(),
-                events: AppEventBus(),
+                analytics: _NoopAnalytics(),
+                session: AppSession()..update(_user),
+              )..load(),
+              child: const ChallengeGroupPage(),
+            ),
+            width: width,
+          );
+          groups.group.add(
+              buildGroup(memberIds: ['u1', 'u2', 'u3'], invitedIds: ['u4']));
+          await tester.pump();
+          await tester.pump();
+          achievements
+              .userController('u1')
+              .add(const Achievements(seriesProgress: 40));
+          achievements
+              .userController('u2')
+              .add(const Achievements(seriesProgress: 0));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text('ABC234'), findsOneWidget);
+          expect(find.byType(MemberProgressTile), findsNWidgets(3));
+          expect(find.text('Invited'), findsOneWidget);
+        });
+
+        testWidgets('invite members ($w)', (tester) async {
+          final groups = FakeChallengeGroupsRepository()
+            ..storedGroup = buildGroup(memberIds: ['u1', 'u2']);
+          final directory = FakeUserDirectoryRepository()
+            ..results['ma'] = [
+              buildDirectoryUser('u2', firstName: 'Mary'),
+              buildDirectoryUser('u7', firstName: 'Mark'),
+            ];
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => InviteMembersCubit(
+                groupId: 'ABC234',
+                challengeGroupsRepository: groups,
+                userDirectoryRepository: directory,
+                analytics: _NoopAnalytics(),
+                debounce: Duration.zero,
+              )..load(),
+              child: const InviteMembersPage(),
+            ),
+            width: width,
+          );
+          await tester.enterText(find.byType(TextField), 'ma');
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.byType(CandidateTile), findsNWidgets(2));
+          expect(find.text('Already in the group'), findsOneWidget);
+        });
+
+        testWidgets('admin home and queue ($w)', (tester) async {
+          await pumpScreen(tester, const AdminHomePage(), width: width);
+          expect(find.text('Admin Panel'), findsOneWidget);
+          expect(find.text('Testimony Approval'), findsOneWidget);
+
+          final admin = _MockAdmin();
+          when(admin.getUnverifiedUsers).thenAnswer((_) async => [_user]);
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => UserVerificationCubit(admin)..load(),
+              child: AdminQueuePage<LocalUser, UserVerificationCubit>(
+                title: 'User Verification',
+                itemBuilder: (_, u) => UnverifiedUserTile(user: u),
               ),
             ),
-          ],
-          child: const ContentDetailPage(contentType: 'REFLECT'),
-        ),
-        width: width,
-      );
-      expect(find.text('Born again'), findsOneWidget);
-      expect(find.text('John 3:16-17'), findsOneWidget);
-      expect(find.text('Psalm 23:1'), findsOneWidget);
-      expect(find.text('Copyright Biblica'), findsOneWidget);
-      expect(find.text('Version'), findsOneWidget); // versions not listed
-      final scrollable = find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.scrollUntilVisible(find.text('What stood out?'), 200,
-          scrollable: scrollable);
-      expect(find.text('What stood out?'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Upload Photo!'), 200,
-          scrollable: scrollable);
-      expect(find.text('Upload Photo!'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byIcon(Icons.check_circle),
-        200,
-        scrollable: scrollable,
-      );
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
-    });
-
-    for (final section in [
-      CommunitySection.prayer,
-      CommunitySection.testimonies,
-      CommunitySection.devotionals,
-    ]) {
-      testWidgets('community ${section.name} ($w)', (tester) async {
-        await pumpScreen(
-          tester,
-          MultiBlocProvider(
-            providers: [
-              BlocProvider(
-                create: (_) => CommunityCubit(
-                  challengeGroupsRepository: FakeChallengeGroupsRepository(),
-                  analytics: _NoopAnalytics(),
-                  session: AppSession()..update(_user),
-                ),
-              ),
-              ..._postProviders(),
-            ],
-            child: CommunityPage(section: section),
-          ),
-          width: width,
-        );
-        final scrollable = find
-            .byWidgetPredicate(
-                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
-            .first;
-        switch (section) {
-          case CommunitySection.prayer:
-            await tester.scrollUntilVisible(find.textContaining('(p2)'), 300,
-                scrollable: scrollable);
-            expect(find.textContaining('(p1)'), findsOneWidget);
-          case CommunitySection.testimonies:
-            await tester.scrollUntilVisible(
-                find.text('God provided a job.'), 300,
-                scrollable: scrollable);
-          case _:
-            await tester.scrollUntilVisible(
-                find.text('Faithfulness in the small things'), 300,
-                scrollable: scrollable);
-            expect(find.text('Meeting God in the quiet'), findsOneWidget);
-        }
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    testWidgets('devotional ($w)', (tester) async {
-      final repository = FakeDevotionalsRepository()
-        ..all = [
-          buildDevotional(
-            'd1',
-            body: 'In a world that is always loud, the invitation of Psalm '
-                '46 is to stop striving.\n\nStillness is not doing '
-                'nothing. It is trusting that God is God, and we are not.',
-          ),
-        ];
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => DevotionalDetailCubit(
-            devotionalId: 'd1',
-            devotionalsRepository: repository,
-          )..load(),
-          child: const DevotionalPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Meeting God in the quiet'), findsOneWidget);
-      expect(find.text('Maya Roberts'), findsOneWidget);
-      expect(find.textContaining('Stillness is not doing'), findsOneWidget);
-    });
-
-    testWidgets('forum ($w)', (tester) async {
-      final forum = _MockForum();
-      final settings = _MockSettings();
-      when(() => forum.watchForum('s1'))
-          .thenAnswer((_) => const Stream.empty());
-      when(() => forum.watchThreads('s1', isAdmin: any(named: 'isAdmin')))
-          .thenAnswer((_) => Stream.value([_thread()]));
-      when(settings.getNotificationSettings).thenAnswer((_) async => _settings);
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => ForumCubit(
-            forumId: 's1',
-            forumRepository: forum,
-            notificationSettings: settings,
-            session: AppSession()..update(_user),
-            events: AppEventBus(),
-          )..load(),
-          child: const ForumPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Forum'), findsOneWidget);
-      expect(find.text('What does being born again mean?'), findsOneWidget);
-      expect(find.text('2 Comments'), findsOneWidget);
-      expect(find.byIcon(Icons.notifications_active), findsOneWidget);
-    });
-
-    testWidgets('thread detail ($w)', (tester) async {
-      final forum = _MockForum();
-      final settings = _MockSettings();
-      when(() => forum.watchThread('t1', 's1'))
-          .thenAnswer((_) => Stream.value(_thread()));
-      when(() => forum.watchComments('t1', 's1')).thenAnswer(
-        (_) => Stream.value([_comment('c1'), _comment('c2', parent: 'c1')]),
-      );
-      when(settings.getNotificationSettings).thenAnswer((_) async => _settings);
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => ThreadCubit(
-            forumId: 's1',
-            threadId: 't1',
-            forumRepository: forum,
-            notificationSettings: settings,
-            session: AppSession()..update(_user),
-            events: AppEventBus(),
-          )..load(),
-          child: const ThreadDetailPage(focusCommentId: 'c2'),
-        ),
-        width: width,
-      );
-      expect(find.text('Comment c1'), findsOneWidget);
-      expect(find.text('Comment c2'), findsOneWidget);
-      expect(find.text('Hide Replies'), findsOneWidget);
-      expect(find.text('Write a comment...'), findsOneWidget);
-    });
-
-    testWidgets('profile ($w)', (tester) async {
-      final session = AppSession()..update(_user);
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => ProfileCubit(_MockProfile(), session),
-          child: const ProfilePage(appVersion: '3.0.1'),
-        ),
-        width: width,
-      );
-      expect(find.text('Profile'), findsOneWidget);
-      expect(find.text('Ada Lovelace'), findsOneWidget);
-      expect(find.text('Version 3.0.1'), findsOneWidget);
-      expect(find.text('My Notes & Saved Verses'), findsOneWidget);
-    });
-
-    testWidgets('bible notes ($w)', (tester) async {
-      final reader = FakeBibleReaderRepository();
-      await reader.addSavedVerse(const NewSavedVerse(
-        verseIds: ['JHN.3.16'],
-        reference: 'John 3:16',
-        note: 'A long note that should wrap onto more than one line on phones',
-        origin: SeriesDayOrigin(seriesId: 's1', contentId: 'c1'),
-      ));
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => BibleNotesCubit(
-            bibleReaderRepository: reader,
-            biblePassageRepository: FakeBiblePassageRepository(),
-            bibleSeriesRepository: FakeBibleSeriesRepository(),
-            bibleVersionRepository: FakeBibleVersionRepository(),
-            events: AppEventBus(),
-          )..load(),
-          child: const BibleNotesPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Notes & Saved Verses'), findsOneWidget);
-      expect(find.text('John 3:16'), findsOneWidget);
-    });
-
-    testWidgets('notification settings ($w)', (tester) async {
-      final settings = _MockSettings();
-      when(settings.getNotificationSettings).thenAnswer((_) async => _settings);
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => NotificationSettingsCubit(settings)..load(),
-          child: const NotificationSettingsPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Daily Engagement Reminder'), findsOneWidget);
-      expect(find.text('Comment Likes'), findsOneWidget);
-      expect(find.text('Nudges'), findsOneWidget);
-    });
-
-    testWidgets('report a problem ($w)', (tester) async {
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => BugReportCubit(
-            repository: FakeBugReportRepository(),
-            diagnostics: FakeDiagnosticsCollector(),
-          )..load(),
-          child: const ReportProblemPage(),
-        ),
-        width: width,
-      );
-      expect(find.text('Report a Problem'), findsOneWidget);
-      expect(find.text('Something isn’t working'), findsOneWidget);
-      expect(find.text('Sent with your report'), findsOneWidget);
-    });
-
-    testWidgets('community ($w)', (tester) async {
-      final groups = FakeChallengeGroupsRepository()
-        ..publicGroups[''] = [
-          buildGroup(
-            id: 'PUB234',
-            name: 'A public group with a long name that wraps',
-            description: 'We read together every morning before work and '
-                'share one thing that stood out. Everyone is welcome to '
-                'join, wherever you are in the series.',
-            isPublic: true,
-            memberIds: ['u2', 'u3', 'u4', 'u5', 'u6'],
-          ),
-        ];
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => CommunityCubit(
-            challengeGroupsRepository: groups,
-            analytics: _NoopAnalytics(),
-            session: AppSession()..update(_user),
-          )..load(),
-          child: const CommunityPage(),
-        ),
-        width: width,
-      );
-      groups.myGroups.add([
-        buildGroup(memberIds: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6']),
-        buildGroup(
-          id: 'LNG234',
-          name: 'A group with a fairly long name that should wrap nicely',
-        ),
-      ]);
-      groups.myInvites.add([
-        buildGroup(id: 'INV234', memberIds: ['u2'], invitedIds: ['u1']),
-      ]);
-      await tester.pump();
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.text('Challenge Groups'), findsOneWidget);
-      expect(find.byType(GroupCard), findsNWidgets(2));
-      expect(find.byType(InviteCard), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.byType(PublicGroupCard), findsOneWidget);
-    });
-
-    testWidgets('challenge group ($w)', (tester) async {
-      final groups = FakeChallengeGroupsRepository();
-      final achievements = FakeAchievementsRepository();
-      final series = FakeBibleSeriesRepository()
-        ..hasActive = true
-        ..seriesList = [_series()];
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => ChallengeGroupCubit(
-            groupId: 'ABC234',
-            challengeGroupsRepository: groups,
-            achievementsRepository: achievements,
-            bibleSeriesRepository: series,
-            analytics: _NoopAnalytics(),
-            session: AppSession()..update(_user),
-          )..load(),
-          child: const ChallengeGroupPage(),
-        ),
-        width: width,
-      );
-      groups.group
-          .add(buildGroup(memberIds: ['u1', 'u2', 'u3'], invitedIds: ['u4']));
-      await tester.pump();
-      await tester.pump();
-      achievements
-          .userController('u1')
-          .add(const Achievements(seriesProgress: 40));
-      achievements
-          .userController('u2')
-          .add(const Achievements(seriesProgress: 0));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.text('ABC234'), findsOneWidget);
-      expect(find.byType(MemberProgressTile), findsNWidgets(3));
-      expect(find.text('Invited'), findsOneWidget);
-    });
-
-    testWidgets('invite members ($w)', (tester) async {
-      final groups = FakeChallengeGroupsRepository()
-        ..storedGroup = buildGroup(memberIds: ['u1', 'u2']);
-      final directory = FakeUserDirectoryRepository()
-        ..results['ma'] = [
-          buildDirectoryUser('u2', firstName: 'Mary'),
-          buildDirectoryUser('u7', firstName: 'Mark'),
-        ];
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => InviteMembersCubit(
-            groupId: 'ABC234',
-            challengeGroupsRepository: groups,
-            userDirectoryRepository: directory,
-            analytics: _NoopAnalytics(),
-            debounce: Duration.zero,
-          )..load(),
-          child: const InviteMembersPage(),
-        ),
-        width: width,
-      );
-      await tester.enterText(find.byType(TextField), 'ma');
-      await tester.pump();
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.byType(CandidateTile), findsNWidgets(2));
-      expect(find.text('Already in the group'), findsOneWidget);
-    });
-
-    testWidgets('admin home and queue ($w)', (tester) async {
-      await pumpScreen(tester, const AdminHomePage(), width: width);
-      expect(find.text('Admin Panel'), findsOneWidget);
-      expect(find.text('Testimony Approval'), findsOneWidget);
-
-      final admin = _MockAdmin();
-      when(admin.getUnverifiedUsers).thenAnswer((_) async => [_user]);
-      await pumpScreen(
-        tester,
-        BlocProvider(
-          create: (_) => UserVerificationCubit(admin)..load(),
-          child: AdminQueuePage<LocalUser, UserVerificationCubit>(
-            title: 'User Verification',
-            itemBuilder: (_, u) => UnverifiedUserTile(user: u),
-          ),
-        ),
-        width: width,
-      );
-      expect(find.text('ada@example.com'), findsOneWidget);
-      expect(find.byTooltip('Approve'), findsOneWidget);
+            width: width,
+          );
+          expect(find.text('ada@example.com'), findsOneWidget);
+          expect(find.byTooltip('Approve'), findsOneWidget);
+        });
+      }
     });
   }
 }

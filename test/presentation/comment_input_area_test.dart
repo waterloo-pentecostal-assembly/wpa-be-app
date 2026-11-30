@@ -82,7 +82,7 @@ void main() {
     final text = tester.widget<Text>(
       find.text('${kMaxCommentLength + 5}/$kMaxCommentLength'),
     );
-    expect(text.style?.color, AppColors.error);
+    expect(text.style?.color, AppPalette.light.error);
     expect(fitsInComment(controller.text), isFalse);
   });
 }

@@ -31,24 +31,24 @@ class AdminHomePage extends StatelessWidget {
             children: [
               AdminTile(
                 icon: const Icon(Icons.person_add_alt_outlined),
-                color: AppColors.mistDeep,
-                background: AppColors.mist,
+                color: context.colors.mistDeep,
+                background: context.colors.mist,
                 label: 'User Verification',
                 description: 'New accounts waiting for access',
                 onTap: nav.openUserVerification,
               ),
               AdminTile(
                 icon: const PrayingHandsIcon(),
-                color: AppColors.sage,
-                background: AppColors.sagePale,
+                color: context.colors.sage,
+                background: context.colors.sagePale,
                 label: 'Prayer Request Approval',
                 description: 'Requests to review before they are shared',
                 onTap: nav.openPrayerRequestApproval,
               ),
               AdminTile(
                 icon: const PraiseHandsIcon(),
-                color: AppColors.amberDeep,
-                background: AppColors.amberPale,
+                color: context.colors.amberDeep,
+                background: context.colors.amberPale,
                 label: 'Testimony Approval',
                 description: 'Testimonies to review before they are shared',
                 onTap: nav.openTestimonyApproval,
@@ -70,18 +70,18 @@ class _Intro extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const IconTile(
+          IconTile(
             icon: Icons.shield_outlined,
             size: 54,
-            color: AppColors.sageDark,
-            background: AppColors.amberPale,
+            color: context.colors.sageDark,
+            background: context.colors.onHeroWarm,
           ),
           const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Eyebrow('Review center', color: AppColors.sageSoft),
+                Eyebrow('Review center', color: context.colors.onHeroSoft),
                 const SizedBox(height: 6),
                 Text(
                   'Keep the community safe and welcoming.',
@@ -113,7 +113,7 @@ class AdminTile extends StatelessWidget {
     required this.color,
     required this.label,
     required this.onTap,
-    this.background = AppColors.sagePale,
+    this.background,
     this.description,
   });
 
@@ -126,11 +126,12 @@ class AdminTile extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Icon tile fill.
-  final Color background;
+  final Color? background;
   final String? description;
 
   @override
   Widget build(BuildContext context) {
+    final background = this.background ?? context.colors.sagePale;
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -143,8 +144,8 @@ class AdminTile extends StatelessWidget {
     );
     final tile =
         IconTile(iconWidget: icon, color: color, background: background);
-    const chevron =
-        Icon(Icons.chevron_right_rounded, color: AppColors.inkFaint);
+    final chevron =
+        Icon(Icons.chevron_right_rounded, color: context.colors.inkFaint);
     return Semantics(
       button: true,
       child: AppCard(

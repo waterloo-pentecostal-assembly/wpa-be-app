@@ -36,23 +36,23 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, disabled, foreground) = switch (variant) {
       PillButtonVariant.primary => (
-          AppColors.sage,
-          AppColors.sage.withValues(alpha: 0.25),
+          context.colors.sageFill,
+          context.colors.sageFill.withValues(alpha: 0.25),
           Colors.white,
         ),
       PillButtonVariant.secondary => (
-          AppColors.sagePale,
-          AppColors.sagePale,
-          AppColors.sage,
+          context.colors.sagePale,
+          context.colors.sagePale,
+          context.colors.sage,
         ),
       PillButtonVariant.muted => (
           Colors.transparent,
           Colors.transparent,
-          AppColors.inkSoft,
+          context.colors.inkSoft,
         ),
       PillButtonVariant.destructive => (
-          AppColors.error,
-          AppColors.error.withValues(alpha: 0.3),
+          context.colors.errorFill,
+          context.colors.errorFill.withValues(alpha: 0.3),
           Colors.white,
         ),
     };
@@ -137,14 +137,14 @@ class CircleIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg, border) = switch (variant) {
       CircleIconButtonVariant.outlined => (
-          AppColors.surface,
-          AppColors.ink,
-          AppColors.line,
+          context.colors.surface,
+          context.colors.ink,
+          context.colors.line,
         ),
       CircleIconButtonVariant.filled => (
-          AppColors.sage,
+          context.colors.sageFill,
           Colors.white,
-          AppColors.sage,
+          context.colors.sageFill,
         ),
       CircleIconButtonVariant.glass => (
           const Color(0x7312221e),
@@ -152,9 +152,9 @@ class CircleIconButton extends StatelessWidget {
           Colors.white.withValues(alpha: 0.25),
         ),
       CircleIconButtonVariant.soft => (
-          AppColors.sagePale,
-          AppColors.sage,
-          AppColors.sagePale,
+          context.colors.sagePale,
+          context.colors.sage,
+          context.colors.sagePale,
         ),
     };
     return IconButton(
@@ -214,9 +214,9 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final light = tone == PrimaryButtonTone.light;
     final enabled = onPressed != null && !busy;
-    final bg = light ? AppColors.surface : AppColors.sage;
-    final fg = light ? AppColors.ink : Colors.white;
-    final tile = light ? AppColors.sage : AppColors.sageDark;
+    final bg = light ? context.colors.surface : context.colors.sageFill;
+    final fg = light ? context.colors.ink : Colors.white;
+    final tile = light ? context.colors.sageFill : context.colors.sageDark;
     final minHeight =
         MediaQuery.textScalerOf(context).scale(AppSizes.primaryButtonHeight);
     final content = Row(
@@ -303,8 +303,8 @@ class SoftButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.sage;
-    final bg = selected ? AppColors.sage : AppColors.sagePale;
+    final fg = selected ? Colors.white : context.colors.sage;
+    final bg = selected ? context.colors.sageFill : context.colors.sagePale;
     final button = Material(
       color: bg,
       borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -367,7 +367,7 @@ class LinkButton extends StatelessWidget {
           Text(label, style: context.textStyles.link),
           if (icon != null) ...[
             const SizedBox(width: 4),
-            Icon(icon, size: 16, color: AppColors.sage),
+            Icon(icon, size: 16, color: context.colors.sage),
           ],
         ],
       ),

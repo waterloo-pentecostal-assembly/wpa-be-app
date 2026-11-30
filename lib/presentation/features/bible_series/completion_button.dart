@@ -19,8 +19,8 @@ class CompletionButton extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: AppSpacing.sm),
       padding: const EdgeInsets.only(top: AppSpacing.xl),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.line)),
       ),
       child: Column(
         children: [
@@ -63,15 +63,15 @@ class _Completed extends StatelessWidget {
       label: 'Mark as incomplete',
       excludeSemantics: true,
       child: AppCard(
-        color: AppColors.sagePale,
-        borderColor: AppColors.sageLine,
+        color: context.colors.sagePale,
+        borderColor: context.colors.sageLine,
         radius: AppRadii.lg,
         shadow: false,
         padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
         onTap: onTap,
         child: Row(
           children: [
-            const Icon(Icons.check_circle, color: AppColors.sage, size: 34),
+            Icon(Icons.check_circle, color: context.colors.sage, size: 34),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(

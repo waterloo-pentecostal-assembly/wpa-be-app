@@ -4,7 +4,7 @@ The UI was rebuilt from the Figma file **Modernize Bible Engagement App**. Its c
 
 ## What was adopted from the Figma
 
-- **Palette ("sage & paper").** `AppColors` holds the Figma CSS variables: ink `#1c2b27`, ink-soft `#68716d`, paper `#f7f5ef`, sage `#3e6b60`, sage-dark `#1b3b33`, sage-soft `#dce9e3`, sage-pale `#eef4f0`, amber `#b87936`, amber-pale `#f5eadb`, line `#dedfd8`. It also has the two shadows (`AppShadows.soft` / `raised`).
+- **Palette ("sage & paper").** `AppPalette.light` (`palette.dart`; originally `AppColors`) holds the Figma CSS variables: ink `#1c2b27`, ink-soft `#68716d`, paper `#f7f5ef`, sage `#3e6b60`, sage-dark `#1b3b33`, sage-soft `#dce9e3`, sage-pale `#eef4f0`, amber `#b87936`, amber-pale `#f5eadb`, line `#dedfd8`. It also has the two shadows (`shadowSoft` / `shadowRaised`). `AppPalette.dark` is the dark-mode counterpart (added after the redesign).
 - **Typography.** DM Sans is used for UI text and Newsreader for display, headings and scripture (19/500, line height 1.62). Both are bundled in `assets/fonts/` under SIL OFL 1.1 (licence files alongside). Montserrat was removed. The Figma's very small CSS sizes (7–10 px) were raised to legible mobile sizes (11–14 px).
 - **Components.** Each Figma component has a Flutter counterpart in `lib/presentation/design_system/components/`:
 
@@ -111,4 +111,3 @@ These appear in the Figma but have no backing data or feature in the app. Per th
 
 **Platform**
 - The Figma's ≥1200 px desktop side notes. The rail brand covers part of this.
-- Dark mode. It is not in the Figma either.

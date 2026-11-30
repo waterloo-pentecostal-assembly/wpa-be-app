@@ -26,10 +26,10 @@ class GiveCard extends StatelessWidget {
         onTap: () => _open(context),
         child: Row(
           children: [
-            const IconTile(
+            IconTile(
               icon: Icons.volunteer_activism_outlined,
-              color: AppColors.amberDeep,
-              background: AppColors.amberPale,
+              color: context.colors.amberDeep,
+              background: context.colors.amberPale,
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
@@ -46,10 +46,10 @@ class GiveCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            const Icon(
+            Icon(
               Icons.open_in_new_rounded,
               size: 20,
-              color: AppColors.sage,
+              color: context.colors.sage,
             ),
           ],
         ),

@@ -141,22 +141,22 @@ class ThreadCard extends StatelessWidget {
                 ),
               ),
               if (thread.isHidden)
-                const Padding(
-                  padding: EdgeInsets.only(left: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
                   child: Icon(
                     Icons.visibility_off,
                     size: 20,
-                    color: AppColors.inkSoft,
+                    color: context.colors.inkSoft,
                     semanticLabel: 'Hidden',
                   ),
                 ),
               if (isFollowing)
-                const Padding(
-                  padding: EdgeInsets.only(left: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
                   child: Icon(
                     Icons.notifications_active,
                     size: 20,
-                    color: AppColors.sage,
+                    color: context.colors.sage,
                     semanticLabel: 'Following',
                   ),
                 ),
@@ -167,23 +167,23 @@ class ThreadCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.chat_bubble_outline_rounded,
                 size: 16,
-                color: AppColors.sage,
+                color: context.colors.sage,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${thread.commentCount} Comments',
-                  style:
-                      context.text.labelMedium?.copyWith(color: AppColors.sage),
+                  style: context.text.labelMedium
+                      ?.copyWith(color: context.colors.sage),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.arrow_forward_rounded,
                 size: 18,
-                color: AppColors.inkFaint,
+                color: context.colors.inkFaint,
               ),
             ],
           ),

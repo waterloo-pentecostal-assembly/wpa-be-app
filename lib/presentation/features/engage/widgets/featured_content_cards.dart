@@ -40,8 +40,8 @@ class FeaturedVerseCard extends StatelessWidget {
     );
     final passage = load?.passage;
     return AppCard(
-      color: AppColors.sagePale,
-      borderColor: AppColors.sageLine,
+      color: context.colors.sagePale,
+      borderColor: context.colors.sageLine,
       shadow: false,
       padding: const EdgeInsets.fromLTRB(22, 22, 18, 18),
       onTap: () => context.navigator.openFeaturedContent(verse.id),
@@ -70,7 +70,7 @@ class FeaturedVerseCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.bodyMedium
-                      ?.copyWith(color: AppColors.inkSoft),
+                      ?.copyWith(color: context.colors.inkSoft),
                 ),
               ],
             ],
@@ -91,8 +91,8 @@ class PastorsEncouragementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      color: AppColors.amberPale,
-      borderColor: AppColors.amberLine,
+      color: context.colors.amberPale,
+      borderColor: context.colors.amberLine,
       shadow: false,
       padding: const EdgeInsets.fromLTRB(22, 20, 18, 18),
       onTap: () => context.navigator.openFeaturedContent(item.id),
@@ -105,14 +105,16 @@ class PastorsEncouragementCard extends StatelessWidget {
             item.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: context.text.headlineSmall?.copyWith(color: AppColors.ink),
+            style:
+                context.text.headlineSmall?.copyWith(color: context.colors.ink),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             item.body,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: context.text.bodyMedium?.copyWith(color: AppColors.inkSoft),
+            style: context.text.bodyMedium
+                ?.copyWith(color: context.colors.inkSoft),
           ),
         ],
       ),
@@ -139,7 +141,8 @@ class PastorByline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = Eyebrow("Pastor's encouragement", color: AppColors.amberDeep);
+    final label =
+        Eyebrow("Pastor's encouragement", color: context.colors.amberDeep);
     final author = this.author;
     if (author == null) return showLabel ? label : const SizedBox.shrink();
     return Row(
@@ -148,7 +151,7 @@ class PastorByline extends StatelessWidget {
           imageUrl: author.thumbnailUrl,
           name: author.fullName,
           size: avatarSize,
-          borderColor: AppColors.amberLine,
+          borderColor: context.colors.amberLine,
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -160,7 +163,8 @@ class PastorByline extends StatelessWidget {
                 author.fullName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.text.titleSmall?.copyWith(color: AppColors.ink),
+                style: context.text.titleSmall
+                    ?.copyWith(color: context.colors.ink),
               ),
             ],
           ),
@@ -193,7 +197,7 @@ class _CardLayout extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpacing.lg),
           child: Row(
             children: [
-              Expanded(child: Eyebrow(reference, color: AppColors.sage)),
+              Expanded(child: Eyebrow(reference, color: context.colors.sage)),
               const SizedBox(width: AppSpacing.sm),
               const _SaveButton(),
             ],
@@ -224,7 +228,7 @@ class _VerseText extends StatelessWidget {
       style: context.textStyles.reading.copyWith(
         fontSize: 22,
         height: 1.4,
-        color: AppColors.ink,
+        color: context.colors.ink,
       ),
     );
   }
@@ -262,7 +266,7 @@ class _QuoteMark extends StatelessWidget {
         style: context.textStyles.reading.copyWith(
           fontSize: 132,
           height: 1,
-          color: AppColors.sageSoft,
+          color: context.colors.sageSoft,
         ),
       ),
     );
@@ -304,7 +308,9 @@ class _SaveButton extends StatelessWidget {
     });
     if (!loaded) return const SizedBox.shrink();
     return Material(
-      color: saved ? AppColors.sage : AppColors.surface.withValues(alpha: 0.85),
+      color: saved
+          ? context.colors.sageFill
+          : context.colors.surface.withValues(alpha: 0.85),
       borderRadius: BorderRadius.circular(AppRadii.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.md),
@@ -317,14 +323,14 @@ class _SaveButton extends StatelessWidget {
               Icon(
                 saved ? Icons.check_rounded : Icons.add_rounded,
                 size: 18,
-                color: saved ? Colors.white : AppColors.sage,
+                color: saved ? Colors.white : context.colors.sage,
               ),
               const SizedBox(width: 6),
               Text(
                 saved ? 'Saved' : 'Save',
                 style: context.textStyles.buttonSmall.copyWith(
                   fontSize: 13,
-                  color: saved ? Colors.white : AppColors.sage,
+                  color: saved ? Colors.white : context.colors.sage,
                 ),
               ),
             ],

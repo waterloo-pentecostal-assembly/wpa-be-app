@@ -31,10 +31,10 @@ class InAppNotificationBanner extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(AppRadii.xl),
-              border: Border.all(color: AppColors.line),
-              boxShadow: AppShadows.raised,
+              border: Border.all(color: context.colors.line),
+              boxShadow: context.colors.shadowRaised,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,10 +63,10 @@ class InAppNotificationBanner extends StatelessWidget {
                             tooltip: 'Dismiss',
                             visualDensity: VisualDensity.compact,
                             onPressed: onDismiss,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close_rounded,
                               size: 20,
-                              color: AppColors.inkFaint,
+                              color: context.colors.inkFaint,
                             ),
                           ),
                         ],

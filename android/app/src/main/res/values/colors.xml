@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen and window background. Keep in sync with the app's
+         page colour, AppPalette.light.paper (lib/presentation/design_system/palette.dart). -->
+    <color name="launch_background">#F7F5EF</color>
+</resources>

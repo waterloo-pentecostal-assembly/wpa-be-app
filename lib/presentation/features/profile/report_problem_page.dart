@@ -121,7 +121,7 @@ class _Form extends StatelessWidget {
                 labelStyle: context.text.labelMedium?.copyWith(
                   color: category == state.category
                       ? Colors.white
-                      : AppColors.inkSoft,
+                      : context.colors.inkSoft,
                 ),
                 selected: category == state.category,
                 onSelected:
@@ -151,7 +151,7 @@ class _Form extends StatelessWidget {
           Text(
             state.descriptionError,
             style: context.text.bodySmall?.copyWith(
-              color: AppColors.error,
+              color: context.colors.error,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -241,7 +241,7 @@ class _SentWithReportState extends State<_SentWithReport> {
                         _expanded
                             ? Icons.expand_less_rounded
                             : Icons.expand_more_rounded,
-                        color: AppColors.inkSoft,
+                        color: context.colors.inkSoft,
                       ),
                     ],
                   ],
@@ -286,9 +286,10 @@ class _DetailsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelStyle = context.text.bodySmall?.copyWith(
-      color: AppColors.inkFaint,
+      color: context.colors.inkFaint,
     );
-    final valueStyle = context.text.bodySmall?.copyWith(color: AppColors.ink);
+    final valueStyle =
+        context.text.bodySmall?.copyWith(color: context.colors.ink);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Column(

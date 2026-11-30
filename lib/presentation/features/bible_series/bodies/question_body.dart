@@ -57,9 +57,9 @@ class _QuestionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.sagePale,
+        color: context.colors.sagePale,
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: AppColors.sageSoft),
+        border: Border.all(color: context.colors.sageSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,7 +70,7 @@ class _QuestionCard extends StatelessWidget {
               Text(
                 number.toString().padLeft(2, '0'),
                 style: context.text.titleLarge?.copyWith(
-                  color: AppColors.amber,
+                  color: context.colors.amber,
                   height: 1.25,
                 ),
               ),

@@ -31,7 +31,7 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = destructive ? AppColors.error : AppColors.ink;
+    final fg = destructive ? context.colors.error : context.colors.ink;
     final lead = leadingIcon;
     return InkWell(
       onTap: onTap,
@@ -43,9 +43,10 @@ class SettingsRow extends StatelessWidget {
               IconTile(
                 icon: lead,
                 size: 40,
-                color: destructive ? AppColors.error : AppColors.sage,
-                background:
-                    destructive ? AppColors.errorPale : AppColors.sagePale,
+                color: destructive ? context.colors.error : context.colors.sage,
+                background: destructive
+                    ? context.colors.errorPale
+                    : context.colors.sagePale,
               ),
               const SizedBox(width: 12),
             ],
@@ -67,7 +68,8 @@ class SettingsRow extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Icon(
               icon,
-              color: destructive ? AppColors.error : AppColors.inkFaint,
+              color:
+                  destructive ? context.colors.error : context.colors.inkFaint,
               size: 20,
             ),
           ],
@@ -140,7 +142,7 @@ class SwitchRow extends StatelessWidget {
           Switch.adaptive(
             value: enabled && value,
             onChanged: enabled ? onChanged : null,
-            activeTrackColor: AppColors.sage,
+            activeTrackColor: context.colors.sage,
           ),
         ],
       ),

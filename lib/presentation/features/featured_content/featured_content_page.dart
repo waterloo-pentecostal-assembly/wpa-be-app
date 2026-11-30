@@ -169,8 +169,8 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      color: AppColors.sagePale,
-      borderColor: AppColors.sageLine,
+      color: context.colors.sagePale,
+      borderColor: context.colors.sageLine,
       shadow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

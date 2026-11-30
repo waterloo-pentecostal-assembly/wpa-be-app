@@ -46,7 +46,7 @@ class AuthLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final canPop = showBack && Navigator.of(context).canPop();
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.colors.paper,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -150,13 +150,15 @@ class _BrandMark extends StatelessWidget {
         height: size,
         padding: EdgeInsets.all(size * 0.2),
         decoration: BoxDecoration(
-          color: onDark ? AppColors.amberPale : AppColors.sage,
+          // On a hero card (dark in both themes) the badge keeps its light
+          // colours.
+          color: onDark ? AppPalette.light.amberPale : context.colors.sageFill,
           borderRadius: BorderRadius.circular(size * 0.32),
-          boxShadow: onDark ? null : AppShadows.soft,
+          boxShadow: onDark ? null : context.colors.shadowSoft,
         ),
         child: Image.asset(
           AppAssets.logo,
-          color: onDark ? AppColors.sageDark : Colors.white,
+          color: onDark ? AppPalette.light.sageDark : Colors.white,
           colorBlendMode: BlendMode.srcIn,
           fit: BoxFit.contain,
         ),
@@ -194,10 +196,10 @@ class _AuthCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? 22 : 32),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadii.xxl),
-        border: Border.all(color: AppColors.line),
-        boxShadow: AppShadows.raised,
+        border: Border.all(color: context.colors.line),
+        boxShadow: context.colors.shadowRaised,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,22 +247,23 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.errorPale,
+        color: context.colors.errorPale,
         borderRadius: BorderRadius.circular(AppRadii.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 18,
-            color: AppColors.error,
+            color: context.colors.error,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
-              style: context.text.bodyMedium?.copyWith(color: AppColors.error),
+              style: context.text.bodyMedium
+                  ?.copyWith(color: context.colors.error),
             ),
           ),
         ],
@@ -289,7 +292,7 @@ class _BrandPanel extends StatelessWidget {
           children: [
             const _BrandMark(size: 56, onDark: true),
             const Spacer(),
-            const Eyebrow('Daily Bible engagement', color: AppColors.sageSoft),
+            Eyebrow('Daily Bible engagement', color: context.colors.onHeroSoft),
             const SizedBox(height: 14),
             Text('Read.\nReflect.\nRespond.', style: display),
             const SizedBox(height: 18),

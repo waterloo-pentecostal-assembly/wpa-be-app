@@ -10,7 +10,7 @@ Companion documents: [`SCREENS.md`](SCREENS.md) (per-screen UI contract), [`../A
 
 ## 0. Rule constants
 
-Business-rule constants now live in their domain feature, in `lib/domain/<feature>/rules.dart`. `lib/app/constants.dart` re-exports them and adds `kWpaGiveUrl`. Look-and-feel constants (sizes, colours, asset paths) are in `lib/presentation/design_system/tokens.dart` (`AppColors`, `AppSizes`, `AppAssets`, …).
+Business-rule constants now live in their domain feature, in `lib/domain/<feature>/rules.dart`. `lib/app/constants.dart` re-exports them and adds `kWpaGiveUrl`. Look-and-feel constants (sizes, asset paths) are in `lib/presentation/design_system/tokens.dart` (`AppSizes`, `AppAssets`, …); colours are in `palette.dart` (`AppPalette.light` / `.dark`, read with `context.colors`).
 
 | Constant | Value | Defined in | Enforced by | Notes |
 |---|---|---|---|---|
@@ -155,7 +155,7 @@ Other rules and limits:
 
   | Day | `DayStatus` | UI colour (`tokens.dart`) |
   |---|---|---|
-  | completed | `completed` | `AppColors.dayCompleted`, green @25% |
+  | completed | `completed` | `context.colors.dayCompleted`, green @25% |
   | draft, today, or future | `neutral` | `dayNeutral`, grey.shade100 |
   | past and not completed | `late` | `dayLate`, amber @25% |
 
@@ -351,7 +351,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
   - The upload goes to `/users/{uid}/profile_photo/image{ext}` with % progress (`ProfileState.uploadPercent`).
   - Then `users/{uid}` is updated with `{thumbnail, profile_photo}` as `gs://` paths, and the user is reloaded into the session (`refreshCurrentUser`).
   - On failure the toast `Error uploading photo` shows.
-- **Logout**, Bible → **My Notes & Saved Verses** (every saved verse with its note, newest first, filterable to those with notes; open one to read it in full, add, edit or delete its note, remove it, or jump back to the reading it came from), and Settings → **Notification Settings**.
+- **Logout**, Bible → **My Notes & Saved Verses** (every saved verse with its note, newest first, filterable to those with notes; open one to read it in full, add, edit or delete its note, remove it, or jump back to the reading it came from), and Settings → **Notification Settings** and **Appearance** (System / Light / Dark; System follows the device. Stored on the device, not the account, so it also applies to the sign-in screens).
 - **Other** section, driven by the `links` doc:
   - **Privacy Policy** (`privacy_policy_link`, external)
   - **Terms of Use** (`terms_of_use_link`, external)

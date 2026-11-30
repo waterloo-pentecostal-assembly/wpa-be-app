@@ -9,7 +9,7 @@ class SplashPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.colors.paper,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -19,9 +19,9 @@ class SplashPage extends StatelessWidget {
               height: 64,
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                color: AppColors.sage,
+                color: context.colors.sageFill,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: AppShadows.raised,
+                boxShadow: context.colors.shadowRaised,
               ),
               child: Image.asset(
                 AppAssets.logo,

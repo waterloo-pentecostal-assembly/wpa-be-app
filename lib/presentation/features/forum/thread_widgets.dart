@@ -49,9 +49,9 @@ class ThreadMenu extends StatelessWidget {
         fixedSize: const Size.square(AppSizes.headerButton),
         minimumSize: const Size.square(AppSizes.headerButton),
         padding: EdgeInsets.zero,
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.line),
+        backgroundColor: context.colors.surface,
+        foregroundColor: context.colors.ink,
+        side: BorderSide(color: context.colors.line),
         shape: const CircleBorder(),
       ),
       onSelected: (action) {
@@ -88,15 +88,16 @@ class MenuRow extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    this.color = AppColors.ink,
+    this.color,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.colors.ink;
     return Row(
       children: [
         Icon(icon, size: 20, color: color),
@@ -150,8 +151,9 @@ class CommentTile extends StatelessWidget {
                   duration: AppDurations.fast,
                   padding: const EdgeInsets.fromLTRB(14, 6, 2, 12),
                   decoration: BoxDecoration(
-                    color:
-                        isReplyTarget ? AppColors.sagePale : AppColors.surface,
+                    color: isReplyTarget
+                        ? context.colors.sagePale
+                        : context.colors.surface,
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(4),
                       topRight: Radius.circular(AppRadii.lg),
@@ -159,8 +161,9 @@ class CommentTile extends StatelessWidget {
                       bottomRight: Radius.circular(AppRadii.lg),
                     ),
                     border: Border.all(
-                      color:
-                          isReplyTarget ? AppColors.sageLine : AppColors.line,
+                      color: isReplyTarget
+                          ? context.colors.sageLine
+                          : context.colors.line,
                     ),
                   ),
                   child: Column(
@@ -202,7 +205,7 @@ class CommentTile extends StatelessWidget {
                             ? Text(
                                 '[deleted]',
                                 style: context.text.bodyMedium?.copyWith(
-                                  color: AppColors.inkFaint,
+                                  color: context.colors.inkFaint,
                                   fontStyle: FontStyle.italic,
                                 ),
                               )
@@ -225,8 +228,8 @@ class CommentTile extends StatelessWidget {
                             : Icons.favorite_border_rounded,
                         size: 17,
                         color: permissions.isLiked
-                            ? AppColors.sage
-                            : AppColors.inkSoft,
+                            ? context.colors.sage
+                            : context.colors.inkSoft,
                       ),
                       onPressed: () => cubit.toggleLike(comment),
                     ),
@@ -236,8 +239,8 @@ class CommentTile extends StatelessWidget {
                         '${comment.likedBy.length}',
                         style: context.text.labelMedium?.copyWith(
                           color: permissions.isLiked
-                              ? AppColors.sage
-                              : AppColors.inkSoft,
+                              ? context.colors.sage
+                              : context.colors.inkSoft,
                         ),
                       ),
                     ),
@@ -245,7 +248,7 @@ class CommentTile extends StatelessWidget {
                       _ActionText(
                         label: 'Reply',
                         icon: Icons.reply_rounded,
-                        color: AppColors.sage,
+                        color: context.colors.sage,
                         onPressed: () => cubit.startReply(comment),
                       ),
                     if (hasReplies)
@@ -254,7 +257,7 @@ class CommentTile extends StatelessWidget {
                         icon: isCollapsed
                             ? Icons.expand_more_rounded
                             : Icons.expand_less_rounded,
-                        color: AppColors.inkSoft,
+                        color: context.colors.inkSoft,
                         onPressed: () => cubit.toggleReplies(comment.id),
                       ),
                   ],
@@ -309,10 +312,10 @@ class _CommentMenu extends StatelessWidget {
     final cubit = context.read<ThreadCubit>();
     return PopupMenuButton<CommentAction>(
       tooltip: 'Comment options',
-      icon: const Icon(
+      icon: Icon(
         Icons.more_horiz_rounded,
         size: 18,
-        color: AppColors.inkSoft,
+        color: context.colors.inkSoft,
       ),
       style: IconButton.styleFrom(
         minimumSize: const Size.square(32),
@@ -332,12 +335,12 @@ class _CommentMenu extends StatelessWidget {
           child: MenuRow(icon: Icons.flag_outlined, label: 'REPORT'),
         ),
         if (permissions.canDelete)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: CommentAction.delete,
             child: MenuRow(
               icon: Icons.delete_outline_rounded,
               label: 'DELETE',
-              color: AppColors.error,
+              color: context.colors.error,
             ),
           ),
         if (permissions.canEdit)

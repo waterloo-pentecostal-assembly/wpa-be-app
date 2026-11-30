@@ -96,7 +96,7 @@ class NewPostForm extends StatelessWidget {
               Text(
                 state.bodyError,
                 style: context.text.bodySmall?.copyWith(
-                  color: AppColors.error,
+                  color: context.colors.error,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -140,10 +140,10 @@ class _AnonymousOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: context.colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.md),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: context.colors.line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.md),

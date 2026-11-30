@@ -34,7 +34,8 @@ class PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kindColor = copy.isPrayerRequest ? AppColors.sage : AppColors.amber;
+    final kindColor =
+        copy.isPrayerRequest ? context.colors.sage : context.colors.amber;
     return AppCard(
       accent: kindColor,
       padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
@@ -49,8 +50,9 @@ class PostCard extends StatelessWidget {
                 copy.isPrayerRequest ? 'Prayer' : 'Testimony',
                 // Hands need a little more room than the badge's 12.
                 iconWidget: postKindIcon(copy, size: 14),
-                color:
-                    copy.isPrayerRequest ? AppColors.sage : AppColors.amberDeep,
+                color: copy.isPrayerRequest
+                    ? context.colors.sage
+                    : context.colors.amberDeep,
               ),
               _PostMenu(post: post, copy: copy, onSelected: onMenuAction),
             ],
@@ -120,7 +122,7 @@ class _PostMenu extends StatelessWidget {
     PostMenuAction value,
     IconData icon,
     String label, {
-    Color color = AppColors.ink,
+    Color? color,
   }) =>
       PopupMenuItem(
         value: value,
@@ -142,10 +144,10 @@ class _PostMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<PostMenuAction>(
       onSelected: onSelected,
-      icon: const Icon(
+      icon: Icon(
         Icons.more_horiz_rounded,
         size: 22,
-        color: AppColors.inkSoft,
+        color: context.colors.inkSoft,
       ),
       style: IconButton.styleFrom(
         minimumSize: const Size.square(36),
@@ -159,7 +161,7 @@ class _PostMenu extends StatelessWidget {
             PostMenuAction.delete,
             Icons.delete_outline_rounded,
             'DELETE',
-            color: AppColors.error,
+            color: context.colors.error,
           ),
           if (!post.isClosed)
             _item(
@@ -234,22 +236,22 @@ class ReactionIndicator extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.amberPale,
+            color: context.colors.amberPale,
             borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.schedule_rounded,
                 size: 14,
-                color: AppColors.amberDeep,
+                color: context.colors.amberDeep,
               ),
               const SizedBox(width: 5),
               Text(
                 'Pending',
                 style: context.text.labelMedium
-                    ?.copyWith(color: AppColors.amberDeep),
+                    ?.copyWith(color: context.colors.amberDeep),
               ),
             ],
           ),
@@ -258,13 +260,14 @@ class ReactionIndicator extends StatelessWidget {
     }
     return Row(
       children: [
-        postKindIcon(copy, size: 16, color: AppColors.sage),
+        postKindIcon(copy, size: 16, color: context.colors.sage),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             countedPhrase(
                 copy.reactionCountPrefix, post.reactionCount, 'other'),
-            style: context.text.labelMedium?.copyWith(color: AppColors.sage),
+            style:
+                context.text.labelMedium?.copyWith(color: context.colors.sage),
           ),
         ),
       ],

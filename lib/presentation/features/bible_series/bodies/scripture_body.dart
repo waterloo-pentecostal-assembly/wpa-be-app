@@ -24,8 +24,8 @@ class ScriptureBodyView extends StatelessWidget {
         Container(
           margin: const EdgeInsets.only(top: AppSpacing.sm),
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.line)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.colors.line)),
           ),
           child: const Row(
             children: [
@@ -63,8 +63,8 @@ class BibleVersionButton extends StatelessWidget {
     });
     if (label == null) return const SizedBox.shrink();
     return Material(
-      color: AppColors.surface,
-      shape: const StadiumBorder(side: BorderSide(color: AppColors.line)),
+      color: context.colors.surface,
+      shape: StadiumBorder(side: BorderSide(color: context.colors.line)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () {
@@ -85,22 +85,22 @@ class BibleVersionButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.menu_book_outlined,
                 size: 16,
-                color: AppColors.sage,
+                color: context.colors.sage,
               ),
               const SizedBox(width: 6),
               Text(
                 label.isEmpty ? 'Version' : label,
                 style: context.text.labelMedium?.copyWith(
-                  color: AppColors.sage,
+                  color: context.colors.sage,
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.arrow_drop_down,
                 size: 20,
-                color: AppColors.sage,
+                color: context.colors.sage,
               ),
             ],
           ),

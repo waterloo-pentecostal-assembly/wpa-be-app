@@ -63,8 +63,8 @@ class AdminQueuePage<T, C extends AdminQueueCubit<T>> extends StatelessWidget {
                           children: [
                             for (final item in state.items)
                               AdminQueueCard(
-                                kindLabel: _kindOf(item).$1,
-                                accent: _kindOf(item).$2,
+                                kindLabel: _kindOf(item, context.colors).$1,
+                                accent: _kindOf(item, context.colors).$2,
                                 onReject: () => cubit.reject(item),
                                 onApprove: () => cubit.approve(item),
                                 child: itemBuilder(context, item),
@@ -83,11 +83,11 @@ class AdminQueuePage<T, C extends AdminQueueCubit<T>> extends StatelessWidget {
   }
 
   /// Label and accent colour of a queue item.
-  static (String, Color) _kindOf(Object? item) => switch (item) {
-        LocalUser() => ('New user', AppColors.slate),
-        PrayerRequest() => ('Prayer request', AppColors.sage),
-        Testimony() => ('Testimony', AppColors.amber),
-        _ => ('Pending', AppColors.sage),
+  static (String, Color) _kindOf(Object? item, AppPalette c) => switch (item) {
+        LocalUser() => ('New user', c.slate),
+        PrayerRequest() => ('Prayer request', c.sage),
+        Testimony() => ('Testimony', c.amber),
+        _ => ('Pending', c.sage),
       };
 }
 
@@ -99,7 +99,7 @@ class AdminQueueCard extends StatelessWidget {
     required this.onReject,
     required this.onApprove,
     this.kindLabel,
-    this.accent = AppColors.sage,
+    this.accent,
   });
 
   final Widget child;
@@ -110,10 +110,11 @@ class AdminQueueCard extends StatelessWidget {
   final String? kindLabel;
 
   /// Leading stripe and label colour.
-  final Color accent;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
+    final accent = this.accent ?? context.colors.sage;
     return AppCard(
       accent: accent,
       padding: const EdgeInsets.fromLTRB(18, 16, 16, 14),
@@ -139,7 +140,7 @@ class AdminQueueCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onReject,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
+                    foregroundColor: context.colors.error,
                     minimumSize: const Size(0, 40),
                   ),
                   icon: const Icon(Icons.close_rounded, size: 18),

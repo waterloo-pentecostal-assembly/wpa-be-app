@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tokens.dart';
+import '../theme.dart';
 
 /// `buildCounter` for a field with a `maxLength`: nothing (and no space)
 /// until the text is within [within] characters of the limit, then
@@ -17,8 +17,8 @@ InputCounterWidgetBuilder nearLimitCounter({required int within}) => (
         '$currentLength/$maxLength',
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: currentLength > maxLength
-                  ? AppColors.error
-                  : AppColors.inkSoft,
+                  ? context.colors.error
+                  : context.colors.inkSoft,
             ),
       );
     };

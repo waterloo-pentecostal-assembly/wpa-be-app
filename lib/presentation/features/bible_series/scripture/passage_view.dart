@@ -56,6 +56,7 @@ class _PassageViewState extends State<PassageView> {
     final savedVerses =
         context.select((ScriptureCubit c) => c.state.savedVerses);
     final marks = _VerseMarks(
+      colors: context.colors,
       selected: selected,
       saved: {
         for (final v in savedVerses) ...v.verseIds,
@@ -80,7 +81,7 @@ class _PassageViewState extends State<PassageView> {
                 child: Text(
                   text,
                   style: context.text.titleSmall
-                      ?.copyWith(color: AppColors.inkSoft),
+                      ?.copyWith(color: context.colors.inkSoft),
                 ),
               ),
             PassageParagraph() => Padding(
@@ -138,11 +139,13 @@ class _PassageViewState extends State<PassageView> {
 
 class _VerseMarks {
   const _VerseMarks({
+    required this.colors,
     required this.selected,
     required this.saved,
     required this.noted,
   });
 
+  final AppPalette colors;
   final Set<String> selected;
   final Set<String> saved;
   final Set<String> noted;
@@ -150,16 +153,16 @@ class _VerseMarks {
   /// Selected: pale sage with a dotted sage underline. Saved: warm amber.
   TextStyle? styleFor(String verseId) {
     if (selected.contains(verseId)) {
-      return const TextStyle(
-        backgroundColor: AppColors.sageSoft,
+      return TextStyle(
+        backgroundColor: colors.sageSoft,
         decoration: TextDecoration.underline,
         decorationStyle: TextDecorationStyle.dotted,
-        decorationColor: AppColors.sage,
+        decorationColor: colors.sage,
         decorationThickness: 2,
       );
     }
     if (saved.contains(verseId)) {
-      return const TextStyle(backgroundColor: AppColors.amberPale);
+      return TextStyle(backgroundColor: colors.amberPale);
     }
     return null;
   }
@@ -179,12 +182,12 @@ class _NoteMarker extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => showVerseNotes(context, verseId),
-        child: const Padding(
-          padding: EdgeInsets.only(right: 4),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 4),
           child: Icon(
             Icons.sticky_note_2_outlined,
             size: 17,
-            color: AppColors.amber,
+            color: context.colors.amber,
           ),
         ),
       ),

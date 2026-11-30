@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../application/appearance/appearance_cubit.dart';
 import '../application/audio_player/audio_player_cubit.dart';
 import '../application/authentication/authentication_cubit.dart';
 import '../application/community_posts/new_post_cubit.dart';
@@ -14,6 +16,7 @@ import '../application/notifications/notifications_cubit.dart';
 import '../application/prayer_requests/prayer_requests_cubits.dart';
 import '../application/testimonies/testimonies_cubits.dart';
 import '../application/user_activity/last_active_recorder.dart';
+import '../domain/appearance/entities.dart';
 import '../domain/notifications/entities.dart';
 import '../infrastructure/bug_reports/diagnostics_log.dart';
 import '../presentation/design_system/theme.dart';
@@ -34,6 +37,23 @@ PushNotification _toPushNotification(RemoteMessage message) =>
       data: message.data,
     );
 
+/// The [MaterialApp.themeMode] for the user's [AppearanceMode].
+ThemeMode themeModeFor(AppearanceMode mode) => switch (mode) {
+      AppearanceMode.system => ThemeMode.system,
+      AppearanceMode.light => ThemeMode.light,
+      AppearanceMode.dark => ThemeMode.dark,
+    };
+
+/// Status bar icons that contrast with a page of [brightness].
+SystemUiOverlayStyle statusBarStyleFor(Brightness brightness) =>
+    SystemUiOverlayStyle(
+      // Android.
+      statusBarIconBrightness:
+          brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+      // iOS (the brightness of the content behind the status bar).
+      statusBarBrightness: brightness,
+    );
+
 /// Root widget: app-scope state, theme and router.
 class App extends StatefulWidget {
   const App({super.key, required this.config});
@@ -48,6 +68,9 @@ class _AppState extends State<App> {
   late final AuthenticationCubit _auth = AuthenticationCubit(getIt(), getIt())
     ..checkAuthentication();
   late final AudioPlayerCubit _audio = AudioPlayerCubit(getIt());
+  late final AppearanceCubit _appearance = AppearanceCubit(getIt());
+  static final ThemeData _lightTheme = buildAppTheme();
+  static final ThemeData _darkTheme = buildAppTheme(AppPalette.dark);
   late final LinksCubit _links = LinksCubit(getIt())..load();
   late final FirebaseMessagingService _messaging = getIt();
   late final NotificationsCubit _notifications = NotificationsCubit(
@@ -106,6 +129,7 @@ class _AppState extends State<App> {
     _router.dispose();
     _auth.close();
     _audio.close();
+    _appearance.close();
     _links.close();
     _notifications.close();
     super.dispose();
@@ -122,20 +146,30 @@ class _AppState extends State<App> {
         providers: [
           BlocProvider.value(value: _auth),
           BlocProvider.value(value: _audio),
+          BlocProvider.value(value: _appearance),
           BlocProvider.value(value: _links),
           BlocProvider.value(value: _notifications),
         ],
-        child: MaterialApp.router(
-          title: widget.config.title,
-          theme: buildAppTheme(),
-          debugShowCheckedModeBanner: false,
-          routerConfig: _router,
-          // Some dependencies (photo_view, cached_network_image, ...) still use
-          // the legacy package:flutter/material.dart library. The bridge gives
-          // them a legacy Theme/Localizations derived from ours.
-          builder: (context, child) =>
+        child: BlocSelector<AppearanceCubit, AppearanceState, AppearanceMode>(
+          selector: (s) => s.mode,
+          builder: (context, mode) => MaterialApp.router(
+            title: widget.config.title,
+            theme: _lightTheme,
+            darkTheme: _darkTheme,
+            themeMode: themeModeFor(mode),
+            debugShowCheckedModeBanner: false,
+            routerConfig: _router,
+            // Some dependencies (photo_view, cached_network_image, ...) still
+            // use the legacy package:flutter/material.dart library. The bridge
+            // gives them a legacy Theme/Localizations derived from ours.
+            builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+              // No page has an AppBar to set the status bar icons, so they
+              // follow the theme here.
+              value: statusBarStyleFor(Theme.of(context).brightness),
               // ignore: deprecated_member_use
-              MaterialUiCompatibilityBridge(child: child!),
+              child: MaterialUiCompatibilityBridge(child: child!),
+            ),
+          ),
         ),
       ),
     );

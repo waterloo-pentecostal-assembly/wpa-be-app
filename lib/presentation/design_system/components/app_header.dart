@@ -81,8 +81,8 @@ class AppHeader extends StatelessWidget {
     return Container(
       padding: padding ?? EdgeInsets.fromLTRB(gutter, 12, gutter, 14),
       decoration: divider
-          ? const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.line)),
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.colors.line)),
             )
           : null,
       child: Row(

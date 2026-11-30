@@ -27,10 +27,10 @@ class PillTabBar extends StatelessWidget implements PreferredSizeWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.line),
-        boxShadow: AppShadows.soft,
+        border: Border.all(color: context.colors.line),
+        boxShadow: context.colors.shadowSoft,
       ),
       child: TabBar(
         controller: controller,
@@ -39,11 +39,11 @@ class PillTabBar extends StatelessWidget implements PreferredSizeWidget {
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
-          color: AppColors.sage,
+          color: context.colors.sageFill,
           borderRadius: BorderRadius.circular(AppRadii.sm + 1),
         ),
         labelColor: Colors.white,
-        unselectedLabelColor: AppColors.inkSoft,
+        unselectedLabelColor: context.colors.inkSoft,
         labelStyle: style,
         unselectedLabelStyle: style,
         labelPadding: const EdgeInsets.symmetric(horizontal: 14),
@@ -82,10 +82,10 @@ class SegmentedTabs<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(AppRadii.lg),
-        border: Border.all(color: AppColors.line),
-        boxShadow: AppShadows.soft,
+        border: Border.all(color: context.colors.line),
+        boxShadow: context.colors.shadowSoft,
       ),
       child: Row(
         children: [
@@ -97,12 +97,12 @@ class SegmentedTabs<T> extends StatelessWidget {
   }
 
   Widget _segment(BuildContext context, SegmentOption<T> o, bool active) {
-    final fg = active ? Colors.white : AppColors.inkSoft;
+    final fg = active ? Colors.white : context.colors.inkSoft;
     return Semantics(
       selected: active,
       button: true,
       child: Material(
-        color: active ? AppColors.sage : Colors.transparent,
+        color: active ? context.colors.sageFill : Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadii.sm + 1),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.sm + 1),

@@ -4,7 +4,9 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/appearance/interfaces.dart';
 import '../domain/common/error_reporting.dart';
+import '../infrastructure/appearance/appearance_settings_store.dart';
 import '../infrastructure/bug_reports/diagnostics_log.dart';
 import '../services/audio/audio_setup.dart';
 import '../services/firebase_messaging_service.dart';
@@ -34,6 +36,7 @@ Future<void> bootstrap(AppConfig config) async {
     config,
     audioPlayer: audioPlayer,
     diagnosticsLog: diagnosticsLog,
+    appearance: await _openAppearanceSettings(),
   );
   try {
     await getIt<FirebaseMessagingService>().initialize();
@@ -42,4 +45,14 @@ Future<void> bootstrap(AppConfig config) async {
     reportError(e, stackTrace);
   }
   runApp(App(config: config));
+}
+
+/// Read before the first frame, so the app starts in the saved theme.
+Future<IAppearanceSettings> _openAppearanceSettings() async {
+  try {
+    return await AppearanceSettingsStore.open();
+  } catch (e, stackTrace) {
+    reportError(e, stackTrace);
+    return InMemoryAppearanceSettings();
+  }
 }

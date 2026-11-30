@@ -59,9 +59,9 @@ class _VideoBodyViewState extends State<VideoBodyView> {
           const SizedBox(height: AppSpacing.md),
         ],
         DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.all(Radius.circular(AppRadii.xl)),
-            boxShadow: AppShadows.soft,
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadii.xl)),
+            boxShadow: context.colors.shadowSoft,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -76,9 +76,9 @@ class _VideoBodyViewState extends State<VideoBodyView> {
     if (!_initialized) {
       return Container(
         height: 200,
-        color: AppColors.sageDark,
-        child: const Center(
-          child: CircularProgressIndicator(color: AppColors.sageSoft),
+        color: context.colors.sageDark,
+        child: Center(
+          child: CircularProgressIndicator(color: context.colors.sageSoft),
         ),
       );
     }
@@ -87,8 +87,8 @@ class _VideoBodyViewState extends State<VideoBodyView> {
         data: Theme.of(context).copyWith(
           extensions: [
             ...Theme.of(context).extensions.values,
-            const YoutubePlayerTheme(
-              progressBarActiveColor: AppColors.sageSoft,
+            YoutubePlayerTheme(
+              progressBarActiveColor: context.colors.sageSoft,
             ),
           ],
         ),
@@ -105,10 +105,10 @@ class _VideoBodyViewState extends State<VideoBodyView> {
           VideoProgressIndicator(
             _video!,
             allowScrubbing: true,
-            colors: const VideoProgressColors(
-              playedColor: AppColors.sageSoft,
-              backgroundColor: AppColors.inkFaint,
-              bufferedColor: AppColors.line,
+            colors: VideoProgressColors(
+              playedColor: context.colors.sageSoft,
+              backgroundColor: context.colors.inkFaint,
+              bufferedColor: context.colors.line,
             ),
           ),
         ],
@@ -134,7 +134,7 @@ class _ControlsOverlay extends StatelessWidget {
           child: value.isPlaying
               ? const SizedBox.expand()
               : ColoredBox(
-                  color: AppColors.sageDeep.withValues(alpha: 0.35),
+                  color: context.colors.sageDeep.withValues(alpha: 0.35),
                   child: Center(
                     child: Container(
                       width: 72,
@@ -143,9 +143,10 @@ class _ControlsOverlay extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: Colors.white.withValues(alpha: 0.92),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.play_arrow_rounded,
-                        color: AppColors.sage,
+                        // On the white disc.
+                        color: context.colors.sageFill,
                         size: 44,
                       ),
                     ),

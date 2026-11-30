@@ -156,8 +156,8 @@ class _VersionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      color: tinted ? AppColors.sagePale : AppColors.surface,
-      borderColor: tinted ? AppColors.sageSoft : AppColors.line,
+      color: tinted ? context.colors.sagePale : context.colors.surface,
+      borderColor: tinted ? context.colors.sageSoft : context.colors.line,
       shadow: !tinted,
       radius: AppRadii.xl,
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
@@ -187,10 +187,10 @@ class _VersionHeader extends StatelessWidget {
       children: [
         Text(
           abbreviation,
-          style: context.text.labelLarge?.copyWith(color: AppColors.sage),
+          style: context.text.labelLarge?.copyWith(color: context.colors.sage),
         ),
         if (onTap != null)
-          const Icon(Icons.arrow_drop_down, color: AppColors.sage, size: 20),
+          Icon(Icons.arrow_drop_down, color: context.colors.sage, size: 20),
       ],
     );
     return Row(
@@ -199,9 +199,9 @@ class _VersionHeader extends StatelessWidget {
           label
         else
           Material(
-            color: AppColors.surface,
-            shape: const StadiumBorder(
-              side: BorderSide(color: AppColors.sageLine),
+            color: context.colors.surface,
+            shape: StadiumBorder(
+              side: BorderSide(color: context.colors.sageLine),
             ),
             child: InkWell(
               customBorder: const StadiumBorder(),

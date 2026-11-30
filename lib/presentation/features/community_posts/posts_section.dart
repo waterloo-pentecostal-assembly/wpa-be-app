@@ -209,9 +209,9 @@ class _SharePrompt extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
       decoration: BoxDecoration(
-        color: AppColors.sagePale,
+        color: context.colors.sagePale,
         borderRadius: BorderRadius.circular(AppRadii.xl),
-        border: Border.all(color: AppColors.sageSoft),
+        border: Border.all(color: context.colors.sageSoft),
       ),
       child: Row(
         children: [
