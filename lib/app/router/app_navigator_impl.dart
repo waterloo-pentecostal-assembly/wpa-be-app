@@ -46,13 +46,27 @@ class GoRouterAppNavigator implements AppNavigator {
   void openFeaturedContent(String featuredId) =>
       _push(FeaturedContentRoute(featuredId: featuredId));
 
+  // The Community tab's sections are a location of the tab's root: going
+  // there switches tabs (from Home) or sections.
   @override
-  void openPrayerRequests({PostsTab tab = PostsTab.all}) =>
-      _push(PrayerRequestsRoute(tab: tab));
+  void openCommunity({CommunitySection section = CommunitySection.groups}) =>
+      _router.go(CommunityRoute(section: section).location);
 
   @override
-  void openTestimonies({PostsTab tab = PostsTab.all}) =>
-      _push(TestimoniesRoute(tab: tab));
+  void openPrayerRequests({PostsTab tab = PostsTab.all}) => _router
+      .go(CommunityRoute(section: CommunitySection.prayer, tab: tab).location);
+
+  @override
+  void openTestimonies({PostsTab tab = PostsTab.all}) => _router.go(
+      CommunityRoute(section: CommunitySection.testimonies, tab: tab).location);
+
+  @override
+  void openDevotionals() =>
+      openCommunity(section: CommunitySection.devotionals);
+
+  @override
+  void openDevotional(String devotionalId) =>
+      _push(DevotionalRoute(devotionalId: devotionalId));
 
   @override
   void openForum(String forumId) => _push(ForumRoute(forumId: forumId));
@@ -82,6 +96,9 @@ class GoRouterAppNavigator implements AppNavigator {
 
   @override
   void openBibleNotes() => _push(Routes.bibleNotes);
+
+  @override
+  void openReportProblem() => _push(Routes.reportProblem);
 
   @override
   void openUserVerification() => _push(Routes.userVerification);

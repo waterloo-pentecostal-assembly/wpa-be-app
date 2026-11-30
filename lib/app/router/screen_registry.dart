@@ -9,11 +9,14 @@ import '../../application/bible/bible_notes_cubit.dart';
 import '../../application/bible/scripture_cubit.dart';
 import '../../application/bible_series/all_bible_series_cubit.dart';
 import '../../application/bible_series/bible_series_detail_cubit.dart';
+import '../../application/bug_reports/bug_report_cubit.dart';
 import '../../application/challenge_groups/challenge_group_cubit.dart';
 import '../../application/challenge_groups/community_cubit.dart';
 import '../../application/challenge_groups/invite_members_cubit.dart';
 import '../../application/community_posts/post_list_cubit.dart';
 import '../../application/completions/content_detail_cubit.dart';
+import '../../application/devotionals/devotional_detail_cubit.dart';
+import '../../application/devotionals/devotionals_cubit.dart';
 import '../../application/engage/engage_home_cubit.dart';
 import '../../application/featured_content/featured_content_cubit.dart';
 import '../../application/featured_content/featured_content_detail_cubit.dart';
@@ -40,14 +43,15 @@ import '../../presentation/features/bible_series/content_detail_page.dart';
 import '../../presentation/features/community/challenge_group_page.dart';
 import '../../presentation/features/community/community_page.dart';
 import '../../presentation/features/community/invite_members_page.dart';
-import '../../presentation/features/community_posts/post_copy.dart';
-import '../../presentation/features/community_posts/posts_page.dart';
+import '../../presentation/features/devotionals/devotional_page.dart';
 import '../../presentation/features/engage/engage_home_page.dart';
+import '../../presentation/features/engage/widgets/life_together_section.dart';
 import '../../presentation/features/featured_content/featured_content_page.dart';
 import '../../presentation/features/forum/forum_page.dart';
 import '../../presentation/features/forum/thread_detail_page.dart';
 import '../../presentation/features/profile/notification_settings_page.dart';
 import '../../presentation/features/profile/profile_page.dart';
+import '../../presentation/features/profile/report_problem_page.dart';
 import '../app_info.dart';
 import '../constants.dart';
 import '../injection.dart';
@@ -92,6 +96,27 @@ abstract final class ScreenRegistry {
             create: (_) => FeaturedContentCubit(
               featuredContentRepository: getIt(),
               scriptureFor: _featuredScripture,
+            )..load(),
+          ),
+          // Home previews: life together and community devotionals.
+          BlocProvider<AllPostsCubit<PrayerRequest>>(
+            create: (_) => AllPrayerRequestsCubit(
+              actions: prayerRequestActions(),
+              events: getIt(),
+              pageSize: kHomePreviewCount,
+            )..load(),
+          ),
+          BlocProvider<AllPostsCubit<Testimony>>(
+            create: (_) => AllTestimoniesCubit(
+              actions: testimonyActions(),
+              events: getIt(),
+              pageSize: kHomePreviewCount,
+            )..load(),
+          ),
+          BlocProvider(
+            create: (_) => DevotionalsCubit(
+              devotionalsRepository: getIt(),
+              pageSize: kHomePreviewCount,
             )..load(),
           ),
         ],
@@ -200,65 +225,67 @@ abstract final class ScreenRegistry {
         events: getIt(),
       );
 
-  static Widget prayerRequests(PrayerRequestsRoute route) {
-    final actions = prayerRequestActions();
+  // ---- community ---------------------------------------------------------
+
+  /// The Community tab. Every section's cubits live here (created when the
+  /// section is first shown), so switching sections keeps their lists.
+  static Widget community(CommunityRoute route) {
+    final prayerRequests = prayerRequestActions();
+    final testimonies = testimonyActions();
     return MultiBlocProvider(
       providers: [
+        BlocProvider(
+          create: (_) => CommunityCubit(
+            challengeGroupsRepository: getIt(),
+            analytics: getIt(),
+            session: getIt(),
+          )..load(),
+        ),
         BlocProvider<AllPostsCubit<PrayerRequest>>(
           create: (_) =>
-              AllPrayerRequestsCubit(actions: actions, events: getIt())..load(),
+              AllPrayerRequestsCubit(actions: prayerRequests, events: getIt())
+                ..load(),
         ),
         BlocProvider<MyPostsCubit<PrayerRequest>>(
           create: (_) =>
-              MyPrayerRequestsCubit(actions: actions, events: getIt())..load(),
-        ),
-        BlocProvider<MyClosedPostsCubit<PrayerRequest>>(
-          create: (_) =>
-              MyAnsweredPrayerRequestsCubit(actions: actions, events: getIt())
+              MyPrayerRequestsCubit(actions: prayerRequests, events: getIt())
                 ..load(),
         ),
-      ],
-      child: PostsPage<PrayerRequest>(
-        copy: PostCopy.prayerRequests,
-        initialTab: route.tab,
-      ),
-    );
-  }
-
-  static Widget testimonies(TestimoniesRoute route) {
-    final actions = testimonyActions();
-    return MultiBlocProvider(
-      providers: [
+        BlocProvider<MyClosedPostsCubit<PrayerRequest>>(
+          create: (_) => MyAnsweredPrayerRequestsCubit(
+            actions: prayerRequests,
+            events: getIt(),
+          )..load(),
+        ),
         BlocProvider<AllPostsCubit<Testimony>>(
           create: (_) =>
-              AllTestimoniesCubit(actions: actions, events: getIt())..load(),
+              AllTestimoniesCubit(actions: testimonies, events: getIt())
+                ..load(),
         ),
         BlocProvider<MyPostsCubit<Testimony>>(
           create: (_) =>
-              MyTestimoniesCubit(actions: actions, events: getIt())..load(),
+              MyTestimoniesCubit(actions: testimonies, events: getIt())..load(),
         ),
         BlocProvider<MyClosedPostsCubit<Testimony>>(
           create: (_) =>
-              MyArchivedTestimoniesCubit(actions: actions, events: getIt())
+              MyArchivedTestimoniesCubit(actions: testimonies, events: getIt())
                 ..load(),
         ),
+        BlocProvider(
+          create: (_) =>
+              DevotionalsCubit(devotionalsRepository: getIt())..load(),
+        ),
       ],
-      child: PostsPage<Testimony>(
-        copy: PostCopy.testimonies,
-        initialTab: route.tab,
-      ),
+      child: CommunityPage(section: route.section, postsTab: route.tab),
     );
   }
 
-  // ---- community ---------------------------------------------------------
-
-  static Widget community() => BlocProvider(
-        create: (_) => CommunityCubit(
-          challengeGroupsRepository: getIt(),
-          analytics: getIt(),
-          session: getIt(),
+  static Widget devotional(DevotionalRoute route) => BlocProvider(
+        create: (_) => DevotionalDetailCubit(
+          devotionalId: route.devotionalId,
+          devotionalsRepository: getIt(),
         )..load(),
-        child: const CommunityPage(),
+        child: const DevotionalPage(),
       );
 
   static Widget challengeGroup(ChallengeGroupRoute route) => BlocProvider(
@@ -304,6 +331,14 @@ abstract final class ScreenRegistry {
           events: getIt(),
         )..load(),
         child: const BibleNotesPage(),
+      );
+
+  static Widget reportProblem() => BlocProvider(
+        create: (_) => BugReportCubit(
+          repository: getIt(),
+          diagnostics: getIt(),
+        )..load(),
+        child: const ReportProblemPage(),
       );
 
   // ---- admin -------------------------------------------------------------

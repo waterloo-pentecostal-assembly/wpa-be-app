@@ -11,6 +11,9 @@ enum NotificationSetting {
   forumCommentReplies,
   forumThreadComments,
   forumCommentLikes,
+  challengeGroupNudges,
+  challengeGroupUpdates,
+  challengeGroupReminders,
 }
 
 class NotificationSettingsEntity extends Equatable {
@@ -25,6 +28,9 @@ class NotificationSettingsEntity extends Equatable {
     required this.forumCommentReplies,
     required this.forumThreadComments,
     required this.forumCommentLikes,
+    required this.challengeGroupNudges,
+    required this.challengeGroupUpdates,
+    required this.challengeGroupReminders,
     required this.threadsFollowed,
   });
 
@@ -38,6 +44,9 @@ class NotificationSettingsEntity extends Equatable {
   final bool forumCommentReplies;
   final bool forumThreadComments;
   final bool forumCommentLikes;
+  final bool challengeGroupNudges;
+  final bool challengeGroupUpdates;
+  final bool challengeGroupReminders;
   final List<String> threadsFollowed;
 
   bool valueOf(NotificationSetting setting) => switch (setting) {
@@ -50,6 +59,9 @@ class NotificationSettingsEntity extends Equatable {
         NotificationSetting.forumCommentReplies => forumCommentReplies,
         NotificationSetting.forumThreadComments => forumThreadComments,
         NotificationSetting.forumCommentLikes => forumCommentLikes,
+        NotificationSetting.challengeGroupNudges => challengeGroupNudges,
+        NotificationSetting.challengeGroupUpdates => challengeGroupUpdates,
+        NotificationSetting.challengeGroupReminders => challengeGroupReminders,
       };
 
   NotificationSettingsEntity withSetting(NotificationSetting s, bool v) =>
@@ -67,6 +79,12 @@ class NotificationSettingsEntity extends Equatable {
             s == NotificationSetting.forumThreadComments ? v : null,
         forumCommentLikes:
             s == NotificationSetting.forumCommentLikes ? v : null,
+        challengeGroupNudges:
+            s == NotificationSetting.challengeGroupNudges ? v : null,
+        challengeGroupUpdates:
+            s == NotificationSetting.challengeGroupUpdates ? v : null,
+        challengeGroupReminders:
+            s == NotificationSetting.challengeGroupReminders ? v : null,
       );
 
   NotificationSettingsEntity copyWith({
@@ -79,6 +97,9 @@ class NotificationSettingsEntity extends Equatable {
     bool? forumCommentReplies,
     bool? forumThreadComments,
     bool? forumCommentLikes,
+    bool? challengeGroupNudges,
+    bool? challengeGroupUpdates,
+    bool? challengeGroupReminders,
     List<String>? threadsFollowed,
   }) {
     return NotificationSettingsEntity(
@@ -93,6 +114,11 @@ class NotificationSettingsEntity extends Equatable {
       forumCommentReplies: forumCommentReplies ?? this.forumCommentReplies,
       forumThreadComments: forumThreadComments ?? this.forumThreadComments,
       forumCommentLikes: forumCommentLikes ?? this.forumCommentLikes,
+      challengeGroupNudges: challengeGroupNudges ?? this.challengeGroupNudges,
+      challengeGroupUpdates:
+          challengeGroupUpdates ?? this.challengeGroupUpdates,
+      challengeGroupReminders:
+          challengeGroupReminders ?? this.challengeGroupReminders,
       threadsFollowed: threadsFollowed ?? this.threadsFollowed,
     );
   }
@@ -109,6 +135,9 @@ class NotificationSettingsEntity extends Equatable {
         forumCommentReplies,
         forumThreadComments,
         forumCommentLikes,
+        challengeGroupNudges,
+        challengeGroupUpdates,
+        challengeGroupReminders,
         threadsFollowed,
       ];
 }

@@ -29,16 +29,21 @@ abstract final class Paths {
   static const forum = 'forums/:forumId';
   static const thread = 'forums/:forumId/threads/:threadId';
   static const featuredContent = 'featured/:featuredId';
+
+  /// Former locations of the prayer request / testimony screens; they
+  /// redirect to the Community tab's sections ([CommunityRoute]).
   static const prayerRequests = 'prayer-requests';
   static const testimonies = 'testimonies';
 
   // Children of [community] (relative).
   static const challengeGroup = 'groups/:groupId';
   static const inviteMembers = 'groups/:groupId/invite';
+  static const devotional = 'devotionals/:devotionalId';
 
   // Children of [profile] (relative).
   static const notificationSettings = 'notification-settings';
   static const bibleNotes = 'bible-notes';
+  static const reportProblem = 'report-problem';
 
   // Children of [admin] (relative).
   static const userVerification = 'user-verification';
@@ -76,6 +81,8 @@ abstract final class Routes {
   static const notificationSettings =
       _Fixed('${Paths.profile}/${Paths.notificationSettings}');
   static const bibleNotes = _Fixed('${Paths.profile}/${Paths.bibleNotes}');
+  static const reportProblem =
+      _Fixed('${Paths.profile}/${Paths.reportProblem}');
   static const admin = _Fixed(Paths.admin);
   static const userVerification =
       _Fixed('${Paths.admin}/${Paths.userVerification}');
@@ -193,34 +200,51 @@ PostsTab parsePostsTab(String? value) => PostsTab.values.firstWhere(
       orElse: () => PostsTab.all,
     );
 
-class PrayerRequestsRoute extends AppRoute {
-  const PrayerRequestsRoute({this.tab = PostsTab.all});
+CommunitySection parseCommunitySection(String? value) =>
+    CommunitySection.values.firstWhere(
+      (s) => s.name == value,
+      orElse: () => CommunitySection.groups,
+    );
 
-  static PrayerRequestsRoute parse(Map<String, String> query) =>
-      PrayerRequestsRoute(tab: parsePostsTab(query['tab']));
+/// The Community tab on one of its sections, e.g.
+/// `/community?section=prayer&tab=mine`. [tab] only applies to the prayer
+/// request and testimony sections.
+class CommunityRoute extends AppRoute {
+  const CommunityRoute({
+    this.section = CommunitySection.groups,
+    this.tab = PostsTab.all,
+  });
 
+  static CommunityRoute parse(Map<String, String> query) => CommunityRoute(
+        section: parseCommunitySection(query['section']),
+        tab: parsePostsTab(query['tab']),
+      );
+
+  final CommunitySection section;
   final PostsTab tab;
 
-  @override
-  Uri get uri => Uri(
-        path: '${Paths.engage}/${Paths.prayerRequests}',
-        queryParameters: tab == PostsTab.all ? null : {'tab': tab.name},
-      );
-}
-
-class TestimoniesRoute extends AppRoute {
-  const TestimoniesRoute({this.tab = PostsTab.all});
-
-  static TestimoniesRoute parse(Map<String, String> query) =>
-      TestimoniesRoute(tab: parsePostsTab(query['tab']));
-
-  final PostsTab tab;
+  bool get _hasTabs =>
+      section == CommunitySection.prayer ||
+      section == CommunitySection.testimonies;
 
   @override
-  Uri get uri => Uri(
-        path: '${Paths.engage}/${Paths.testimonies}',
-        queryParameters: tab == PostsTab.all ? null : {'tab': tab.name},
-      );
+  Uri get uri {
+    final query = {
+      if (section != CommunitySection.groups) 'section': section.name,
+      if (_hasTabs && tab != PostsTab.all) 'tab': tab.name,
+    };
+    return Uri(
+      path: Paths.community,
+      queryParameters: query.isEmpty ? null : query,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is CommunityRoute && other.location == location;
+
+  @override
+  int get hashCode => location.hashCode;
 }
 
 class ChallengeGroupRoute extends AppRoute {
@@ -233,6 +257,19 @@ class ChallengeGroupRoute extends AppRoute {
 
   @override
   Uri get uri => Uri(path: '${Paths.community}/groups/${_seg(groupId)}');
+}
+
+class DevotionalRoute extends AppRoute {
+  const DevotionalRoute({required this.devotionalId});
+
+  static DevotionalRoute parse(Map<String, String> path) =>
+      DevotionalRoute(devotionalId: path['devotionalId']!);
+
+  final String devotionalId;
+
+  @override
+  Uri get uri =>
+      Uri(path: '${Paths.community}/devotionals/${_seg(devotionalId)}');
 }
 
 class InviteMembersRoute extends AppRoute {

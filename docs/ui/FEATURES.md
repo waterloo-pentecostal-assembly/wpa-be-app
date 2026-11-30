@@ -14,8 +14,8 @@ Business-rule constants now live in their domain feature, in `lib/domain/<featur
 
 | Constant | Value | Defined in | Enforced by | Notes |
 |---|---|---|---|---|
-| `kMaxPrayerRequestBody` | `500` | `domain/prayer_requests/rules.dart` | `validatePrayerBody` → `PrayerRequestBody` value object (input trimmed), used by `NewPrayerRequestCubit` | The rule is `length < 500`, so **499** characters is the real maximum. Message: `500 character limit exceeded`. |
-| `kMaxTestimonyBody` | `500` | `domain/testimonies/rules.dart` | `validateTestimonyBody` → `TestimonyBody`, used by `NewTestimonyCubit` | Same `< 500` rule and message. |
+| `kMaxPrayerRequestBody` | `500` | `domain/prayer_requests/rules.dart` | `validatePrayerBody` → `PrayerRequestBody` value object (input trimmed), used by `NewPrayerRequestCubit` | At most 500 (`length <= 500`). The new post field stops at 500 (`maxLength`, via `PostCopy.maxBodyLength`) and shows `n/500` from 400. Message (only reachable with many emoji near the limit, since the field counts characters as shown): `500 character limit exceeded`. |
+| `kMaxTestimonyBody` | `500` | `domain/testimonies/rules.dart` | `validateTestimonyBody` → `TestimonyBody`, used by `NewTestimonyCubit` | Same rule, field limit and message. |
 | `kMaxResponseBody` | `4000` | `domain/completions/rules.dart` | `validateResponseBody` → `ResponseBody` | **[KEPT] Not enforced.** Nothing constructs `ResponseBody`, so question answers have no length limit. The message `Response should be less than 4000 characters` is unused. |
 | `kPrayerRequestPerUserLimit` | `10` | `domain/prayer_requests/rules.dart` | `PrayerRequestsRepository.canAddPrayerRequest()` (counts the user's **approved** requests) | **[KEPT] Not enforced.** No cubit calls `canAddPrayerRequest()`. |
 | `kTestimoniesPerUserLimit` | `10` | `domain/testimonies/rules.dart` | `TestimoniesRepository.canAddTestimony()` | **[KEPT] Not enforced.** Never called. |
@@ -26,7 +26,7 @@ Business-rule constants now live in their domain feature, in `lib/domain/<featur
 | `kForumEditWindow` | `Duration(minutes: 15)` | `domain/forum/policies.dart` | `canEditThread`, `canEditComment` | Strict: `now - created_at` must be under 15 whole minutes. |
 | `kWpaGiveUrl` | `https://www.canadahelps.org/en/dne/15479` | `app/constants.dart` | `GiveCard` on Engage home (passed as `EngageHomePage.fallbackGiveUrl` by `ScreenRegistry.engageHome`) | Fallback giving page, used only when the `links` doc has no usable `give_link`. |
 | `kHelpEmailSubject` | `WPA_BE_APP_Help_Request` | `presentation/features/profile/profile_page.dart` | Profile → Help (mailto subject) | Moved out of `constants.dart`. |
-| `kReportEmailSubject` | `WPA_BE_APP_Problem_Report` | same | Profile → Report a Problem | |
+| `kMaxBugReportDescription` | `2000` | `domain/bug_reports/rules.dart` | `validateBugReportDescription` (trimmed), the Report a Problem field | Message: `2000 character limit exceeded`. (`kReportEmailSubject` was removed: Report a Problem is now an in-app form, §15.) |
 | `kMaxChallengeGroupMembers` | `20` | `domain/challenge_groups/rules.dart` | `ChallengeGroupsRepository` (invite, accept, join) | Counts members **and** pending invites. |
 | `kMaxChallengeGroupNameLength` | `40` | same | `validateGroupName` (trimmed) | Messages: `Enter a group name`, `Use at most 40 characters`. |
 | `kMaxChallengeGroupDescriptionLength` | `200` | same | `validateGroupDescription` (trimmed) | Optional. Message: `Use at most 200 characters`. |
@@ -48,7 +48,10 @@ Other rules and limits:
 | Engage home series fetch | Active series exists → `getBibleSeries(limit: 15, isActive: true)`. Otherwise → `limit: 3` (past series carousel) | `EngageHomeCubit.activeSeriesLimit` / `pastSeriesLimit` |
 | All Bible series list size | `20` (no pagination) | `AllBibleSeriesCubit.limit` |
 | Prayer request / testimony "All" page size | `15` (fixed; replaces the old screen-height calculation) | `AllPostsCubit.defaultPageSize` |
-| Infinite-scroll trigger | within `200` px of the end | `PostsPage` (`_scrollThreshold`) |
+| Infinite-scroll trigger | within `200` px of the end | `PostsSection` / `DevotionalsSection` (`_scrollThreshold`) |
+| Home previews (prayer requests, testimonies, community devotionals) | newest `3` of each | `kHomePreviewCount` (`features/engage/widgets/life_together_section.dart`) |
+| Lines of a prayer request / testimony on its home card | `4` | `kHomePostMaxLines` (same file) |
+| Devotionals page size | `10` | `DevotionalsCubit.defaultPageSize` |
 | Thread title | must be non-empty after trim; at most `120` characters (typing stops there, with a counter) | `kMaxThreadTitleLength` (`domain/forum/policies.dart`); `ThreadForm._isValid` (`presentation/features/forum/thread_form.dart`). This is a UI rule. |
 | Comment / reply (and a new thread's first comment) | at most `2000` characters (typing stops there; a counter shows from 1800, red when over) | `kMaxCommentLength` (`domain/forum/policies.dart`); `commentLengthCounter`, `fitsInComment` (`presentation/features/forum/comment_length.dart`). This is a UI rule. |
 | Profile photo thumbnail path | `…/profile_photo/thumbs/image_200x200.<ext>` | `profileThumbnailLocation` in `domain/user_profile/policies.dart` |
@@ -74,7 +77,7 @@ Other rules and limits:
 - Submit buttons are disabled until every field is filled and error-free (`isValid` on `SignInState`, `SignUpState`, `PasswordResetState`), and while `status == FormStatus.submitting`. `submit()` also guards against both cases.
 - **Sign-up** (`FirebaseAuthenticationFacade.registerWithEmailAndPassword`):
   - Creates a Firebase Auth user, then writes `users/{uid}` = `{first_name, last_name, email, reports: 0, is_verified: false, is_admin: false}` (`newUserDocument`).
-  - Adds a `users/{uid}/notification_settings/{auto}` doc with all nine flags set to `true` (`defaultNotificationSettings()`).
+  - Adds a `users/{uid}/notification_settings/{auto}` doc with all twelve flags set to `true` (`defaultNotificationSettings()`).
   - No verification email is sent at sign-up. If a Firestore write fails, the Auth user is deleted.
   - `email-already-in-use` → `A user with this email already exists. Please try signing in`.
   - On success the page shows **Registration Successful!** and then goes to Sign in.
@@ -216,10 +219,13 @@ Other rules and limits:
 
 ## 3. Prayer requests
 
+Prayer requests are a section of the Community tab (`/community?section=prayer`; the old `/engage/prayer-requests` redirects there). The home screen's "Life together · Pray & celebrate" shows the newest three as cards (cut to four lines) with **PRAY**, plus **+** and **View all** (no "my requests" link on home), or says there are none and offers to share one.
+
 **User stories**
 - I can browse all approved, open prayer requests (infinite scroll, pull to refresh) and tap **PRAY**.
-- I can see **My Open Requests** with a "Prayed by N others" count, or **Pending** while awaiting approval.
-- I can see **My Answered Prayers**.
+- I can see **Mine** (my open requests) with a "Prayed by N others" count, or **Pending** while awaiting approval.
+- I can see **Answered** (my answered prayers).
+- Each tab says so when it is empty.
 - I can post a new request, optionally anonymously. It needs admin approval before others see it.
 - On my own requests I can **DELETE**, or mark **PRAYER ANSWERED** if the request is still open. On others' requests I can **REPORT AS INAPPROPRIATE**.
 
@@ -227,7 +233,7 @@ Other rules and limits:
 - **All:** `prayer_requests where is_approved==true && is_answered==false orderBy date desc`. It is paged with an opaque cursor that `AllPrayerRequestsCubit` holds; the repository is stateless (fix B5). Page size is 15.
 - **Mine:** `user_id==me && is_answered==false orderBy date desc` (includes unapproved). **Answered:** `user_id==me && is_answered==true orderBy date desc`.
 - **New request** (`FirestorePostStore.create`) writes `{request, user_id, date: Timestamp.now(), is_anonymous, is_approved:false, is_answered:false, user_snippet:{first_name,last_name,thumbnail}}`.
-  - The body is validated by `PrayerRequestBody` (trimmed, `< kMaxPrayerRequestBody`). POST is enabled only when the body is non-empty and valid.
+  - The body is validated by `PrayerRequestBody` (trimmed, at most `kMaxPrayerRequestBody`; the field stops at it and shows a counter from 400). POST is enabled only when the body is non-empty and valid.
   - On success the toast **Prayer Request Submitted** shows, and the post appears at the top of *My Open Requests* via `PostCreated`.
   - On failure: `Unable to add prayer request.`
 - **Pray:** a transaction appends my uid to `prayed_by`. While in flight the button shows `...`. Then `hasReacted` → **PRAYED!**. Failure → `Unable to complete request.`
@@ -256,7 +262,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 | collection `prayer_requests`, closed flag `is_answered` | collection `testimonies`, closed flag `is_archived` |
 | `prayed_by`, button **PRAY** / **PRAYED!**, "Prayed by N other(s)" | `praised_by`, button **AMEN** / **PRAISED!**, "Praised by N other(s)" |
 | menu **PRAYER ANSWERED** | menu **ARCHIVE** |
-| tabs All / My Open Requests / My Answered Prayers | tabs All / My Shared Testimonies / My Archived Testimonies |
+| tabs All / Mine / Answered (`/community?section=prayer`) | tabs All / Mine / Archived (`/community?section=testimonies`) |
 | hint `Prayer Request`, toast `Prayer Request Submitted` | hint `Testimony`, toast `Testimony Submitted` |
 | report toast `Prayer Request has been reported` | `Testimony has been reported` |
 | events `prayer_request_*` | `testimony_created`, `amen_testimony`, `testimony_reported`, `testimony_deleted`, `testimony_answered` |
@@ -350,7 +356,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
   - **Privacy Policy** (`privacy_policy_link`, external)
   - **Terms of Use** (`terms_of_use_link`, external)
   - **Help** (mailto `help_email`, subject `kHelpEmailSubject`)
-  - **Report a Problem** (mailto `report_email`, subject `kReportEmailSubject`)
+  - **Report a Problem** (an in-app form, §15; the `links` doc's `report_email` is no longer used)
   - **Delete my Account** (confirmation dialog, see §1)
   - `Version <AppInfo.version>`
 - The unreachable lorem-ipsum `TermsOfUsePage` was deleted in `ce5befa`. Terms of Use opens only the external link. The in-app terms text is still a content gap.
@@ -360,9 +366,11 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 
 - Switches with optimistic updates; on failure they revert and show a toast (`NotificationSettingsCubit.toggle`):
   - General: Daily Engagement Reminder, Prayers, New Prayer Requests, Testimonies, New Testimonies
+  - Challenge Groups: Nudges, Group Updates, Group Reminders
   - Discussion Forum: New Threads, Replies, Thread Comments, Comment Likes
-- Stored in the first doc of `users/{uid}/notification_settings`.
-  - Fields: `daily_engagement_reminder, prayers, new_prayer_request, testimonies, new_testimony, new_forum_thread, forum_comment_replies, forum_thread_comments, forum_comment_likes, threads_followed[]` (`kNotificationSettingFields`).
+- Stored in the first doc of `users/{uid}/notification_settings`. When the user has none (an account made outside the app's sign-up, or a sign-up that stopped after the user document), the first read or write creates `users/{uid}/notification_settings/default` with the sign-up defaults (all twelve flags `true`), in a transaction so it is created once.
+  - Fields: `daily_engagement_reminder, prayers, new_prayer_request, testimonies, new_testimony, new_forum_thread, forum_comment_replies, forum_thread_comments, forum_comment_likes, challenge_group_nudges, challenge_group_updates, challenge_group_reminders, threads_followed[]` (`kNotificationSettingFields`).
+  - A missing flag reads as off, as on the server. Documents written before the challenge group flags existed show them off until the user turns them on.
   - Writes are single-field `update()`s (no transaction; they queue offline).
   - FCM topic subscription is done by Cloud Functions, not the app.
 - Errors: `Error loading notification settings`, `Unable to subscribe`, `Unable to unsubscribe`. The follow errors are in §5.
@@ -396,13 +404,13 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 | `notificationType` | Destination (branch → location) | Required data | Analytics (`analyticsEventForNotification`) |
 |---|---|---|---|
 | `dailyEngagementReminder` | Engage → `/engage/series/{bibleSeriesId}` (no id → `/engage`) | `bibleSeriesId` | `daily_engagement_notification_clicked` (+ `bible_series_viewed` from the cubit) |
-| `prayerRequestPrayed` | Engage → `/engage/prayer-requests?tab=mine` | — | — |
-| `testimonyPraised` | Engage → `/engage/testimonies?tab=mine` | — | — |
+| `prayerRequestPrayed` | Community → `/community?section=prayer&tab=mine` | — | — |
+| `testimonyPraised` | Community → `/community?section=testimonies&tab=mine` | — | — |
 | `userSignUp` | Admin → `/admin/user-verification` | — | — |
 | `newPrayerRequestForApproval` | Admin → `/admin/prayer-request-approval` | — | — |
 | `newTestimonyForApproval` | Admin → `/admin/testimony-approval` | — | — |
-| `newPrayerRequest` | Engage → `/engage/prayer-requests` (All tab) | — | — |
-| `newTestimony` | Engage → `/engage/testimonies` (All tab) | — | — |
+| `newPrayerRequest` | Community → `/community?section=prayer` (All tab) | — | — |
+| `newTestimony` | Community → `/community?section=testimonies` (All tab) | — | — |
 | `challengeGroupInvite` | Community → `/community` | — | — |
 | `challengeGroupNudge` | Community → `/community/groups/{groupId}` (no id → `/community`) | `groupId` | — |
 | `newForumThread`, `newForumComment`, `forumCommentReply`, `forumCommentLike` | Engage → `/engage/forums/{forumId}/threads/{threadId}?comment={commentId}` (missing ids → `/engage`) | `forumId`, `threadId`, optional `commentId` | `<notificationType>_notification_clicked` |
@@ -419,7 +427,7 @@ There is no notifications tab or inbox. The unwired placeholder `presentation/no
 
 ## 13. Community: challenge groups
 
-The **Community** tab (branch `/community`) is the home for community features; for now it holds challenge groups. Schema and the backend changes this feature needs: `docs/firestore/challenge_groups.md`.
+The **Community** tab (branch `/community`) brings together challenge groups, prayer requests (§3), testimonies (§4) and devotionals (§14), one section at a time, picked with a switcher (`?section=`). This section covers challenge groups (the Groups section). Schema and the backend changes this feature needs: `docs/firestore/challenge_groups.md`.
 
 **User stories**
 - I can create a challenge group, give it a name and an optional description, make it public or private, and share its 6-character code.
@@ -462,6 +470,48 @@ The **Community** tab (branch `/community`) is the home for community features; 
 
 ---
 
+## 14. Devotionals
+
+Reflections written by people in the church and approved for everyone. Reading only for now: submitting one for review needs a decision with the pastors (see `REDESIGN_NOTES.md`).
+
+**User stories**
+- In the Community tab's **Devotionals** section I see the latest devotionals, newest first (more load as I scroll, pull to refresh): who wrote it, its title and Scripture reference, and **Read devotional**.
+- On the home screen, under "From your church family · Community devotionals", I see the newest three as cards (writer, title, reference, the opening lines, **Read & reflect**), with **View all**. When there are none (or they can't be loaded) the section is left out.
+- Tapping one opens it: the title, the writer and date, the reference, and the whole reflection, which I can select and copy.
+
+**Business rules**
+- Data: `devotionals` documents (schema, query, index and rules: `docs/firestore/devotionals.md`). Only `is_approved == true` devotionals whose `published_at` has passed are listed, 10 at a time; documents without a title, body or `published_at` are skipped.
+- The writer is read from `users/{author_uid}`; without one (or when it can't be read) the card says just "Community devotional".
+- A devotional that is missing, not approved or malformed opens as "This devotional is no longer available".
+- **Implemented by**: `domain/devotionals/*` (`Devotional`, `IDevotionalsRepository`, `DevotionalsException`), `DevotionalsRepository` (with `UserSnippetLookup`), `DevotionalsCubit`, `DevotionalDetailCubit`, `DevotionalsSection` / `DevotionalCard` (Community tab), `DevotionalsPreviewCard` (home) and `DevotionalPage` (`/community/devotionals/:devotionalId`).
+
+## 15. Bug reports
+
+**User stories**
+- From Profile → **Report a Problem** I pick what kind of problem it is, describe what happened and send it, without leaving the app.
+- I can see exactly what else is sent with my report before I send it.
+- If I'm offline, I'm told it will be sent when I'm back online.
+
+**Business rules**
+- Categories: `not_working` (default), `looks_wrong`, `crash`, `other`. The description is required, trimmed, at most `kMaxBugReportDescription` (2000) characters.
+- Each report is one `bug_reports/{auto}` document: who sent it, the category and description, a one-line `summary`, `status: new`, `created_at` (server time), and the diagnostics as map fields. Schema and the security rule it needs: `docs/firestore/bug_reports.md`.
+- **Diagnostics** are collected when the form opens (`DiagnosticsCollector`) and shown on it:
+  - `app`: version (`AppInfo.version`), build number, package name and version, install source (`installer_store`) and install / update times, environment (`dev` / `localDev` / `prod`), build mode, Flutter and Dart versions, Firebase project
+  - `device`: platform, OS and version, make and model (iOS marketing name and model identifier), emulator or not, RAM, free / total disk, CPU cores, the app's memory use (current and peak); Android also API level, security patch, build and ABIs
+  - `display`: logical size, pixel ratio, orientation, refresh rate, light / dark
+  - `accessibility`: text scale, screen reader, bold text, high contrast, reduced motion, inverted colours, on/off switch labels
+  - `locale`: language and preferred languages, time zone and UTC offset, 24-hour clock, the device's local time
+  - `notifications`: push permission (iOS: alert, badge, sound, lock screen, notification centre) and the push token
+  - `account`: user id, name, email, admin, verified, email verified, account creation and last sign-in times, sign-in providers
+  - `session`: when the app started, minutes since, the last 20 screens visited and the last 10 unexpected errors (type, message, top 12 stack frames), newest first
+- Not collected: the device's name, vendor / advertising identifiers, location, contacts or files.
+- A detail that can't be read is left out and noted in its section (`<name>_error`); collecting never stops a report being sent. If collecting fails outright, the report is sent without diagnostics.
+- Recent screens and errors come from `DiagnosticsLog` (`infrastructure/bug_reports/diagnostics_log.dart`), created in `bootstrap`: `installErrorHandling` adds every recorded error and the root widget adds every location the router shows. It is in memory only, so it covers the current run of the app.
+- Sending waits up to 15 s for the server. After that the report counts as sent (Firestore keeps the write and sends it once online); a later refusal is recorded with `reportError`.
+- **Implemented by**: `domain/bug_reports/*` (`BugReport`, `BugReportCategory`, `Diagnostics`, `IBugReportRepository`, `IDiagnosticsCollector`, `validateBugReportDescription`), `BugReportRepository`, `DiagnosticsCollector` (`device_info_plus`, `package_info_plus`, `FirebaseMessaging`, `FirebaseAuth`, `PlatformDispatcher`), `DiagnosticsLog`, `BugReportCubit` and `ReportProblemPage` (`/profile/report-problem`).
+
+---
+
 ## Appendix A — Analytics events
 
 All names are constants in `AnalyticsEvents` (`domain/common/analytics.dart`), logged through `IAnalytics`.
@@ -487,8 +537,9 @@ All names are constants in `AnalyticsEvents` (`domain/common/analytics.dart`), l
 |---|---|---|
 | `users/{uid}` | `FirebaseAuthenticationFacade.getSignedInUser`, `AdminService.getUnverifiedUsers`, `UserDirectoryRepository.search` (verified users) | sign-up (create), `UserProfileRepository.setProfilePhoto` (`thumbnail`, `profile_photo`), `UserProfileRepository.updateLastActive` (`last_active`), `AdminService` (`is_verified`, delete) |
 | `users/{uid}/devices/{token}` | `deviceTokenExists` | `addDeviceToken` (sign-in), delete on sign-out |
-| `users/{uid}/notification_settings/{auto}` | `NotificationSettingsService` | sign-up (create), toggles, `threads_followed` |
+| `users/{uid}/notification_settings/{auto}` | `NotificationSettingsService` | sign-up (create; `default` when created later for a user without one), toggles, `threads_followed` |
 | `account_deletion_requests/{auto}` | — | `initiateDelete` |
+| `bug_reports/{auto}` | — | `BugReportRepository.submit` (Report a Problem) |
 | `bible_series/{id}` (+ `series_content/{id}`) | `BibleSeriesRepository` | — |
 | `completions/{id}` (+ `responses/{id}`) | `CompletionsRepository` | `CompletionsRepository` (see `docs/firestore/completions.md`) |
 | `achievements/{uid}` | `AchievementsRepository` (own stream; group members' streams on the challenge group screen) | — (server) |
@@ -498,6 +549,7 @@ All names are constants in `AnalyticsEvents` (`domain/common/analytics.dart`), l
 | `forums/{forumId}` (+ `threads/{id}` + `comments/{id}`) | `ForumRepository` (streams) | `ForumRepository` |
 | `links/*` (single doc) | `LinksRepository` | — |
 | `featured_content/{id}` (`type: 'verse'`, `'pastors_encouragement'`) | `FeaturedContentRepository` (everything featured now; one by id; the pastor's `users/{uid}`) | — (admins) |
+| `devotionals/{id}` | `DevotionalsRepository` (approved and published, paged; one by id; the writer's `users/{uid}`) | — (admins) |
 | `users/{uid}/saved_verses/{id}` | `BibleReaderRepository` (by `content_id`, by `featured_content_id`, paged list) | `BibleReaderRepository` (add, note, delete) |
 | Storage `/responses/{uid}/…`, `/users/{uid}/profile_photo/image{ext}` (+ server `thumbs/*_200x200`) | `FirebaseStorageService.getDownloadUrl` | `startUpload` (`putData`), `deleteFile` |
 
@@ -525,3 +577,5 @@ Other pre-refactor defects that are gone:
 - Profile upload errors and admin errors were never rendered.
 
 Removed packages: `fluttertoast` and `rflutter_alert` (in `ce5befa`; feedback now goes through `presentation/foundation/feedback`), and `mockito` (in `02991fe`, replaced by `mocktail`).
+
+Added packages: `device_info_plus` and `package_info_plus` (device and build details for bug reports, §15).

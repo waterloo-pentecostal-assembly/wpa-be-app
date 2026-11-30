@@ -127,14 +127,22 @@ class HeroCard extends StatelessWidget {
 class IconTile extends StatelessWidget {
   const IconTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     this.size = AppSizes.iconTile,
     this.color = AppColors.sage,
     this.background = AppColors.sagePale,
     this.iconSize,
-  });
+  }) : assert(
+          (icon == null) != (iconWidget == null),
+          'Give an icon or an iconWidget',
+        );
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Drawn instead of [icon] (e.g. a [PrayingHandsIcon]), sized and coloured
+  /// like it.
+  final Widget? iconWidget;
   final double size;
   final Color color;
   final Color background;
@@ -150,7 +158,10 @@ class IconTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: iconSize ?? size * 0.5, color: color),
+      child: IconTheme.merge(
+        data: IconThemeData(size: iconSize ?? size * 0.5, color: color),
+        child: iconWidget ?? Icon(icon),
+      ),
     );
   }
 }
@@ -163,6 +174,7 @@ class StatusBadge extends StatelessWidget {
     this.color = AppColors.sage,
     this.background,
     this.icon,
+    this.iconWidget,
   });
 
   final String label;
@@ -172,13 +184,19 @@ class StatusBadge extends StatelessWidget {
   final Color? background;
   final IconData? icon;
 
+  /// Drawn instead of [icon] (e.g. a [PrayingHandsIcon]), coloured like it.
+  final Widget? iconWidget;
+
   @override
   Widget build(BuildContext context) {
     final text = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[
-          Icon(icon, size: 12, color: color),
+        if (iconWidget != null || icon != null) ...[
+          IconTheme.merge(
+            data: IconThemeData(size: 12, color: color),
+            child: iconWidget ?? Icon(icon),
+          ),
           const SizedBox(width: 4),
         ],
         Flexible(

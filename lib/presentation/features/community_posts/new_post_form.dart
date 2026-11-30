@@ -20,7 +20,11 @@ void showNewPostForm(BuildContext context, PostCopy copy) {
   );
 }
 
-/// The design's community composer: a heading, the text field, the
+/// How close to the limit the counter of the new post field appears.
+const _counterWithin = 100;
+
+/// The design's community composer: a heading, the text field (up to
+/// [PostCopy.maxBodyLength] characters, with a counter near it), the
 /// anonymous option and CANCEL / POST.
 class NewPostForm extends StatelessWidget {
   const NewPostForm({
@@ -56,7 +60,7 @@ class NewPostForm extends StatelessWidget {
           children: [
             Row(
               children: [
-                IconTile(icon: postKindIcon(copy)),
+                IconTile(iconWidget: postKindIcon(copy)),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
@@ -81,6 +85,8 @@ class NewPostForm extends StatelessWidget {
               minLines: 4,
               maxLines: null,
               autofocus: true,
+              maxLength: copy.maxBodyLength,
+              buildCounter: nearLimitCounter(within: _counterWithin),
               onChanged: cubit.bodyChanged,
               style: context.textStyles.input,
               decoration: InputDecoration(hintText: copy.newPostHint),

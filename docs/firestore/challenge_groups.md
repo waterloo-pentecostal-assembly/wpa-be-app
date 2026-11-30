@@ -119,7 +119,15 @@ Called with `FirebaseFunctions.httpsCallable('nudgeChallengeGroupMember').call({
 
 A trigger on `challenge_groups/{groupId}` updates can notify uids newly added to `invited_ids`, with data `{notificationType: 'challengeGroupInvite', groupId}`. Tapping it opens the Community tab, which lists the invite.
 
-Consider a notification setting for nudges/invites: the app's notification settings document has no field for them yet, and `getOptedInDeviceTokens` treats a missing field as opted out.
+Notification settings for groups: the app's settings document (`users/{uid}/notification_settings/*`) has three flags, toggled under **Challenge Groups** in Notification Settings. The functions should only notify users who have the matching flag on:
+
+| Field | For |
+|---|---|
+| `challenge_group_nudges` | nudges (`nudgeChallengeGroupMember`) |
+| `challenge_group_updates` | invites and changes to the user's groups (e.g. the invite notification above) |
+| `challenge_group_reminders` | reminders to keep up with the group's reading |
+
+Sign-up (and the app, for users without a settings document) writes all three as `true`. Documents written before these flags existed have none of them, and `getOptedInDeviceTokens` treats a missing field as opted out, so those users get no group notifications until they turn them on, unless the backend backfills the fields.
 
 ### 4. Functions: keep `search_tokens` up to date
 

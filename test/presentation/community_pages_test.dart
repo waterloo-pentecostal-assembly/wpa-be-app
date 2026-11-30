@@ -42,8 +42,12 @@ void main() {
   });
 
   /// Pumps [screen] as the second route, so popping it is observable.
-  Future<void> pump(WidgetTester tester, Widget screen) async {
-    tester.view.physicalSize = const Size(390, 844);
+  Future<void> pump(
+    WidgetTester tester,
+    Widget screen, {
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -81,6 +85,8 @@ void main() {
           )..load(),
           child: const CommunityPage(),
         ),
+        // Tall enough for the groups below the section switcher.
+        size: const Size(390, 1400),
       );
     }
 

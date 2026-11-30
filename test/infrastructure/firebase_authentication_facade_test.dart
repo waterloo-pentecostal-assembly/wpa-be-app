@@ -267,6 +267,9 @@ void main() {
         'forum_comment_likes': true,
         'forum_comment_replies': true,
         'forum_thread_comments': true,
+        'challenge_group_nudges': true,
+        'challenge_group_updates': true,
+        'challenge_group_reminders': true,
       });
       verify(() => auth.createUserWithEmailAndPassword(
           email: 'jane@example.com', password: 'password123')).called(1);

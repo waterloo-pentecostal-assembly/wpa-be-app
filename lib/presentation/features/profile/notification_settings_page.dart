@@ -36,6 +36,24 @@ const _general = <_SettingCopy>[
   ),
 ];
 
+const _groups = <_SettingCopy>[
+  (
+    NotificationSetting.challengeGroupNudges,
+    'Nudges',
+    'Notify me when someone in my group nudges me'
+  ),
+  (
+    NotificationSetting.challengeGroupUpdates,
+    'Group Updates',
+    'Notify me of invites and changes to my groups'
+  ),
+  (
+    NotificationSetting.challengeGroupReminders,
+    'Group Reminders',
+    "Remind me to keep up with my group's reading"
+  ),
+];
+
 const _forum = <_SettingCopy>[
   (
     NotificationSetting.newForumThread,
@@ -61,8 +79,9 @@ const _forum = <_SettingCopy>[
 
 /// Push notification preferences. Expects a [NotificationSettingsCubit].
 ///
-/// One column of grouped switches; the two groups sit side by side on wide
-/// windows.
+/// One column of grouped switches (General, Challenge Groups, Discussion
+/// Forum); on wide windows General sits on the left, the other two on the
+/// right.
 class NotificationSettingsPage extends StatelessWidget {
   const NotificationSettingsPage({super.key});
 
@@ -111,7 +130,13 @@ class NotificationSettingsPage extends StatelessWidget {
                           breakpoint: 760,
                           stackedGap: 0,
                           start: group('General', _general),
-                          end: group('Discussion Forum', _forum),
+                          end: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              group('Challenge Groups', _groups),
+                              group('Discussion Forum', _forum),
+                            ],
+                          ),
                         ),
                       ],
                     );

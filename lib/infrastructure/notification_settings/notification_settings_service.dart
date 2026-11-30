@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/authentication/session.dart';
 import '../../domain/notification_settings/entities.dart';
-import '../../domain/notification_settings/exceptions.dart';
 import '../../domain/notification_settings/interfaces.dart';
+import '../authentication/user_document.dart';
 import '../common/firestore_data.dart';
 
 /// Firestore field name for each [NotificationSetting].
@@ -17,7 +17,14 @@ const Map<NotificationSetting, String> kNotificationSettingFields = {
   NotificationSetting.forumCommentReplies: 'forum_comment_replies',
   NotificationSetting.forumThreadComments: 'forum_thread_comments',
   NotificationSetting.forumCommentLikes: 'forum_comment_likes',
+  NotificationSetting.challengeGroupNudges: 'challenge_group_nudges',
+  NotificationSetting.challengeGroupUpdates: 'challenge_group_updates',
+  NotificationSetting.challengeGroupReminders: 'challenge_group_reminders',
 };
+
+/// Id of the settings document created for a user who has none (sign-up
+/// gives its document a generated id).
+const kDefaultNotificationSettingsId = 'default';
 
 /// Stateless: the settings document id is looked up for each write.
 class NotificationSettingsService implements INotificationSettingsService {
@@ -31,16 +38,24 @@ class NotificationSettingsService implements INotificationSettingsService {
       .doc(_session.requireUser().id)
       .collection('notification_settings');
 
+  /// The user's settings document. Sign-up writes it; when there is none
+  /// (an account made outside the app's sign-up, or one whose sign-up
+  /// stopped after the user document), it is created now with the same
+  /// defaults.
   Future<DocumentSnapshot<Map<String, dynamic>>> _settingsDoc() async {
     final settings = _settings();
     final snapshot = await settings.get();
-    if (snapshot.docs.isEmpty) {
-      throw const NotificationSettingsException(
-        code: NotificationSettingsExceptionCode.noNotificationSettings,
-        message: 'No notification settings exist',
-      );
-    }
-    return snapshot.docs.first;
+    if (snapshot.docs.isNotEmpty) return snapshot.docs.first;
+    // A fixed id and a transaction: two screens doing this at once create
+    // one document, and neither overwrites a change made in between.
+    final created = settings.doc(kDefaultNotificationSettingsId);
+    await _firestore.runTransaction((transaction) async {
+      final current = await transaction.get(created);
+      if (!current.exists) {
+        transaction.set(created, defaultNotificationSettings());
+      }
+    });
+    return created.get();
   }
 
   /// A plain update (no transaction needed: nothing is read first), so it
@@ -68,6 +83,10 @@ class NotificationSettingsService implements INotificationSettingsService {
       forumCommentReplies: flag(NotificationSetting.forumCommentReplies),
       forumThreadComments: flag(NotificationSetting.forumThreadComments),
       forumCommentLikes: flag(NotificationSetting.forumCommentLikes),
+      challengeGroupNudges: flag(NotificationSetting.challengeGroupNudges),
+      challengeGroupUpdates: flag(NotificationSetting.challengeGroupUpdates),
+      challengeGroupReminders:
+          flag(NotificationSetting.challengeGroupReminders),
       threadsFollowed: data.stringList('threads_followed'),
     );
   }

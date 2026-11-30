@@ -54,14 +54,14 @@ void main() {
     test('prayerRequestPrayed -> my prayer requests', () {
       expect(
         location({'notificationType': 'prayerRequestPrayed'}),
-        '/engage/prayer-requests?tab=mine',
+        '/community?section=prayer&tab=mine',
       );
     });
 
     test('testimonyPraised -> my testimonies', () {
       expect(
         location({'notificationType': 'testimonyPraised'}),
-        '/engage/testimonies?tab=mine',
+        '/community?section=testimonies&tab=mine',
       );
     });
 
@@ -89,14 +89,14 @@ void main() {
     test('newPrayerRequest -> prayer requests', () {
       expect(
         location({'notificationType': 'newPrayerRequest'}),
-        '/engage/prayer-requests',
+        '/community?section=prayer',
       );
     });
 
     test('newTestimony -> testimonies', () {
       expect(
         location({'notificationType': 'newTestimony'}),
-        '/engage/testimonies',
+        '/community?section=testimonies',
       );
     });
 

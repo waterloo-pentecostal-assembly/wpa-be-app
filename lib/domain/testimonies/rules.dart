@@ -1,4 +1,5 @@
-/// Posts must be shorter than this many characters.
+/// Most characters in a post (after trimming). The new post field stops
+/// at it and shows a counter near it.
 const kMaxTestimonyBody = 500;
 
 /// Approved posts allowed per user. Declared but (as before the refactor) not

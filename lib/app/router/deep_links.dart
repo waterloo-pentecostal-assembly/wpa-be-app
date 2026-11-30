@@ -51,9 +51,15 @@ Uri? locationForNotification(Map<String, dynamic> data) {
           ? Routes.engage.uri
           : BibleSeriesRoute(seriesId: seriesId).uri;
     case 'prayerRequestPrayed':
-      return const PrayerRequestsRoute(tab: PostsTab.mine).uri;
+      return const CommunityRoute(
+        section: CommunitySection.prayer,
+        tab: PostsTab.mine,
+      ).uri;
     case 'testimonyPraised':
-      return const TestimoniesRoute(tab: PostsTab.mine).uri;
+      return const CommunityRoute(
+        section: CommunitySection.testimonies,
+        tab: PostsTab.mine,
+      ).uri;
     case 'userSignUp':
       return Routes.userVerification.uri;
     case 'newPrayerRequestForApproval':
@@ -61,9 +67,9 @@ Uri? locationForNotification(Map<String, dynamic> data) {
     case 'newTestimonyForApproval':
       return Routes.testimonyApproval.uri;
     case 'newPrayerRequest':
-      return const PrayerRequestsRoute().uri;
+      return const CommunityRoute(section: CommunitySection.prayer).uri;
     case 'newTestimony':
-      return const TestimoniesRoute().uri;
+      return const CommunityRoute(section: CommunitySection.testimonies).uri;
     case 'challengeGroupInvite':
       return Routes.community.uri;
     case 'challengeGroupNudge':

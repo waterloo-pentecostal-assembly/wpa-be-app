@@ -16,9 +16,11 @@ import '../domain/authentication/interfaces.dart';
 import '../domain/authentication/session.dart';
 import '../domain/bible/interfaces.dart';
 import '../domain/bible_series/interfaces.dart';
+import '../domain/bug_reports/interfaces.dart';
 import '../domain/challenge_groups/interfaces.dart';
 import '../domain/common/analytics.dart';
 import '../domain/completions/interfaces.dart';
+import '../domain/devotionals/interfaces.dart';
 import '../domain/featured_content/interfaces.dart';
 import '../domain/forum/interfaces.dart';
 import '../domain/links/interface.dart';
@@ -33,9 +35,13 @@ import '../infrastructure/authentication/firebase_authentication_facade.dart';
 import '../infrastructure/bible/bible_api_repository.dart';
 import '../infrastructure/bible/bible_reader_repository.dart';
 import '../infrastructure/bible_series/bible_series_repository.dart';
+import '../infrastructure/bug_reports/bug_report_repository.dart';
+import '../infrastructure/bug_reports/diagnostics_collector.dart';
+import '../infrastructure/bug_reports/diagnostics_log.dart';
 import '../infrastructure/challenge_groups/challenge_groups_repository.dart';
 import '../infrastructure/challenge_groups/user_directory_repository.dart';
 import '../infrastructure/completions/completions_repository.dart';
+import '../infrastructure/devotionals/devotionals_repository.dart';
 import '../infrastructure/featured_content/featured_content_repository.dart';
 import '../infrastructure/forum/forum_repository.dart';
 import '../infrastructure/links/links_repository.dart';
@@ -47,6 +53,7 @@ import '../infrastructure/user_profile/user_profile_repository.dart';
 import '../services/firebase_messaging_service.dart';
 import '../services/firebase_storage_service.dart';
 import 'app_config.dart';
+import 'app_info.dart';
 
 /// Service locator. Only used inside `lib/app` (composition root); everything
 /// else receives its dependencies through constructors or providers.
@@ -58,15 +65,18 @@ String get _emulatorHost =>
     defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
 
 /// Registers services, repositories and app-wide singletons. Screen cubits
-/// are created by `router/screen_registry.dart`. [audioPlayer] is created by
-/// `bootstrap` (it starts the background audio service).
+/// are created by `router/screen_registry.dart`. [audioPlayer] and
+/// [diagnosticsLog] are created by `bootstrap` (it starts the background
+/// audio service, and errors are logged from the start).
 void configureDependencies(
   AppConfig config, {
   required IAudioPlayer audioPlayer,
+  required DiagnosticsLog diagnosticsLog,
 }) {
   getIt
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<IAudioPlayer>(audioPlayer)
+    ..registerSingleton<DiagnosticsLog>(diagnosticsLog)
     // Firebase SDKs
     ..registerLazySingleton<FirebaseStorage>(() => FirebaseStorage.instance)
     ..registerLazySingleton<FirebaseMessaging>(() => FirebaseMessaging.instance)
@@ -134,6 +144,8 @@ void configureDependencies(
         () => PrayerRequestsRepository(getIt(), getIt(), getIt()))
     ..registerLazySingleton<IFeaturedContentRepository>(
         () => FeaturedContentRepository(getIt(), getIt()))
+    ..registerLazySingleton<IDevotionalsRepository>(
+        () => DevotionalsRepository(getIt(), getIt()))
     ..registerLazySingleton<ITestimoniesRepository>(
         () => TestimoniesRepository(getIt(), getIt(), getIt()))
     ..registerLazySingleton<INotificationSettingsService>(
@@ -154,5 +166,18 @@ void configureDependencies(
       ),
     )
     ..registerLazySingleton<IUserDirectoryRepository>(
-        () => UserDirectoryRepository(getIt(), getIt(), getIt()));
+        () => UserDirectoryRepository(getIt(), getIt(), getIt()))
+    ..registerLazySingleton<IBugReportRepository>(
+        () => BugReportRepository(getIt(), getIt()))
+    ..registerLazySingleton<IDiagnosticsCollector>(
+      () => DiagnosticsCollector(
+        log: getIt(),
+        session: getIt(),
+        auth: getIt(),
+        messaging: getIt(),
+        appVersion: AppInfo.version,
+        environment: config.environment.name,
+        firebaseProject: getIt<FirebaseAuth>().app.options.projectId,
+      ),
+    );
 }

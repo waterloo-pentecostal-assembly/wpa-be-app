@@ -8,11 +8,13 @@ import 'post_copy.dart';
 
 enum PostMenuAction { delete, close, report }
 
-/// Icon of a post kind: a heart for prayer requests, a sparkle for
-/// testimonies.
-IconData postKindIcon(PostCopy copy) => copy.isPrayerRequest
-    ? Icons.favorite_border_rounded
-    : Icons.auto_awesome_outlined;
+/// Icon of a post kind: praying hands for prayer requests, raised (praise)
+/// hands for testimonies. Sized and coloured by the [IconTheme] unless
+/// [size] / [color] are given.
+Widget postKindIcon(PostCopy copy, {double? size, Color? color}) =>
+    copy.isPrayerRequest
+        ? PrayingHandsIcon(size: size, color: color)
+        : PraiseHandsIcon(size: size, color: color);
 
 /// Card of a prayer request / testimony with a menu and a trailing
 /// react button or indicator (design "community-post").
@@ -45,7 +47,8 @@ class PostCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               StatusBadge(
                 copy.isPrayerRequest ? 'Prayer' : 'Testimony',
-                icon: postKindIcon(copy),
+                // Hands need a little more room than the badge's 12.
+                iconWidget: postKindIcon(copy, size: 14),
                 color:
                     copy.isPrayerRequest ? AppColors.sage : AppColors.amberDeep,
               ),
@@ -208,7 +211,7 @@ class ReactButton extends StatelessWidget {
     } else {
       button = SoftButton(
         label: copy.reactLabel,
-        icon: postKindIcon(copy),
+        iconWidget: postKindIcon(copy),
         onPressed: onPressed,
       );
     }
@@ -255,7 +258,7 @@ class ReactionIndicator extends StatelessWidget {
     }
     return Row(
       children: [
-        Icon(postKindIcon(copy), size: 16, color: AppColors.sage),
+        postKindIcon(copy, size: 16, color: AppColors.sage),
         const SizedBox(width: 6),
         Flexible(
           child: Text(

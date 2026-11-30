@@ -4,23 +4,81 @@ import 'package:material_ui/material_ui.dart';
 import '../../../application/challenge_groups/community_cubit.dart';
 import '../../../application/common/load_status.dart';
 import '../../../domain/challenge_groups/entities.dart';
+import '../../../domain/prayer_requests/entities.dart';
+import '../../../domain/testimonies/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
 import '../../foundation/navigation/app_navigator.dart';
+import '../community_posts/post_copy.dart';
+import '../community_posts/posts_section.dart';
+import '../devotionals/devotionals_section.dart';
+import 'community_sections.dart';
 import 'group_forms.dart';
 import 'group_widgets.dart';
 
 /// Minimum card width before the group lists go to two columns.
 const _cardMinWidth = 320.0;
 
-/// Community tab. For now it holds challenge groups: invites, the user's
-/// groups, and creating / joining a group. Expects a [CommunityCubit] above
-/// it.
+/// Community tab: challenge groups, prayer requests, testimonies and
+/// devotionals, one section at a time. The section (and the prayer request /
+/// testimony tab) is part of the location (`CommunityRoute`), so the home
+/// screen, notifications and the [CommunitySectionSwitcher] open them through
+/// the navigator.
+///
+/// Expects a [CommunityCubit], the prayer request and testimony list cubits
+/// (`AllPostsCubit`, `MyPostsCubit`, `MyClosedPostsCubit`) and a
+/// `DevotionalsCubit` above it; each section reads only its own.
 class CommunityPage extends StatelessWidget {
-  const CommunityPage({super.key});
+  const CommunityPage({
+    super.key,
+    this.section = CommunitySection.groups,
+    this.postsTab = PostsTab.all,
+  });
+
+  final CommunitySection section;
+
+  /// Tab of the prayer request and testimony sections.
+  final PostsTab postsTab;
 
   @override
   Widget build(BuildContext context) {
+    final navigator = context.navigator;
+    final header = [
+      const PageHeading(
+        'Community',
+        padding: EdgeInsets.only(top: 20, bottom: 18),
+      ),
+      CommunitySectionSwitcher(
+        selected: section,
+        onSelected: (s) => navigator.openCommunity(section: s),
+      ),
+      const SizedBox(height: AppSpacing.xl),
+    ];
+    // Keyed so each section (and tab) starts at the top of its own scroll.
+    final body = switch (section) {
+      CommunitySection.groups => PageScrollView(
+          key: const ValueKey('groups'),
+          children: [...header, const _ChallengeGroupsSection()],
+        ),
+      CommunitySection.prayer => PostsSection<PrayerRequest>(
+          key: ValueKey('prayer-${postsTab.name}'),
+          copy: PostCopy.prayerRequests,
+          tab: postsTab,
+          header: header,
+          onTabSelected: (tab) => navigator.openPrayerRequests(tab: tab),
+        ),
+      CommunitySection.testimonies => PostsSection<Testimony>(
+          key: ValueKey('testimonies-${postsTab.name}'),
+          copy: PostCopy.testimonies,
+          tab: postsTab,
+          header: header,
+          onTabSelected: (tab) => navigator.openTestimonies(tab: tab),
+        ),
+      CommunitySection.devotionals => DevotionalsSection(
+          key: const ValueKey('devotionals'),
+          header: header,
+        ),
+    };
     return MultiBlocListener(
       listeners: [
         BlocListener<CommunityCubit, CommunityState>(
@@ -38,17 +96,7 @@ class CommunityPage extends StatelessWidget {
               context.navigator.openChallengeGroup(state.openGroupId!),
         ),
       ],
-      child: const Scaffold(
-        body: PageScrollView(
-          children: [
-            PageHeading(
-              'Community',
-              padding: EdgeInsets.only(top: 20, bottom: 18),
-            ),
-            _ChallengeGroupsSection(),
-          ],
-        ),
-      ),
+      child: Scaffold(body: body),
     );
   }
 }

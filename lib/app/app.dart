@@ -15,6 +15,7 @@ import '../application/prayer_requests/prayer_requests_cubits.dart';
 import '../application/testimonies/testimonies_cubits.dart';
 import '../application/user_activity/last_active_recorder.dart';
 import '../domain/notifications/entities.dart';
+import '../infrastructure/bug_reports/diagnostics_log.dart';
 import '../presentation/design_system/theme.dart';
 import '../presentation/foundation/navigation/app_navigator.dart';
 import '../services/firebase_messaging_service.dart';
@@ -53,6 +54,7 @@ class _AppState extends State<App> {
     _messaging.foregroundMessageStream.map(_toPushNotification),
   );
   late final GoRouter _router = buildAppRouter(auth: _auth);
+  late final DiagnosticsLog _diagnosticsLog = getIt();
   late final NotificationOpener _opener = NotificationOpener(
     analytics: getIt(),
     go: _router.go,
@@ -80,6 +82,8 @@ class _AppState extends State<App> {
     _lastActive = LastActiveRecorder(getIt(), getIt());
     // onShow: back from the background, not e.g. the notification shade.
     _lifecycle = AppLifecycleListener(onShow: _lastActive.appShown);
+    // Every location shown, for bug reports.
+    _router.routerDelegate.addListener(_recordScreen);
     // Notification tapped while the app was in the background.
     _openedSub = _messaging.openedMessageStream
         .listen((message) => _opener.open(message.data));
@@ -90,8 +94,12 @@ class _AppState extends State<App> {
     }).catchError((Object _) {});
   }
 
+  void _recordScreen() => _diagnosticsLog
+      .recordScreen('${_router.routerDelegate.currentConfiguration.uri}');
+
   @override
   void dispose() {
+    _router.routerDelegate.removeListener(_recordScreen);
     _openedSub?.cancel();
     _lifecycle.dispose();
     _lastActive.close();

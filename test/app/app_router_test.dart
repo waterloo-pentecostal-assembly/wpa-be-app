@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wpa_app/app/router/app_router.dart';
 import 'package:wpa_app/app/router/deep_links.dart';
+import 'package:wpa_app/app/router/routes.dart';
 import 'package:wpa_app/application/audio_player/audio_player_cubit.dart';
 import 'package:wpa_app/application/authentication/authentication_cubit.dart';
 import 'package:wpa_app/application/links/links_cubit.dart';
@@ -54,24 +55,60 @@ Widget _stub(String name, {List<(String, String)> links = const []}) => Builder(
       ),
     );
 
+/// The Community tab's root: counts how often it is created, to show that
+/// switching sections keeps it.
+class _CommunityStub extends StatefulWidget {
+  const _CommunityStub(this.route);
+
+  static int created = 0;
+
+  final CommunityRoute route;
+
+  @override
+  State<_CommunityStub> createState() => _CommunityStubState();
+}
+
+class _CommunityStubState extends State<_CommunityStub> {
+  @override
+  void initState() {
+    super.initState();
+    _CommunityStub.created++;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(
+          children: [
+            const Text('community'),
+            Text('section ${widget.route.section.name} '
+                '${widget.route.tab.name}'),
+            TextButton(
+              onPressed: () =>
+                  GoRouter.of(context).push('/community/groups/G1'),
+              child: const Text('open group'),
+            ),
+          ],
+        ),
+      );
+}
+
 RouteScreens _stubScreens() => RouteScreens(
       splash: () => _stub('splash'),
       signIn: () => _stub('sign in'),
       signUp: () => _stub('sign up'),
       passwordReset: () => _stub('reset'),
-      engageHome: () =>
-          _stub('engage home', links: [('open series', '/engage/series')]),
+      engageHome: () => _stub('engage home', links: [
+        ('open series', '/engage/series'),
+        ('open devotional', '/community/devotionals/D1'),
+      ]),
       allBibleSeries: () => _stub('all series'),
       bibleSeriesDetail: (r) => _stub('series ${r.seriesId}'),
       contentDetail: (r) => _stub('content ${r.contentId}'),
       forum: (r) => _stub('forum ${r.forumId}'),
       threadDetail: (r) =>
           _stub('thread ${r.threadId} focus ${r.focusCommentId}'),
-      prayerRequests: (r) => _stub('prayer requests ${r.tab.name}'),
-      testimonies: (r) => _stub('testimonies ${r.tab.name}'),
-      community: () => _stub('community', links: [
-        ('open group', '/community/groups/G1'),
-      ]),
+      community: _CommunityStub.new,
+      devotional: (r) => _stub('devotional ${r.devotionalId}'),
       challengeGroup: (r) => _stub('group ${r.groupId}', links: [
         ('invite', '/community/groups/${r.groupId}/invite'),
       ]),
@@ -79,8 +116,10 @@ RouteScreens _stubScreens() => RouteScreens(
       profile: () => _stub('profile', links: [
         ('settings', '/profile/notification-settings'),
         ('notes', '/profile/bible-notes'),
+        ('report', '/profile/report-problem'),
       ]),
       notificationSettings: () => _stub('notification settings'),
+      reportProblem: () => _stub('report problem'),
       bibleNotes: () => _stub('bible notes',
           links: [('open reading', '/engage/series/s1/content/c1')]),
       adminHome: () => _stub('admin home'),
@@ -299,6 +338,22 @@ void main() {
     expect(find.text('bible notes'), findsOneWidget);
   });
 
+  testWidgets('report a problem opens from profile; back returns',
+      (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('report'));
+    await tester.pumpAndSettle();
+    expect(find.text('report problem'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('profile'), findsOneWidget);
+  });
+
   testWidgets('signing out returns to sign in', (tester) async {
     await pumpApp(tester);
     when(facade.signOut).thenAnswer((_) async {});
@@ -326,12 +381,59 @@ void main() {
         locationForNotification({'notificationType': 'prayerRequestPrayed'})!
             .toString());
     await tester.pumpAndSettle();
-    expect(find.text('prayer requests mine'), findsOneWidget);
+    expect(find.text('section prayer mine'), findsOneWidget);
 
     router.go(locationForNotification({'notificationType': 'userSignUp'})!
         .toString());
     await tester.pumpAndSettle();
     expect(find.text('user verification'), findsOneWidget);
+  });
+
+  testWidgets('switching Community sections keeps the tab\'s page',
+      (tester) async {
+    _CommunityStub.created = 0;
+    await pumpApp(tester);
+    await signIn(tester);
+
+    router.go('/community?section=prayer');
+    await tester.pumpAndSettle();
+    expect(find.text('section prayer all'), findsOneWidget);
+    router.go('/community?section=testimonies&tab=closed');
+    await tester.pumpAndSettle();
+    expect(find.text('section testimonies closed'), findsOneWidget);
+    router.go('/community');
+    await tester.pumpAndSettle();
+    expect(find.text('section groups all'), findsOneWidget);
+
+    expect(_CommunityStub.created, 1);
+  });
+
+  testWidgets('the former prayer request and testimony screens redirect',
+      (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    router.go('/engage/prayer-requests?tab=closed');
+    await tester.pumpAndSettle();
+    expect(find.text('section prayer closed'), findsOneWidget);
+
+    router.go('/engage/testimonies');
+    await tester.pumpAndSettle();
+    expect(find.text('section testimonies all'), findsOneWidget);
+  });
+
+  testWidgets('a devotional opened from Home goes back to Home',
+      (tester) async {
+    await pumpApp(tester);
+    await signIn(tester);
+
+    await tester.tap(find.text('open devotional'));
+    await tester.pumpAndSettle();
+    expect(find.text('devotional D1'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('engage home'), findsOneWidget);
   });
 
   testWidgets('admin deep links fall back to Engage for non-admins',

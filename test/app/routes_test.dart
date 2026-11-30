@@ -76,14 +76,43 @@ void main() {
       );
     });
 
-    test('post tabs', () {
-      for (final tab in PostsTab.values) {
-        final uri = PrayerRequestsRoute(tab: tab).uri;
-        expect(PrayerRequestsRoute.parse(uri.queryParameters).tab, tab);
-        final t = TestimoniesRoute(tab: tab).uri;
-        expect(TestimoniesRoute.parse(t.queryParameters).tab, tab);
+    test('community sections and post tabs', () {
+      for (final section in CommunitySection.values) {
+        for (final tab in PostsTab.values) {
+          final route = CommunityRoute(section: section, tab: tab);
+          final parsed = CommunityRoute.parse(route.uri.queryParameters);
+          expect(parsed.section, section);
+          final hasTabs = section == CommunitySection.prayer ||
+              section == CommunitySection.testimonies;
+          expect(parsed.tab, hasTabs ? tab : PostsTab.all);
+          expect(route.uri.path, Paths.community);
+        }
       }
+      expect(const CommunityRoute().location, '/community');
+      expect(
+        const CommunityRoute(
+          section: CommunitySection.prayer,
+          tab: PostsTab.mine,
+        ).location,
+        '/community?section=prayer&tab=mine',
+      );
+      expect(
+        const CommunityRoute(section: CommunitySection.devotionals).location,
+        '/community?section=devotionals',
+      );
       expect(parsePostsTab('bogus'), PostsTab.all);
+      expect(parseCommunitySection('bogus'), CommunitySection.groups);
+    });
+
+    test('devotional', () {
+      const route = DevotionalRoute(devotionalId: 'a b');
+      expect(route.location, '/community/devotionals/a%20b');
+      expect(
+        DevotionalRoute.parse(
+                match(Paths.community, Paths.devotional, route.uri)!)
+            .devotionalId,
+        'a b',
+      );
     });
 
     test('challenge group and invite', () {
@@ -110,6 +139,7 @@ void main() {
       expect(Routes.notificationSettings.location,
           '/profile/notification-settings');
       expect(Routes.bibleNotes.location, '/profile/bible-notes');
+      expect(Routes.reportProblem.location, '/profile/report-problem');
       expect(Routes.userVerification.location, '/admin/user-verification');
       expect(Routes.allSeries.location, '/engage/series');
     });

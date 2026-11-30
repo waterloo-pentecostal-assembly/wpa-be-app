@@ -28,17 +28,17 @@ The UI was rebuilt from the Figma file **Modernize Bible Engagement App**. Its c
 
 ## Phone and tablet layouts
 
-Each screen was designed for both form factors. Pages choose their layout from the *available* width (the rail takes some), using `TwoColumn` (two columns from 680 px of content), `AdaptiveWrapGrid` (card columns) and `PageScrollView` (gutters 20 / 32 / 40, max width 1080). Reading content (scripture, threads, forms) is centred at 720 px.
+Each screen was designed for both form factors. Pages choose their layout from the *available* width (the rail takes some), using `TwoColumn` (two columns from 680 px of content), `AdaptiveWrapGrid` (masonry card columns: no gap under a short card beside a long one) and `PageScrollView` (gutters 20 / 32 / 40, max width 1080). Reading content (scripture, threads, forms) is centred at 720 px.
 
 | Screen | Phone | Tablet |
 |---|---|---|
-| Engage home (Figma "Today") | greeting, journey card for the current series, "Pray & celebrate" prayer/testimony cards, featured verse, Give card | journey card left, prayer/testimony cards right, featured verse and Give card below; past series become a grid when no series is active |
+| Engage home (Figma "Today") | greeting, journey card for the current series, "Life together · Pray & celebrate" (the newest three prayer requests, then testimonies, as cards with Pray / Amen, each with + and View all), "From your church family · Community devotionals" (the newest three, with View all), featured content, Give card | in landscape, the journey card on the left and Life together on the right, the card stretched to the same height; then the rest at full width, each row of cards up to three across (the next card peeking in when not all fit). In portrait, the phone's single column at full width. Past series become a grid when no series is active |
 | All Bible series | one column of cards | two columns |
 | Bible series detail (Figma series screen) | hero image, date-card strip, engagement cards, completion note, all in one scroll that ends at the last card; back and Discussion stay pinned at the top | hero as left column; date strip and a 2-column engagement grid on the right |
 | Content detail (Figma engagement page / Bible reader) | reading column; verse action panel as the bottom bar; "When you're ready" completion section | same, centred at 720 |
 | Prayer requests / Testimonies | pill tabs, share card, post cards | posts two per row |
 | Forum / Thread detail | thread cards; comment bubbles and a pinned reply composer | forum in two columns; thread centred at 720 |
-| Community (Figma groups hub) | hero with Create group / Join with code; invites; my groups; find a group | cards two per row |
+| Community (Figma groups hub, devotionals mock) | section switcher two by two (Groups, Prayer, Testimonies, Devotionals); groups: hero with Create group / Join with code, invites, my groups, find a group; prayer / testimonies: share prompt, All / Mine / Answered, cards; devotionals: hero and writer cards | switcher in one row; cards two per row |
 | Challenge group | hero, members leaderboard, invited, code | from about 1100 px: hero and code on the left, leaderboard and invited on the right |
 | Invite people | search, chips, results | centred at 720 |
 | Profile | sage account card, then grouped rows | card left, rows right |
@@ -86,8 +86,8 @@ These appear in the Figma but have no backing data or feature in the app. Per th
 - An inline "Compare / Read in KJV" block inside the selection panel. Compare exists as a sheet.
 
 **Community**
-- One Community tab merging Groups, Discussions, Prayer & Praise and Devotionals. Prayer requests and testimonies stay at `/engage/...` (route paths are fixed). Discussions need a forum that isn't tied to one series, or a "current series forum" lookup.
-- **Community devotionals:** member-written devotionals submitted for review, a list, and an admin devotional queue.
+- Discussions in the Community tab (it now has Groups, Prayer, Testimonies and Devotionals; prayer requests and testimonies moved there, and their old `/engage/...` paths redirect). Discussions need a forum that isn't tied to one series, or a "current series forum" lookup.
+- **Community devotionals:** reading them is built (list and devotional screen). Submitting one for review (the mock's "Share a devotional" form: title, optional Scripture reference, reflection, "Reviewed before publishing") and an admin devotional queue are not, pending a decision with the pastors.
 - A unified prayer and testimony feed with All / Prayer / Testimony filter chips and an inline composer. Comment counts and comments on posts; reaction counts beside PRAY on the All tab.
 - Discussions: likes on threads, a body field when creating a thread, inline nested reply composers and deeper nesting, and a thread summary card.
 

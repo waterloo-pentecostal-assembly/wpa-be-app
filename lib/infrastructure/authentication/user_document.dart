@@ -58,4 +58,7 @@ Map<String, dynamic> defaultNotificationSettings() => {
       'forum_comment_likes': true,
       'forum_comment_replies': true,
       'forum_thread_comments': true,
+      'challenge_group_nudges': true,
+      'challenge_group_updates': true,
+      'challenge_group_reminders': true,
     };

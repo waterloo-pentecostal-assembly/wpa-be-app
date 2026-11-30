@@ -25,6 +25,8 @@ import 'package:wpa_app/domain/bible/interfaces.dart';
 import 'package:wpa_app/domain/bible_series/entities.dart';
 import 'package:wpa_app/domain/bible_series/exceptions.dart';
 import 'package:wpa_app/domain/bible_series/interfaces.dart';
+import 'package:wpa_app/domain/bug_reports/entities.dart';
+import 'package:wpa_app/domain/bug_reports/interfaces.dart';
 import 'package:wpa_app/domain/challenge_groups/entities.dart';
 import 'package:wpa_app/domain/challenge_groups/interfaces.dart';
 import 'package:wpa_app/domain/common/analytics.dart';
@@ -33,6 +35,9 @@ import 'package:wpa_app/domain/common/media_upload.dart';
 import 'package:wpa_app/domain/common/paging.dart';
 import 'package:wpa_app/domain/completions/entities.dart';
 import 'package:wpa_app/domain/completions/interfaces.dart';
+import 'package:wpa_app/domain/devotionals/entities.dart';
+import 'package:wpa_app/domain/devotionals/exceptions.dart';
+import 'package:wpa_app/domain/devotionals/interfaces.dart';
 import 'package:wpa_app/domain/featured_content/entities.dart';
 import 'package:wpa_app/domain/featured_content/exceptions.dart';
 import 'package:wpa_app/domain/featured_content/interfaces.dart';
@@ -350,6 +355,9 @@ NotificationSettingsEntity buildNotificationSettings({
       forumCommentReplies: enabled,
       forumThreadComments: enabled,
       forumCommentLikes: enabled,
+      challengeGroupNudges: enabled,
+      challengeGroupUpdates: enabled,
+      challengeGroupReminders: enabled,
       threadsFollowed: threadsFollowed,
     );
 
@@ -731,6 +739,63 @@ class FakeFeaturedContentRepository
     return content;
   }
 }
+
+class FakeDevotionalsRepository
+    with FakeCalls
+    implements IDevotionalsRepository {
+  /// Published devotionals served page by page by [getDevotionals].
+  List<Devotional> all = [];
+
+  /// Cursors received by [getDevotionals], in order.
+  final List<PageCursor?> requestedCursors = [];
+
+  @override
+  Future<PageResult<Devotional>> getDevotionals({
+    required int limit,
+    PageCursor? after,
+  }) async {
+    requestedCursors.add(after);
+    record('getDevotionals');
+    return _page(all, limit, after);
+  }
+
+  @override
+  Future<Devotional> getDevotional(String id) async {
+    record('getDevotional');
+    final devotional = all.where((d) => d.id == id).firstOrNull;
+    if (devotional == null) {
+      throw const DevotionalsException(
+        code: DevotionalsExceptionCode.notFound,
+        message: 'This devotional is no longer available',
+      );
+    }
+    return devotional;
+  }
+}
+
+/// A devotional by Maya Roberts on Psalm 46:10.
+Devotional buildDevotional(
+  String id, {
+  String title = 'Meeting God in the quiet',
+  String body = 'Be still, and know that I am God.',
+  String reference = 'Psalm 46:10',
+  UserSnippet? author = const UserSnippet(
+    firstName: 'Maya',
+    lastName: 'Roberts',
+    thumbnailUrl: null,
+    thumbnail: null,
+  ),
+  DateTime? publishedAt,
+}) =>
+    Devotional(
+      id: id,
+      title: title,
+      body: body,
+      reference: reference,
+      publishedAt: publishedAt ?? DateTime(2026, 11, 20),
+      authorId: author == null ? null : 'maya',
+      author: author,
+    );
 
 /// A featured verse of [passageId] (default: John 3:16-17), featured through
 /// March 2026.
@@ -1767,5 +1832,59 @@ class FakeAudioPlayer with FakeCalls implements IAudioPlayer {
     record('stop');
     emitPosition(Duration.zero);
     emit(const AudioPlayback());
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bug reports
+// ---------------------------------------------------------------------------
+
+/// Diagnostics like the real collector's, cut down.
+const kFakeDiagnostics = Diagnostics(
+  summary: 'Version 3.0.1 (12) · iPhone 16 Pro · iOS 18.1',
+  sections: {
+    'app': {'version': '3.0.1', 'build_number': '12'},
+    'device': {
+      'platform': 'ios',
+      'model': 'iPhone 16 Pro',
+      'os': 'iOS',
+      'os_version': '18.1',
+      'is_physical_device': true,
+    },
+    'session': {
+      'recent_screens': [
+        {'location': '/profile/report-problem'},
+        {'location': '/engage'},
+      ],
+    },
+  },
+);
+
+class FakeBugReportRepository with FakeCalls implements IBugReportRepository {
+  /// Reports sent, with their diagnostics.
+  final sent = <(BugReport, Diagnostics)>[];
+
+  /// When set, [submit] waits for it (e.g. to stay offline).
+  Completer<void>? pending;
+
+  @override
+  Future<void> submit(BugReport report, Diagnostics diagnostics) async {
+    record('submit');
+    await pending?.future;
+    sent.add((report, diagnostics));
+  }
+}
+
+class FakeDiagnosticsCollector with FakeCalls implements IDiagnosticsCollector {
+  Diagnostics diagnostics = kFakeDiagnostics;
+
+  /// When set, [collect] waits for it.
+  Completer<void>? pending;
+
+  @override
+  Future<Diagnostics> collect() async {
+    record('collect');
+    await pending?.future;
+    return diagnostics;
   }
 }

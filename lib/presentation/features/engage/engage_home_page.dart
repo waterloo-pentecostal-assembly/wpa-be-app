@@ -2,23 +2,32 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../application/common/load_status.dart';
+import '../../../application/community_posts/post_list_cubit.dart';
+import '../../../application/devotionals/devotionals_cubit.dart';
 import '../../../application/engage/engage_home_cubit.dart';
 import '../../../application/featured_content/featured_content_cubit.dart';
+import '../../../domain/prayer_requests/entities.dart';
+import '../../../domain/testimonies/entities.dart';
 import '../../design_system/components.dart';
-import 'widgets/community_shortcuts.dart';
+import 'widgets/community_devotionals_section.dart';
 import 'widgets/current_series_card.dart';
 import 'widgets/featured_content_section.dart';
 import 'widgets/give_card.dart';
+import 'widgets/life_together_section.dart';
 import 'widgets/past_series_carousel.dart';
 
-/// Engage tab root ("Today"). Expects an [EngageHomeCubit] and a
-/// [FeaturedContentCubit] (what is featured now) above it.
+/// Engage tab root ("Today"). Expects an [EngageHomeCubit], a
+/// [FeaturedContentCubit] (what is featured now) and the cubits of
+/// [LifeTogetherSection] and [CommunityDevotionalsSection] above it.
 ///
-/// Phone: one column (series, pray & celebrate, featured, give).
-/// Tablet: the current series card on the left, the community shortcuts on
-/// the right, then the featured content and the give card across the full
-/// width. Without an active series: pray & celebrate, featured, past series,
-/// give.
+/// Phone: one column, the current series, life together (prayer requests
+/// and testimonies), community devotionals (when there are some), featured
+/// content, then the give card.
+/// Tablet: the current series card on the left and life together on the
+/// right, the card stretched to the same height; then the rest across the
+/// full width, up to three cards to a row.
+/// Without an active series: life together across the full width, and past
+/// series after the featured content.
 class EngageHomePage extends StatelessWidget {
   const EngageHomePage({super.key, required this.fallbackGiveUrl});
 
@@ -40,25 +49,32 @@ class EngageHomePage extends StatelessWidget {
             onRefresh: () => Future.wait([
               context.read<EngageHomeCubit>().refresh(),
               context.read<FeaturedContentCubit>().load(),
+              context.read<AllPostsCubit<PrayerRequest>>().refresh(),
+              context.read<AllPostsCubit<Testimony>>().refresh(),
+              context.read<DevotionalsCubit>().load(),
             ]),
             children: [
               PageHeading(
                 _greeting(state),
                 padding: const EdgeInsets.only(top: 16, bottom: 20),
               ),
-              if (state.hasActiveSeries) ...[
+              if (state.hasActiveSeries)
                 const TwoColumn(
                   startFlex: 23,
                   endFlex: 17,
+                  equalHeights: true,
+                  stackedGap: AppSpacing.xxl,
                   start: CurrentSeriesSection(),
-                  end: _PrayAndCelebrate(),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-                const FeaturedContentSection(),
-              ] else ...[
-                const _PrayAndCelebrate(),
-                const SizedBox(height: AppSpacing.xxl),
-                const FeaturedContentSection(),
+                  end: LifeTogetherSection(),
+                )
+              else
+                const LifeTogetherSection(),
+              const CommunityDevotionalsSection(
+                padding: EdgeInsets.only(top: AppSpacing.xxl),
+              ),
+              const SizedBox(height: AppSpacing.xxl),
+              const FeaturedContentSection(),
+              if (!state.hasActiveSeries) ...[
                 const PastSeriesSection(),
                 const SizedBox(height: AppSpacing.xxl),
               ],
@@ -79,32 +95,4 @@ String _greeting(EngageHomeState state) {
   };
   final name = state.firstName.trim();
   return name.isEmpty ? '$hello!' : '$hello, $name!';
-}
-
-/// "Pray & celebrate": the prayer request and testimony shortcut cards,
-/// side by side when there is room.
-class _PrayAndCelebrate extends StatelessWidget {
-  const _PrayAndCelebrate();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          eyebrow: 'Life together',
-          title: 'Pray & celebrate',
-          padding: EdgeInsets.only(bottom: 12),
-        ),
-        AdaptiveWrapGrid(
-          minItemWidth: 300,
-          maxColumns: 2,
-          children: [
-            CommunityShortcuts.prayerRequests(),
-            CommunityShortcuts.testimonies(),
-          ],
-        ),
-      ],
-    );
-  }
 }

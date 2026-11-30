@@ -58,7 +58,8 @@ App (lib/app/app.dart)
 - **Screen registry** (`lib/app/router/screen_registry.dart`) is the **only** place that maps a route to a widget and creates that screen's cubits. Each entry wraps the screen in a `BlocProvider` (or `MultiBlocProvider` for the posts screens), creates the cubit from `getIt` and the typed route params, and calls `..load()` where needed. Screens never create cubits or call `getIt`; they use `context.read`/`watch`/`select` and `BlocBuilder`/`BlocListener`. When you rebuild a screen, give it the **same** provider scope and replace only the `child:`. Some constructor arguments come from the route or the app, and the new widget needs equivalents:
   - `ContentDetailPage(contentType:)`: header text while loading (`?type=`).
   - `ThreadDetailPage(focusCommentId:)`: the comment to scroll to (`?comment=`, from notifications).
-  - `PostsPage<T>(copy:, initialTab:)`: one generic screen for prayer requests and testimonies, with copy from `PostCopy` and the tab from `?tab=`.
+  - `CommunityPage(section:, postsTab:)`: the Community tab's section (`?section=`) and, for prayer requests and testimonies, their tab (`?tab=`); `PostsSection<T>` is one generic section for both, with copy from `PostCopy`.
+  - `DevotionalPage`: one devotional (`/community/devotionals/:devotionalId`).
   - `AdminQueuePage<T, C>(title:, itemBuilder:)`: one generic screen for the three admin queues.
   - `ProfilePage(appVersion: AppInfo.version)`.
 - **`RouteScreens`** (`app_router.dart`) holds the registry functions plus the shell builder as overridable defaults. Tests swap in stub screens through it. If you add or rename a registry entry, update `RouteScreens` and `test/app/app_router_test.dart` too.

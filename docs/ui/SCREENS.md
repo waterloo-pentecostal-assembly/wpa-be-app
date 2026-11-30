@@ -11,9 +11,9 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 ## Contents
 - [How screens are wired](#how-screens-are-wired-read-first)
 - Root: [Splash](#splash) · [Sign in](#sign-in) · [Sign up](#sign-up) · [Password reset](#password-reset) · [Main shell](#main-shell-tabs)
-- Engage branch: [Engage home](#engage-home) · [All Bible series](#all-bible-series) · [Bible series detail](#bible-series-detail) · [Series content detail](#series-content-detail) · [Featured content](#featured-content) · [Prayer requests](#prayer-requests) · [Testimonies](#testimonies) · [New prayer request / New testimony form](#new-prayer-request--new-testimony-form-overlay) · [Forum](#forum-thread-list) · [Thread form](#thread-form-overlay) · [Thread detail](#thread-detail)
-- Community branch: [Community (incl. Find a group)](#community) · [Create / Edit group and Join with code sheets](#create-group--join-with-code-sheets) · [Challenge group](#challenge-group) · [Invite people](#invite-people)
-- Profile branch: [Profile](#profile) · [Notes & saved verses](#notes--saved-verses) · [Notification settings](#notification-settings) · [Terms of use](#terms-of-use-external-link-only) · [Notifications tab](#notifications-tab-planned-not-implemented)
+- Engage branch: [Engage home](#engage-home) · [All Bible series](#all-bible-series) · [Bible series detail](#bible-series-detail) · [Series content detail](#series-content-detail) · [Featured content](#featured-content) · [New prayer request / New testimony form](#new-prayer-request--new-testimony-form-overlay) · [Forum](#forum-thread-list) · [Thread form](#thread-form-overlay) · [Thread detail](#thread-detail)
+- Community branch: [Community (incl. Find a group)](#community) · [Prayer requests](#prayer-requests) · [Testimonies](#testimonies) · [Devotionals](#devotionals) · [Devotional](#devotional) · [Create / Edit group and Join with code sheets](#create-group--join-with-code-sheets) · [Challenge group](#challenge-group) · [Invite people](#invite-people)
+- Profile branch: [Profile](#profile) · [Notes & saved verses](#notes--saved-verses) · [Notification settings](#notification-settings) · [Report a problem](#report-a-problem) · [Terms of use](#terms-of-use-external-link-only) · [Notifications tab](#notifications-tab-planned-not-implemented)
 - Admin branch: [Admin home](#admin-home) · [Admin queues (User verification, Prayer request approval, Testimony approval)](#admin-queues)
 - Global: [Foreground push banner](#foreground-push-banner) · [Toasts](#toasts) · [Snackbars](#snackbars) · [Loader](#loader) · [Dialogs](#dialogs-catalogue) · [Photo viewer](#photo-viewer)
 - [Content body catalogue](#content-body-catalogue) · [Route & overlay index](#route--overlay-index) · [Two-pane readiness](#two-pane-list--detail-readiness-spec-82) · [Deep-link → screen map](#deep-link--screen-map) · [Analytics → screen map](#analytics--screen-map) · [Open issues](#open-issues-summary) · [Styles](#appendix--styles-theme-roles-and-tokens)
@@ -204,7 +204,7 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 All routes below are children of `/engage` in branch 0. Each builds its own cubit(s) from its path and query params. No Engage-wide providers remain: the old `EngagePage` blocs are gone, and Fixed (B7) means there is now one Bible-series state holder per route scope.
 
 ### Engage home
-- **Route:** `/engage` (`Paths.engage`, `Routes.engage`). Root of branch 0. `ScreenRegistry.engageHome()` → `MultiBlocProvider(EngageHomeCubit(...)..load(), FeaturedContentCubit(...)..load())` + `EngageHomePage(fallbackGiveUrl: kWpaGiveUrl)`.
+- **Route:** `/engage` (`Paths.engage`, `Routes.engage`). Root of branch 0. `ScreenRegistry.engageHome()` → `MultiBlocProvider(EngageHomeCubit(...)..load(), FeaturedContentCubit(...)..load(), AllPrayerRequestsCubit(pageSize: 3) as AllPostsCubit<PrayerRequest>, AllTestimoniesCubit(pageSize: 3) as AllPostsCubit<Testimony>, DevotionalsCubit(pageSize: 3))` (every one `..load()`; 3 = `kHomePreviewCount`) + `EngageHomePage(fallbackGiveUrl: kWpaGiveUrl)`.
 - **Entry points:**
   - the Home destination, re-tapping Home, and the landing page after sign-in
   - the fallback for admin deep links opened by non-admins
@@ -221,33 +221,31 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - getter `currentSeries` (the first series when one is active)
   - `FeaturedContentCubit` (route scope: everything featured now). `FeaturedContentState{status, items: List<FeaturedContent>, errorMessage}` (items are kept when a refresh fails); `scriptureFor(item)` is the `ScriptureCubit` (source `FeaturedContentScripture`) that reads that item's passage, created when it loads.
   - App scope: `LinksCubit` (`LinksState{status, links: AppLinks{giveLink, …}, errorMessage}`), read by the Give card when tapped.
+  - Life together and Community devotionals: the newest three approved prayer requests and testimonies (`PostListState`, incl. `reactingIds` for Pray / Amen; the cubits drop a post that is deleted, reported or closed elsewhere, from `AppEventBus`) and the newest three devotionals (`DevotionalsState`).
 - **States → what is shown:**
   - `status.isLoading` → `LoadingState`
   - otherwise a pull-to-refresh `ListView` with these sections in order:
     1. `PageHeading` `Good morning, <firstName>!` before noon, `Good evening, <firstName>!` from noon (local time, `EngageHomeState.dayPart`). With an empty first name: `Good morning!` / `Good evening!`. (`headlineLarge`)
-    2. if `hasActiveSeries`: the [Current series card](#current-series-card) (with the Pray & celebrate cards beside it on tablets), then [Featured](#featured-section); otherwise the Pray & celebrate shortcuts (3 and 4), then Featured, then the [Past Bible Series carousel](#past-bible-series-carousel)
-    3. **Prayer Requests** shortcuts (`CommunityShortcuts.prayerRequests`, `grey.shade100` background):
-       - section title `Prayer Requests`
-       - a row of tiles, height 50 scaled by text scale:
-         - `VIEW ALL` / `REQUESTS` (flex 2, `grey[300]`, radius 15)
-         - `VIEW MY` / `REQUESTS` (flex 2)
-         - a round `+` (flex 1, `black38`, add icon 40 in `grey.shade100`, semantics label `Prayer Request`)
-    4. **Testimonies** shortcuts: title `Testimonies`; tiles `VIEW ALL` / `TESTIMONIES`, `VIEW MY` / `TESTIMONIES`, `+` (semantics label `Testimony`)
+    2. if `hasActiveSeries`: the [Current series card](#current-series-card) and [Life together](#life-together) in a `TwoColumn(startFlex: 23, endFlex: 17, equalHeights: true)`: side by side when there is room (series card on the left, stretched to the height of Life together), otherwise stacked with a 32 px gap; then [Community devotionals](#community-devotionals) (when there are some) and [Featured](#featured-section). Otherwise Life together, Community devotionals, Featured, then the [Past Bible Series carousel](#past-bible-series-carousel)
+    3. <a id="life-together"></a>**Life together** (`LifeTogetherSection`, `widgets/life_together_section.dart`): eyebrow `Life together`, title `Pray & celebrate`, then two subsections, **Prayer Requests** then **Testimonies** (`PostsPreview<PrayerRequest>` / `PostsPreview<Testimony>`). Each:
+       - a heading: the kind's icon tile (40; praying hands on sage pale / praise hands on amber pale; left out when the heading is under 340 px wide, as beside the series card on a 1024 px tablet or on small phones), `Prayer Requests` / `Testimonies` (`titleLarge`), a `+` (`AddCircleButton`, tooltip `Share a request` / `Share a testimony`) and `View all →` (`LinkButton`; semantics `View all prayer requests` / `View all testimonies`). There is no "my requests" link on home.
+       - the newest three approved posts as a `CardCarousel` (`minCardWidth` 260, up to three across; with more than fit, the next card peeks in by 28 px; snapping, dots when not all fit; every card as tall as the tallest). Each card (`PostPreviewCard`): avatar 32, name (or `Anonymous`) over the date, the text in the quote style cut to 4 lines (`kHomePostMaxLines`, ellipsis), then `PRAY` / `AMEN` at the foot (`ReactButton`: `...` while in flight, `PRAYED!` / `PRAISED!` after)
+       - loading → three placeholder cards; failure → the load error (`Unable to load prayer requests.` / `Unable to load Testimonies.`) + `Retry`; none → a card with `No prayer requests right now. Share what is on your heart and your church family will pray with you.` + `Share a request` (testimonies: `No testimonies yet. Share where you have seen God at work and celebrate it together.` + `Share a testimony`)
+       - a failed Pray / Amen → error toast (from the cubit's message)
+    4. <a id="community-devotionals"></a>**Community devotionals** (`CommunityDevotionalsSection`, `widgets/community_devotionals_section.dart`): eyebrow `From your church family`, title `Community devotionals`, `View all →` (semantics `View all devotionals`), then the newest three as a `CardCarousel` (`minCardWidth` 280, up to three across). Each card (`DevotionalPreviewCard`, `devotionals/devotional_card.dart`): `COMMUNITY DEVOTIONAL` (10 px eyebrow) with the writer's name on the right (none without a writer), the title (`headlineSmall`, 2 lines), the reference (sage eyebrow), the opening of the reflection on 2 lines (whitespace collapsed, quote style in `inkSoft`), then a divider and `Read & reflect ›` at the foot. Semantics: `Read devotional: <title>, by <writer>, <reference>`. While loading: three placeholder cards. The whole section is **left out** when there are none or they can't be loaded.
     5. the **Give card** (`GiveCard`, `widgets/give_card.dart`): a small white card with an amber `Icons.volunteer_activism_outlined` tile, `Give` (`titleLarge`), `Support the ministry with a gift.` (`bodySmall`) and an `Icons.open_in_new_rounded` hint. Full width on every layout.
   - There is no media section (removed with the `media` feature).
   - **Not present** (checked against spec §4.2):
-    - The recent prayer-request and testimony lists don't exist. Fixed (B8): the unused fetch was removed, which matches the old visible behaviour.
     - There is no forum entry on home. The forum is only reachable from Bible series detail → `Discussion`.
 - **User actions → methods / navigation:**
   - pull to refresh → `refresh()` (same as `load()`): re-reads first name, active flag and series, and restarts the achievements watch; and `FeaturedContentCubit.load()` (an item's reader is kept while its passage is unchanged)
-  - `VIEW ALL` → `openPrayerRequests(tab: PostsTab.all)` → `/engage/prayer-requests`
-  - `VIEW MY` → `openPrayerRequests(tab: PostsTab.mine)` → `/engage/prayer-requests?tab=mine`
-  - prayer `+` → `showNewPostForm(context, PostCopy.prayerRequests)` ([form](#new-prayer-request--new-testimony-form-overlay))
-  - the testimony tiles do the same with `openTestimonies(...)` and `PostCopy.testimonies`
+  - pull to refresh also reloads the prayer requests, testimonies and devotionals
+  - Life together: `View all` or a prayer request / testimony card → `openPrayerRequests()` / `openTestimonies()` (the Community tab's section, where the whole text is shown; `go`); `PRAY` / `AMEN` → `AllPostsCubit.react(id)`; `+` / `Share a request` → `showNewPostForm(context, PostCopy.prayerRequests)` ([form](#new-prayer-request--new-testimony-form-overlay)), and the same for testimonies
+  - Community devotionals: `View all` → `openDevotionals()`; a devotional → `openDevotional(id)` (pushed; back returns to home)
   - <a id="give-card"></a>**Give card** → `openExternal(links.giveLink, or fallbackGiveUrl if it is missing or unparsable)`, outside the app. If the link can't be opened → toast `Error opening page`. (This replaces the old Give shell destination.)
 - **Permissions/visibility:** —
 - **Side effects:** none besides loading.
-- **Responsive notes:** a vertical feed of sections. Past series are a horizontal carousel, which could become a grid on wide screens. Shortcut and carousel heights scale with the text scale factor.
+- **Responsive notes:** phones and tablets in portrait: one column of full-width sections. Tablets in landscape (680 px of content or more) with an active series: the series card on the left (23/40 of the width) and Life together on the right, the card as tall as Life together (or Life together laid out as tall as the card's own minimum, when it is shorter); the rest full width below. Prayer requests, testimonies, community devotionals, Featured and Past series are horizontal carousels: one card with the next peeking in on phones and beside the series card, two (prayer requests and testimonies with the third peeking in) on tablets in portrait, three across on wide tablets. On tablets the cards stay inside their column (cut off at its edges) rather than sliding over the series card or into the gutter. Their heights follow the text scale factor.
 
 #### Featured section
 - Widgets: `FeaturedContentSection` (`engage/widgets/featured_content_section.dart`) → a `FeaturedContentCard` per item (`engage/widgets/featured_content_cards.dart`), each with its item's `ScriptureCubit` provided below it.
@@ -268,6 +266,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
 
 #### Current series card
 - Shown when `hasActiveSeries`. Widgets: `CurrentSeriesSection` → `CurrentSeriesCard`.
+- Min height 400 (520 in a tablet column under 600 px), or the min height its layout gives it if more: beside Life together on tablets it stretches to that column's height, the artwork filling it and the text staying at the foot.
 - `currentSeries == null` (series loading, failed or empty) → grey placeholder, height 300, radius 16. Series errors are **not** displayed.
 - Loaded → a card with the series image darkened by black@50%, radius 16, shadow, padding 24:
   - `Continue your journey with` (`bodyMedium`, white70)
@@ -434,100 +433,12 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
 - **Side effects:** reader toasts (`Saved <reference>`, `Note saved`, …). Saves here and on the home card update each other (`SavedVerseChanged` / `SavedVerseDeleted`).
 - **Responsive notes:** the same centred reading column on every width.
 
-### Prayer requests
-One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies. All copy that differs between them comes from `PostCopy` (`features/community_posts/post_copy.dart`).
-
-- **Route:** `/engage/prayer-requests` with an optional query `tab`: `mine` or `closed`. A missing or unknown value means `all`. Helper: `PrayerRequestsRoute(tab: PostsTab)`. Branch 0. `ScreenRegistry.prayerRequests(route)` builds a `MultiBlocProvider` with three cubits that share one `PrayerRequestActions`, each with `..load()` called at once:
-  - `AllPrayerRequestsCubit`, provided as `AllPostsCubit<PrayerRequest>`
-  - `MyPrayerRequestsCubit`, provided as `MyPostsCubit<PrayerRequest>`
-  - `MyAnsweredPrayerRequestsCubit`, provided as `MyClosedPostsCubit<PrayerRequest>`
-
-  The child is `PostsPage<PrayerRequest>(copy: PostCopy.prayerRequests, initialTab: route.tab)`.
-- **Entry points:**
-  - home `VIEW ALL` (tab `all`) and `VIEW MY` (tab `mine`)
-  - deep links `newPrayerRequest` (all) and `prayerRequestPrayed` (mine)
-  - `?tab=closed` exists but nothing links to it
-- **Inputs:** `tab: PostsTab {all, mine, closed}` (query, optional). Fixed (B10): the initial tab comes from the route through `DefaultTabController.initialIndex`. Nothing mutates the controller in `build()`.
-- **State holder(s):** the three cubits above (route scope). One `PostListState<T>` per tab:
-  - `status`
-  - `posts`
-  - `isEndOfList`, `isLoadingMore`
-  - `reactingIds` (posts with a pray request in flight)
-  - `errorMessage`
-  - `message`, `messageKind` (`PostListMessageKind {info, error}`), `messageId`
-
-  `AllPostsCubit` pages 15 posts at a time (`defaultPageSize`, a fixed size that replaces the old screen-height calculation) and has `loadMore()` and `react(id)`.
-
-  Cross-screen updates arrive over `AppEventBus`. Fixed: card actions and the form no longer go through a different bloc.
-  - every tab: `PostDeleted` → the post is removed
-  - All: `PostReported` and `PostClosed` → removed; `PostReacted` → marked as prayed
-  - My open: `PostCreated` → inserted at the top; `PostClosed` → removed
-  - My answered: `PostClosed` → inserted at the top
-- **States → what is shown:**
-  - `AppHeader`: back + `Prayer Requests` + `AddCircleButton` (round grey `+`, semantics `Prayer Request`)
-  - `TabBar` (scrollable, start-aligned, no indicator or divider): `All`, `My Open Requests`, `My Answered Prayers` (`titleMedium`; black87 selected, black54 unselected)
-  - each tab is kept alive (`AutomaticKeepAliveClientMixin`):
-    - `status.isLoading` → `LoadingState`. The status only becomes loading when the list is empty, so a refresh doesn't show it.
-    - failure → `Unable to load prayer requests.` (left-aligned; `errorMessage` is ignored)
-    - success → a pull-to-refresh `ListView` of [post cards](#post-card), each in a `ContentConstraint`
-    - **empty → blank** (no empty-state copy)
-  - All tab: infinite scroll. Within 200 px of the end → `loadMore()`. No "loading more" indicator is shown.
-- **User actions → methods:**
-  - back → `maybePop`
-  - `+` → `showNewPostForm(context, PostCopy.prayerRequests)`
-  - pull to refresh → `refresh()` on that tab's cubit
-  - card menu → `deletePost(id)` / `closePost(id)` / `reportPost(id)` on that tab's cubit
-  - `PRAY` → `AllPostsCubit.react(id)`
-- **Permissions/visibility:** `isMine`, `isClosed` (= `isAnswered`), `isApproved` and `isAnonymous` come from the entity (computed by the repository/DTO). Menu items are listed below. Anonymous posts show `Anonymous` and no photo.
-- **Validation & messages:** toasts, via the `messageId` listener:
-  - info: `Prayer Request has been reported` (report from the All tab)
-  - error:
-    - `Unable to delete prayer request`
-    - `Unable to close prayer request`
-    - `Unable to report prayer request`
-    - `You already reported this prayer request`
-    - `Unable to complete request.` (pray)
-    - the load-more error message (`userMessageFor`)
-- **Navigation out:** back.
-- **Side effects:** analytics are logged after each successful action (see the [analytics map](#analytics--screen-map)). Reporting also un-approves the post on the server.
-- **Responsive notes:** cards are max 720 wide (`ContentConstraint`). A two-column grid is a candidate on expanded screens. There is no detail screen.
-
-#### Post card
-- `PostCard`: `AppCard` (`grey.shade100`, radius 8, soft shadow) containing:
-  - avatar 30 px (`AppAvatar`; a placeholder if anonymous or there's no thumbnail)
-  - name: `Anonymous` or `<First> <Last>` (`labelLarge`)
-  - date `07 NOV, 2026` (`labelSmall`, `DateFormats.readableDate`)
-  - `…` menu (`Icons.more_horiz`)
-  - body (`bodyMedium`)
-  - a trailing widget at the bottom right
-- Trailing widget:
-  - **All tab:** `ReactButton`: `PRAY` (`cardGrey` pill) → `...` (black87) while the id is in `reactingIds` → `PRAYED!` (black54, not tappable) once `hasReacted`. The PRAY button also appears on your own posts.
-  - **My open / My answered tabs:** `ReactionIndicator`: `Pending` (`AppColors.warning@80%`) if not approved, otherwise `Prayed by N other(s)` (`Prayed by 1 other` / `Prayed by 3 others`).
-- Menu (`PopupMenuButton`):
-  - mine → `DELETE` (`Icons.delete`), plus `PRAYER ANSWERED` (`Icons.check`) if not closed
-  - others → `REPORT AS INAPPROPRIATE` (`Icons.error`)
-  - There is **no confirmation dialog** for delete, close or report.
-
-### Testimonies
-- **Route:** `/engage/testimonies` with an optional `tab` query (`TestimoniesRoute(tab:)`). `ScreenRegistry.testimonies(route)` → `AllTestimoniesCubit`, `MyTestimoniesCubit` and `MyArchivedTestimoniesCubit` (provided as `AllPostsCubit` / `MyPostsCubit` / `MyClosedPostsCubit<Testimony>`, sharing one `TestimonyActions`) + `PostsPage<Testimony>(copy: PostCopy.testimonies, initialTab: route.tab)`.
-- **Entry points:** home testimony tiles; deep links `newTestimony` (all) and `testimonyPraised` (mine).
-- Identical to [Prayer requests](#prayer-requests) except:
-  - title `Testimonies`; tabs `All`, `My Shared Testimonies`, `My Archived Testimonies`
-  - `+` semantics `Testimony`
-  - load error `Unable to load Testimonies.`
-  - action `AMEN` → `...` → `PRAISED!`; indicator `Praised by N other(s)` / `Pending`
-  - menu `DELETE`, `ARCHIVE` (mine, not archived), `REPORT AS INAPPROPRIATE` (others)
-  - toasts:
-    - info `Testimony has been reported`
-    - errors `Unable to delete testimony`, `Unable to close testimony`, `Unable to report testimony`, `You already reported this testimony`, `Unable to complete request.`
-  - analytics `amen_testimony`, `testimony_reported`, `testimony_deleted`, `testimony_answered` (archive)
-
 ### New prayer request / New testimony form (overlay)
 - **Presentation:** still an **overlay**, not a route.
   - `showNewPostForm(context, copy)` (`features/community_posts/new_post_form.dart`) calls `showOverlayForm` (`foundation/feedback/overlay_form.dart`). That inserts an `OverlayEntry` into the nearest `Overlay`, which is the current branch navigator's, so the navigation bar stays visible.
   - The form's cubit owns all validation and submission. A rebuild may therefore present it as a route, bottom sheet or dialog (spec §7).
   - This is one of the two remaining `overlay.insert` sites (see the [index](#route--overlay-index)).
-- **Entry points:** home `+` tiles (both kinds); the `+` in the Prayer requests / Testimonies header.
+- **Entry points:** the `+` and `Share a request` / `Share a testimony` of the home Life together subsections; `Share` in the Community tab's Prayer / Testimonies sections.
 - **Inputs:** `PostCopy` (decides the kind).
 - **State holder(s):**
   - `NewPostCubit<T>`: `NewPrayerRequestCubit` or `NewTestimonyCubit`. A new one is created each time the form opens by the app-scope `NewPostCubitFactory` (a `RepositoryProvider` in `App`). It is provided by a `BlocProvider` inside the overlay entry, so it is closed when the entry is removed.
@@ -536,7 +447,7 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
   - fades in over 700 ms (`fastOutSlowIn`) above a transparent backdrop that dismisses on tap
   - white card: margin 16, padding 16, radius 16, shadow `grey.shade400` blur 18, top-aligned, max width 720
   - contents:
-    - an autofocused multiline `TextField`: hint `Prayer Request` / `Testimony`, input style, hint colour `grey.shade300`
+    - an autofocused multiline `TextField`: hint `Prayer Request` / `Testimony`, input style, hint colour `grey.shade300`. It stops at 500 characters (`maxLength` = `PostCopy.maxBodyLength`; pasted text is cut there) and shows `n/500` under it from 400 (`nearLimitCounter(within: 100)`, `design_system/components/input_counter.dart`)
     - `bodyError` in 12 pt `AppColors.error@80%`
     - `RoundCheckbox` (18 px; `wpaBlue@65%` with a white check when on) + `Anonymous`
     - `CANCEL` (secondary grey pill) and `POST` (primary pill, `wpaBlue@75%`; @25% when disabled)
@@ -548,14 +459,14 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
     - failure → error `Unable to add prayer request.` / `Unable to add testimony.`
   - `CANCEL` or tapping the backdrop → close. The text is discarded with no confirmation.
 - **Validation & messages:**
-  - `500 character limit exceeded` when the trimmed body is 500 characters or more (`kMaxPrayerRequestBody` / `kMaxTestimonyBody`; must be `< 500`)
+  - `500 character limit exceeded` when the trimmed body is over 500 characters (`kMaxPrayerRequestBody` / `kMaxTestimonyBody`; at most 500). The field's limit counts characters as shown; the validator counts UTF-16 code units, so only text with many emoji near the limit can still get this message
   - `Unknown Error.` for an unexpected validator error
   - an empty body shows no message; `POST` is just disabled
   - `kPrayerRequestPerUserLimit` / `kTestimoniesPerUserLimit` are not enforced
 - **Navigation out:** none.
 - **Side effects:**
   - analytics `prayer_request_created` / `testimony_created`
-  - `PostCreated` inserts the new post at the top of **My Open Requests** / **My Shared Testimonies** if that screen is mounted
+  - `PostCreated` inserts the new post at the top of **Mine** (prayer requests / testimonies) once the Community tab's cubit exists
   - new posts are unapproved: they show `Pending` and don't appear in All
 - Fixed (B12): there are no lifecycle hooks with broken signatures any more, and focus comes from `autofocus`, not `requestFocus` in `build()`.
 - **Responsive notes:** card max width 720. A centred dialog (~560) is a candidate on wide screens.
@@ -691,13 +602,14 @@ One generic screen, `PostsPage<T>`, serves both prayer requests and testimonies.
 
 ## Community branch
 
-All routes below are children of `/community` in branch 1. The tab is meant to grow more community features; today it holds **challenge groups** (business rules: [`FEATURES.md`](FEATURES.md) §13, schema: `docs/firestore/challenge_groups.md`).
+All routes below are children of `/community` in branch 1. The tab brings together **challenge groups** (business rules: [`FEATURES.md`](FEATURES.md) §13, schema: `docs/firestore/challenge_groups.md`), **prayer requests**, **testimonies** and **devotionals**, one section at a time.
 
 ### Community
-- **Route:** `/community` (`Routes.community`) → `ScreenRegistry.community()` → `CommunityPage`.
-- **Entry points:** the Community tab; notification `challengeGroupInvite`.
-- **State holder:** `CommunityCubit` (route scope, `..load()`). `CommunityState{userId, isAdmin, status, groups, errorMessage, invites, pendingInviteIds, message, messageKind, messageId, openGroupId, openGroupEffectId, discoverQuery, discoverStatus, publicGroups, discoverError, joiningIds}`; `inviteFor(group)`, `statusOf(group)` → `PublicGroupStatus{joinable, joining, joined, full}`.
-- **States → what is shown:** `PageHeading('Community')`, then the **Challenge Groups** section:
+- **Route:** `/community` with an optional `section` (`prayer`, `testimonies` or `devotionals`; missing or unknown = groups) and, for prayer requests and testimonies, `tab` (`mine` / `closed`): `CommunityRoute(section:, tab:)`. `ScreenRegistry.community(route)` → a `MultiBlocProvider` of every section's cubits (`CommunityCubit`; the [prayer request](#prayer-requests) and [testimony](#testimonies) list cubits; `DevotionalsCubit`), each created when first read with `..load()` → `CommunityPage(section: route.section, postsTab: route.tab)`. Changing the section or tab only changes the query, so the page and its cubits stay (verified in `app_router_test`).
+- **Entry points:** the Community tab (it keeps the last section); home Life together; notification `challengeGroupInvite` (groups) and the prayer request / testimony notifications.
+- **Layout:** `PageHeading('Community')`, then the section switcher (`CommunitySectionSwitcher`, `community_sections.dart`): a white card of `Groups` (`Icons.groups_outlined`), `Prayer` (`PrayingHandsIcon`), `Testimonies` (`PraiseHandsIcon`), `Devotionals` (`auto_stories`), two by two below 560 wide and in one row from 560, the selected one filled sage (semantics: selected button). Tapping another → `openCommunity(section:)` (a `go`, not a push). Below it the section, all in one page scroll; each section and tab starts at the top. Sections: Groups (below), [Prayer requests](#prayer-requests), [Testimonies](#testimonies), [Devotionals](#devotionals).
+- **State holder (Groups):** `CommunityCubit` (`..load()`, read by the page's listeners even on other sections). `CommunityState{userId, isAdmin, status, groups, errorMessage, invites, pendingInviteIds, message, messageKind, messageId, openGroupId, openGroupEffectId, discoverQuery, discoverStatus, publicGroups, discoverError, joiningIds}`; `inviteFor(group)`, `statusOf(group)` → `PublicGroupStatus{joinable, joining, joined, full}`.
+- **States → what is shown (Groups):** the **Challenge Groups** section:
   - title, the muted line `Go through the series together. See how your group is doing and nudge anyone who could use encouragement.`, and the buttons `Create group` (`Icons.add`) and `Join with code` (`Icons.vpn_key_outlined`).
   - **Invites** (only when `invites` is non-empty): one `InviteCard` per group: name, `<invitedByName> invited you · N member(s)`, `Decline` and `Accept` (both disabled while that invite is in `pendingInviteIds`).
   - **My groups:** loading → spinner; failure → `ErrorState(errorMessage)`; empty → `You're not in a challenge group yet. Create one and invite others, or join with a code.`; otherwise a `GroupCard` per group (name, `N member(s)` and `· Public` for public groups, up to 4 overlapping avatars, chevron).
@@ -708,7 +620,115 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
   - `GroupCard` → `openChallengeGroup(group.id)`.
   - `Accept` → `acceptInvite(group)`; `Decline` → `showConfirmDialog('Decline invite', 'Decline the invite to <name>?')` → `declineInvite(group)`.
 - **Side effects:** `messageId` → `AppToast.info`/`error` by `messageKind`: `Group created`, `You joined <name>`, `Invite declined`, `Group deleted`, `Unable to join group`, `Unable to delete group`, or the error (`Unable to accept invite` / `Unable to decline invite` fallbacks, or the repository's message such as `This group is full`, `This invite is no longer available`). `openGroupEffectId` → `openChallengeGroup(openGroupId)` (after create, join with code or joining a public group).
-- **Responsive notes:** `ContentConstraint` (720).
+- **Responsive notes:** content max 1080 wide; group cards in two masonry columns from 320 each.
+
+### Prayer requests
+A section of the [Community](#community) tab. One generic widget, `PostsSection<T>` (`features/community_posts/posts_section.dart`), serves both prayer requests and testimonies. All copy that differs between them comes from `PostCopy` (`features/community_posts/post_copy.dart`).
+
+- **Route:** `/community?section=prayer` with an optional `tab`: `mine` or `closed` (a missing or unknown value means `all`); `CommunityRoute(section: CommunitySection.prayer, tab:)`. The former `/engage/prayer-requests?tab=` redirects there. The cubits come from `ScreenRegistry.community(route)` (created when first read, each `..load()`; they share one `PrayerRequestActions`):
+  - `AllPrayerRequestsCubit`, provided as `AllPostsCubit<PrayerRequest>`
+  - `MyPrayerRequestsCubit`, provided as `MyPostsCubit<PrayerRequest>`
+  - `MyAnsweredPrayerRequestsCubit`, provided as `MyClosedPostsCubit<PrayerRequest>`
+
+  `CommunityPage` shows `PostsSection<PrayerRequest>(copy: PostCopy.prayerRequests, tab: route.tab, header: [heading, switcher], onTabSelected: openPrayerRequests(tab:))`.
+- **Entry points:**
+  - the Community switcher (`Prayer`); home Life together (`View all`, a request card)
+  - deep links `newPrayerRequest` (all) and `prayerRequestPrayed` (mine)
+- **Inputs:** `tab: PostsTab {all, mine, closed}` (query, optional). The tab is part of the location: tapping a tab calls `openPrayerRequests(tab:)`.
+- **State holder(s):** the three cubits above (Community tab scope, so their lists stay while switching sections and tabs). One `PostListState<T>` per tab:
+  - `status`
+  - `posts`
+  - `isEndOfList`, `isLoadingMore`
+  - `reactingIds` (posts with a pray request in flight)
+  - `errorMessage`
+  - `message`, `messageKind` (`PostListMessageKind {info, error}`), `messageId`
+
+  `AllPostsCubit` pages 15 posts at a time (`defaultPageSize`, a fixed size that replaces the old screen-height calculation) and has `loadMore()` and `react(id)`.
+
+  Cross-screen updates arrive over `AppEventBus`. Fixed: card actions and the form no longer go through a different bloc.
+  - every tab: `PostDeleted` → the post is removed
+  - All: `PostReported` and `PostClosed` → removed; `PostReacted` → marked as prayed
+  - My open: `PostCreated` → inserted at the top; `PostClosed` → removed
+  - My answered: `PostClosed` → inserted at the top
+- **States → what is shown:** one page scroll (pull to refresh → that tab's `refresh()`) with the Community heading and switcher, then:
+  - on All and Mine, the share prompt: eyebrow `Your church family`, `How can we pray with you?`, `Share` (`Icons.add`)
+  - `SegmentedTabs`: `All`, `Mine`, `Answered`
+  - the tab's list:
+    - loading → spinner. The status only becomes loading when the list is empty, so a refresh doesn't show it.
+    - failure → `Unable to load prayer requests.` + `Retry` (→ `load()`)
+    - empty → a card with `No prayer requests right now. Share what is on your heart and your church family will pray with you.` (All), `You don't have any open prayer requests.` (Mine) or `No answered prayers yet. When God answers one of your requests, mark it as answered and it will be kept here.` (Answered)
+    - otherwise [post cards](#post-card), two columns from about 620 wide (`AdaptiveWrapGrid(maxColumns: 2)`, masonry: each card goes under the shorter column, so a short card beside a long one leaves no gap)
+  - All: within 200 px of the end of the page → `loadMore()`, with a spinner under the cards while it loads.
+- **User actions → methods:**
+  - `Share` → `showNewPostForm(context, PostCopy.prayerRequests)`
+  - a tab → `openPrayerRequests(tab:)`
+  - pull to refresh → `refresh()` on that tab's cubit
+  - card menu → `deletePost(id)` / `closePost(id)` / `reportPost(id)` on that tab's cubit
+  - `PRAY` → `AllPostsCubit.react(id)`
+- **Permissions/visibility:** `isMine`, `isClosed` (= `isAnswered`), `isApproved` and `isAnonymous` come from the entity (computed by the repository/DTO). Menu items are listed below. Anonymous posts show `Anonymous` and no photo.
+- **Validation & messages:** toasts, via the `messageId` listener:
+  - info: `Prayer Request has been reported` (report from the All tab)
+  - error:
+    - `Unable to delete prayer request`
+    - `Unable to close prayer request`
+    - `Unable to report prayer request`
+    - `You already reported this prayer request`
+    - `Unable to complete request.` (pray)
+    - the load-more error message (`userMessageFor`)
+- **Navigation out:** the switcher.
+- **Side effects:** analytics are logged after each successful action (see the [analytics map](#analytics--screen-map)). Reporting also un-approves the post on the server.
+- **Responsive notes:** content max 1080 wide; cards in two masonry columns from about 620. There is no detail screen.
+
+#### Post card
+- `PostCard`: `AppCard` (`grey.shade100`, radius 8, soft shadow) containing:
+  - avatar 30 px (`AppAvatar`; a placeholder if anonymous or there's no thumbnail)
+  - name: `Anonymous` or `<First> <Last>` (`labelLarge`)
+  - date `07 NOV, 2026` (`labelSmall`, `DateFormats.readableDate`)
+  - `…` menu (`Icons.more_horiz`)
+  - body (`bodyMedium`)
+  - a trailing widget at the bottom right
+- The kind icon (`postKindIcon(copy)`, `post_card.dart`) is drawn praying hands for prayer requests and raised (praise) hands for testimonies (`PrayingHandsIcon` / `PraiseHandsIcon`, `design_system/components/hand_icons.dart`; Material Icons has neither). It shows on the kind badge (14 px), the `PRAY` / `AMEN` button and the reaction line, the new post form, the empty states, the Community switcher, the home headings and the admin queue tiles.
+- Trailing widget:
+  - **All tab:** `ReactButton`: `PRAY` (`cardGrey` pill) → `...` (black87) while the id is in `reactingIds` → `PRAYED!` (black54, not tappable) once `hasReacted`. The PRAY button also appears on your own posts.
+  - **My open / My answered tabs:** `ReactionIndicator`: `Pending` (`AppColors.warning@80%`) if not approved, otherwise `Prayed by N other(s)` (`Prayed by 1 other` / `Prayed by 3 others`).
+- Menu (`PopupMenuButton`):
+  - mine → `DELETE` (`Icons.delete`), plus `PRAYER ANSWERED` (`Icons.check`) if not closed
+  - others → `REPORT AS INAPPROPRIATE` (`Icons.error`)
+  - There is **no confirmation dialog** for delete, close or report.
+
+### Testimonies
+- **Route:** `/community?section=testimonies` with an optional `tab` (`CommunityRoute(section: CommunitySection.testimonies, tab:)`); the former `/engage/testimonies?tab=` redirects there. Cubits from `ScreenRegistry.community(route)`: `AllTestimoniesCubit`, `MyTestimoniesCubit` and `MyArchivedTestimoniesCubit` (provided as `AllPostsCubit` / `MyPostsCubit` / `MyClosedPostsCubit<Testimony>`, sharing one `TestimonyActions`); `PostsSection<Testimony>(copy: PostCopy.testimonies, …, onTabSelected: openTestimonies(tab:))`.
+- **Entry points:** the Community switcher (`Testimonies`); home Life together; deep links `newTestimony` (all) and `testimonyPraised` (mine).
+- Identical to [Prayer requests](#prayer-requests) except:
+  - share prompt `Where have you seen God at work?`; tabs `All`, `Mine`, `Archived`
+  - load error `Unable to load Testimonies.`
+  - empty: `No testimonies yet. Share where you have seen God at work and celebrate it together.` (All), `You haven't shared a testimony yet.` (Mine), `No archived testimonies.` (Archived)
+  - action `AMEN` → `...` → `PRAISED!`; indicator `Praised by N other(s)` / `Pending`
+  - menu `DELETE`, `ARCHIVE` (mine, not archived), `REPORT AS INAPPROPRIATE` (others)
+  - toasts:
+    - info `Testimony has been reported`
+    - errors `Unable to delete testimony`, `Unable to close testimony`, `Unable to report testimony`, `You already reported this testimony`, `Unable to complete request.`
+  - analytics `amen_testimony`, `testimony_reported`, `testimony_deleted`, `testimony_answered` (archive)
+
+### Devotionals
+A section of the [Community](#community) tab: reflections written by people in the church and approved for everyone (schema: [`docs/firestore/devotionals.md`](../firestore/devotionals.md)). Reading only: submitting one for review is not built yet.
+- **Route:** `/community?section=devotionals` (`CommunityRoute(section: CommunitySection.devotionals)`). `DevotionalsCubit(devotionalsRepository:)` from `ScreenRegistry.community(route)` (10 per page, `..load()`).
+- **Entry points:** the Community switcher (`Devotionals`); home Community devotionals `View all`.
+- **State holder:** `DevotionalsCubit` (`application/devotionals/devotionals_cubit.dart`): `DevotionalsState{status, items: List<Devotional>, isEndOfList, isLoadingMore, errorMessage}`; `load()` (a failed reload keeps the items), `loadMore()` (a failure keeps what is shown).
+- **States → what is shown** (`DevotionalsSection`, `features/devotionals/devotionals_section.dart`): one page scroll (pull to refresh → `load()`) with the Community heading and switcher, then:
+  - a dark hero: book badge (amber), eyebrow `Written by your community`, `Devotionals for the journey`, `Reflections from your church family to read, pray through and carry with you.`
+  - eyebrow `Latest devotionals`, title `Pause, read, reflect`
+  - loading → spinner; failure → the error (`Unable to load devotionals` fallback) + `Retry`; none → `No devotionals yet. Reflections from your church family will appear here once they are published.`
+  - otherwise a `DevotionalCard` per devotional, newest first, in two masonry columns from about 620 wide: the writer (`AppAvatar` 40, `COMMUNITY DEVOTIONAL` over their name; just a book tile and the label when unknown), the title (`headlineSmall`, 3 lines), the reference (sage eyebrow), a divider and `Read devotional ›`; a soft sage circle in the top corner. Semantics: `Read devotional: <title>, by <writer>, <reference>`.
+  - within 200 px of the end → `loadMore()`, with a spinner while it loads.
+- **User actions → methods:** a card → `openDevotional(id)` (pushes the [Devotional](#devotional) screen).
+
+### Devotional
+- **Route:** `/community/devotionals/:devotionalId` (`DevotionalRoute(devotionalId:)`, `Paths.devotional`), branch 1. `ScreenRegistry.devotional(route)` → `DevotionalDetailCubit(devotionalId:, devotionalsRepository:)..load()` + `DevotionalPage`.
+- **Entry points:** a devotional card in the Community tab or on home (pushed from either; back returns there).
+- **State holder:** `DevotionalDetailCubit`: `DevotionalDetailState{status, devotional, errorMessage}`.
+- **States → what is shown:** `AppHeader(small)` with back, eyebrow `Community devotional` and the title (`Devotional` until loaded); then loading → `LoadingState`; failure → `ErrorState` (`This devotional is no longer available` when it is missing or not approved; fallback `Unable to load this devotional`) + `Retry`; loaded → one reading column (max 720): the writer (avatar 44, name, `20 NOV, 2026`), the reference (sage eyebrow), then the reflection as `SelectableText` (reading style, 19 / 1.6).
+- **Side effects:** none.
 
 ### Create group / Join with code sheets
 - **Widgets** (modal bottom sheets, `group_forms.dart`): `GroupDetailsFormSheet` (`showCreateGroupSheet`, `showEditGroupSheet`) and `GroupTextFormSheet` (`showJoinGroupSheet`). Both validate live, show `Cancel` and a filled submit button (spinner while submitting). `onSubmit` returns an error message (shown in the sheet, which stays open) or `null` (the sheet closes).
@@ -773,7 +793,7 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
   - `Logout` (red `bodyMedium` text button)
   - `BIBLE` + divider, then the `My Notes & Saved Verses` row (chevron)
   - `SETTINGS` + divider, then the `Notification Settings` row (chevron)
-  - `OTHER` + divider, then rows: `Privacy Policy`, `Terms of Use`, `Help`, `Report a Problem`, `Delete my Account` (`Icons.delete` instead of a chevron)
+  - `OTHER` + divider, then rows: `Privacy Policy`, `Terms of Use`, `Help`, `Report a Problem` (chevron), `Delete my Account` (`Icons.delete` instead of a chevron)
   - `Version <AppInfo.version>` (`bodyMedium`)
   - Change: the Other section is now **always** shown. It used to wait for links to load. A links load error (`LinksState.errorMessage`, fallback copy `An unknown error occured`) is not displayed.
 - **User actions → methods:**
@@ -782,14 +802,15 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
   - `My Notes & Saved Verses` → `openBibleNotes()`, which pushes `/profile/bible-notes`
   - `Notification Settings` → `openNotificationSettings()`, which pushes `/profile/notification-settings`
   - `Privacy Policy` / `Terms of Use` → `openExternal(links.privacyPolicyLink / links.termsOfUseLink)`
-  - `Help` / `Report a Problem` → a `mailto:` link to `links.helpEmail` / `links.reportEmail` with subject `WPA_BE_APP_Help_Request` / `WPA_BE_APP_Problem_Report`
+  - `Help` → a `mailto:` link to `links.helpEmail` with subject `WPA_BE_APP_Help_Request`
+  - `Report a Problem` → `openReportProblem()`, which pushes `/profile/report-problem` (it used to be a `mailto:` link to `links.reportEmail`; that link is no longer used)
   - any link that can't be opened (including a missing URL) → toast `Error opening page`
   - `Delete my Account` → `showConfirmDialog` **Delete my Account** / `This account will be permanently disabled and all data associated with this account will be deleted. Would you like to proceed?` / `No` (muted) / `Yes` (primary). Confirming calls `AuthenticationCubit.initiateDelete()`, which emits `unauthenticated` and the router redirects to `/sign-in`.
 - **Permissions/visibility:** —
 - **Validation & messages:**
   - toast `Error uploading photo` when an upload fails
   - error toast `Unable to initiate account deletion` when the deletion request fails (`AuthenticationState.errorMessage`/`errorId`; the user stays signed in). Newly shown — the old UI ignored this error.
-- **Navigation out:** Notes & saved verses, Notification settings; sign-in after logout or deletion.
+- **Navigation out:** Notes & saved verses, Notification settings, Report a problem; sign-in after logout or deletion.
 - **Side effects:** Storage upload, then a `users/{uid}` update and a session refresh; external URLs and mail.
 - Fixed (B13): the version comes from `AppInfo.version` (`--dart-define=APP_VERSION=x.y.z`, default `3.0.1`).
 - **Responsive notes:** a settings list with max width 720. It is the list pane of the Profile → Notification settings pair.
@@ -825,6 +846,10 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
     - `New Prayer Requests` / `Notify me when someone adds a new prayer request`
     - `Testimonies` / `Notify me when someone reacts to my testimony`
     - `New Testimonies` / `Notify me when someone adds a new testimony`
+  - `CHALLENGE GROUPS`:
+    - `Nudges` / `Notify me when someone in my group nudges me`
+    - `Group Updates` / `Notify me of invites and changes to my groups`
+    - `Group Reminders` / `Remind me to keep up with my group's reading`
   - `DISCUSSION FORUM`:
     - `New Threads` / `Notify me when a new thread is created`
     - `Replies` / `Notify me of replies to my comments`
@@ -832,13 +857,34 @@ All routes below are children of `/community` in branch 1. The tab is meant to g
     - `Comment Likes` / `Notify me when someone likes my comment`
 
   Each row is a `SwitchRow`: title `bodyMedium`, subtitle `labelSmall` grey, and `Switch.adaptive` (Cupertino on iOS; selected track `wpaBlue@60%`). Switches are off and disabled until settings load. There is no spinner.
-- **User actions → methods:** each switch → `toggle(NotificationSetting, value)`. The setting enum values in row order: `dailyEngagementReminder`, `prayers`, `newPrayerRequest`, `testimonies`, `newTestimony`, `newForumThread`, `forumCommentReplies`, `forumThreadComments`, `forumCommentLikes`.
+- **User actions → methods:** each switch → `toggle(NotificationSetting, value)`. The setting enum values in row order: `dailyEngagementReminder`, `prayers`, `newPrayerRequest`, `testimonies`, `newTestimony`, `challengeGroupNudges`, `challengeGroupUpdates`, `challengeGroupReminders`, `newForumThread`, `forumCommentReplies`, `forumThreadComments`, `forumCommentLikes`.
 - **Validation & messages:** error toasts:
   - `Error loading notification settings` (load failure; switches stay disabled)
   - `Unable to subscribe` / `Unable to unsubscribe` (toggle failure; the optimistic value is reverted)
 - **Navigation out:** back.
 - **Side effects:** topic subscriptions and the settings document (see FEATURES.md → Notification settings).
-- **Responsive notes:** the detail pane for Profile.
+- **Responsive notes:** the detail pane for Profile. From 760 px of content width, General on the left and Challenge Groups above Discussion Forum on the right.
+
+### Report a problem
+- **Route:** `/profile/report-problem` (`Paths.reportProblem`, `Routes.reportProblem`). Branch 1. `ScreenRegistry.reportProblem()` → `BlocProvider(BugReportCubit(repository, diagnostics)..load())` + `ReportProblemPage` (`features/profile/report_problem_page.dart`).
+- **Entry points:** Profile → `Report a Problem`.
+- **Inputs:** none.
+- **State holder(s):** `BugReportCubit` (route scope, `application/bug_reports/bug_report_cubit.dart`). `BugReportState` has `category` (`BugReportCategory {notWorking, looksWrong, crash, other}`, starts on `notWorking`), `description` (trimmed), `descriptionError`, `diagnostics` (`Diagnostics`: `summary` + `sections`), `diagnosticsStatus`, `status` (`FormStatus`), `queued`, `errorMessage` / `errorId`, and getters `isValid`, `isSubmitting`, `canSubmit`. `load()` collects the diagnostics once, when the page opens; sending waits for them if they are still being collected.
+- **States → what is shown:** `AppHeader` `Report a Problem` (eyebrow `Help us improve`), then one column (max 720):
+  - `Tell us what went wrong and we’ll look into it. We may email you if we need more details.` (muted)
+  - `WHAT KIND OF PROBLEM?` → choice chips `Something isn’t working`, `Something looks wrong`, `The app crashed or froze`, `Something else`
+  - `WHAT HAPPENED?` → multi-line field (6–14 lines, hint `Describe the problem, and what you were doing when it happened.`, at most `kMaxBugReportDescription` = 2000 characters, counter within 200 of it)
+  - `Send report` (`PrimaryButton`, send icon): disabled until something is written; a spinner while sending, when the chips and field are disabled too
+  - a card **Sent with your report**: the diagnostics summary (`Version 3.0.1 (12) · iPhone 16 Pro · iOS 18.1`; `Gathering details…` while collecting). Tapping it lists every field, section by section (App, Device, Screen, Accessibility, Language & time, Notifications, Account, Recent activity): field names as labels (`os_version` → `OS version`), dates as `2026-11-07 14:03:09`, recent screens and errors one per line with their time.
+- **User actions → methods:** chip → `categoryChanged`; typing → `descriptionChanged`; `Send report` → `submit()`; the details card toggles open / closed (local state).
+- **Validation & messages:**
+  - over the limit: `2000 character limit exceeded` under the field (only reachable by pasting; the field stops at the limit)
+  - sent → toast `Thanks! Your report was sent.` and the page closes
+  - no server reply within 15 s (offline) → toast `You’re offline. Your report will be sent when you’re back online.` and the page closes; Firestore keeps the write and sends it later
+  - failure → error toast (the `userMessageFor` message, e.g. the permission message, else `Unable to send your report. Please try again.`); what was written stays
+- **Navigation out:** back, or closes itself once sent.
+- **Side effects:** one `bug_reports/{id}` document (see [`docs/firestore/bug_reports.md`](../firestore/bug_reports.md)). Collecting reads the device, package and push-permission details; nothing else is written.
+- **Responsive notes:** a single form column at every size (max 720, centred).
 
 ### Terms of use (external link only)
 - The in-app `TermsOfUsePage` (lorem-ipsum placeholder) was **deleted** during the refactor (`lib/presentation/profile/terms_of_use.dart`), even though spec §9.6 said to keep it. There is no route or widget for it now.
@@ -917,6 +963,7 @@ One generic screen, `AdminQueuePage<T, C extends AdminQueueCubit<T>>` (`features
   - content detail action errors (`userMessageFor`)
   - profile: `Error uploading photo`
   - notification settings: `Error loading notification settings`, `Unable to subscribe`, `Unable to unsubscribe`
+  - report a problem: `Thanks! Your report was sent.`, `You’re offline. Your report will be sent when you’re back online.` (info); `Unable to send your report. Please try again.` or the `userMessageFor` message
   - admin queue errors (`userMessageFor`)
 
 ### Snackbars
@@ -998,13 +1045,14 @@ Every path is in `Paths`/`Routes` and the typed helpers in `lib/app/router/route
 | `/engage/featured/:featuredId` | `FeaturedContentRoute(featuredId:)` | 0 | `featuredContent(r)` → `FeaturedContentPage` | `FeaturedContentDetailCubit` (+ its `ScriptureCubit`) | path `featuredId` |
 | `/engage/forums/:forumId` | `ForumRoute(forumId:)` | 0 | `forum(r)` → `ForumPage` | `ForumCubit` | path `forumId` |
 | `/engage/forums/:forumId/threads/:threadId` | `ThreadDetailRoute(forumId:, threadId:, focusCommentId:)` | 0 | `threadDetail(r)` → `ThreadDetailPage(focusCommentId:)` | `ThreadCubit` | path `forumId`, `threadId`; query `comment?` |
-| `/engage/prayer-requests` | `PrayerRequestsRoute(tab:)` | 0 | `prayerRequests(r)` → `PostsPage<PrayerRequest>` | `AllPrayerRequestsCubit`, `MyPrayerRequestsCubit`, `MyAnsweredPrayerRequestsCubit` | query `tab?` = `mine`\|`closed` (absent = all) |
-| `/engage/testimonies` | `TestimoniesRoute(tab:)` | 0 | `testimonies(r)` → `PostsPage<Testimony>` | `AllTestimoniesCubit`, `MyTestimoniesCubit`, `MyArchivedTestimoniesCubit` | query `tab?` |
-| `/community` | `Routes.community` | 1 Community | `community()` → `CommunityPage` | `CommunityCubit` | — |
+| `/engage/prayer-requests`, `/engage/testimonies` | — | 0 | redirect to `/community?section=prayer` / `testimonies` (keeping `tab`) | — | query `tab?` |
+| `/community` | `CommunityRoute(section:, tab:)` | 1 Community | `community(r)` → `CommunityPage` | `CommunityCubit`; prayer request and testimony list cubits; `DevotionalsCubit` | query `section?` = `prayer`\|`testimonies`\|`devotionals` (absent = groups); `tab?` = `mine`\|`closed` |
+| `/community/devotionals/:devotionalId` | `DevotionalRoute(devotionalId:)` | 1 | `devotional(r)` → `DevotionalPage` | `DevotionalDetailCubit` | path `devotionalId` |
 | `/community/groups/:groupId` | `ChallengeGroupRoute(groupId:)` | 1 | `challengeGroup(r)` → `ChallengeGroupPage` | `ChallengeGroupCubit` | path `groupId` |
 | `/community/groups/:groupId/invite` | `InviteMembersRoute(groupId:)` | 1 | `inviteMembers(r)` → `InviteMembersPage` | `InviteMembersCubit` | path `groupId` |
 | `/profile` | `Routes.profile` | 2 Profile | `profile()` → `ProfilePage(appVersion:)` | `ProfileCubit` | — |
 | `/profile/notification-settings` | `Routes.notificationSettings` | 2 | `notificationSettings()` → `NotificationSettingsPage` | `NotificationSettingsCubit` | — |
+| `/profile/report-problem` | `Routes.reportProblem` | 2 | `reportProblem()` → `ReportProblemPage` | `BugReportCubit` | — |
 | `/admin` | `Routes.admin` | 3 Admin | `adminHome()` → `AdminHomePage` | — | — |
 | `/admin/user-verification` | `Routes.userVerification` | 3 | `userVerification()` → `AdminQueuePage<LocalUser, UserVerificationCubit>` | `UserVerificationCubit` | — |
 | `/admin/prayer-request-approval` | `Routes.prayerRequestApproval` | 3 | `prayerRequestApproval()` → `AdminQueuePage<PrayerRequest, PrayerRequestApprovalCubit>` | `PrayerRequestApprovalCubit` | — |
@@ -1014,7 +1062,7 @@ All Engage, Community, Profile and Admin child routes are **direct children** of
 
 **Overlay / modal surfaces**
 - `grep "Overlay.of(context).insert" lib/presentation` finds **no** matches. The remaining overlay inserts are:
-  1. `foundation/feedback/overlay_form.dart` → `showOverlayForm()`. It has exactly two callers: `showNewPostForm()` (new prayer request / testimony; home `+` tiles and the posts-page `+`) and `showThreadForm()` (Forum `+`, Thread detail `EDIT THREAD`).
+  1. `foundation/feedback/overlay_form.dart` → `showOverlayForm()`. It has exactly two callers: `showNewPostForm()` (new prayer request / testimony; home Life together `+` / `Share …` and the Community sections' `Share`) and `showThreadForm()` (Forum `+`, Thread detail `EDIT THREAD`).
   2. `foundation/feedback/toast.dart` → `AppToast` (root overlay).
 - `showGeneralDialog` × 1: the push banner.
 - `showDialog` × 3 call sites: `showMessageDialog`, `showConfirmDialog`, and the photo viewer.
@@ -1064,13 +1112,13 @@ The source of truth is `lib/app/router/deep_links.dart`: `locationForNotificatio
 | `notificationType` | Location (helper) | Screen | Params from payload | Fallback | Analytics |
 |---|---|---|---|---|---|
 | `dailyEngagementReminder` | `/engage/series/<bibleSeriesId>` (`BibleSeriesRoute`) | [Bible series detail](#bible-series-detail) | `bibleSeriesId` | missing `bibleSeriesId` → `/engage` | `daily_engagement_notification_clicked` (then `bible_series_viewed` from the screen) |
-| `prayerRequestPrayed` | `/engage/prayer-requests?tab=mine` | [Prayer requests](#prayer-requests), My Open Requests | — | — | — |
-| `testimonyPraised` | `/engage/testimonies?tab=mine` | [Testimonies](#testimonies), My Shared Testimonies | — | — | — |
+| `prayerRequestPrayed` | `/community?section=prayer&tab=mine` | [Prayer requests](#prayer-requests), Mine | — | — | — |
+| `testimonyPraised` | `/community?section=testimonies&tab=mine` | [Testimonies](#testimonies), Mine | — | — | — |
 | `userSignUp` | `/admin/user-verification` | [User verification](#admin-queues) | — | non-admin → `/engage` (router) | — |
 | `newPrayerRequestForApproval` | `/admin/prayer-request-approval` | [Prayer request approval](#admin-queues) | — | non-admin → `/engage` | — |
 | `newTestimonyForApproval` | `/admin/testimony-approval` | [Testimony approval](#admin-queues) | — | non-admin → `/engage` | — |
-| `newPrayerRequest` | `/engage/prayer-requests` | [Prayer requests](#prayer-requests), All | — | — | — |
-| `newTestimony` | `/engage/testimonies` | [Testimonies](#testimonies), All | — | — | — |
+| `newPrayerRequest` | `/community?section=prayer` | [Prayer requests](#prayer-requests), All | — | — | — |
+| `newTestimony` | `/community?section=testimonies` | [Testimonies](#testimonies), All | — | — | — |
 | `newForumThread`, `newForumComment`, `forumCommentReply`, `forumCommentLike` | `/engage/forums/<forumId>/threads/<threadId>[?comment=<commentId>]` (`ThreadDetailRoute`) | [Thread detail](#thread-detail) | `forumId`, `threadId`, `commentId` → focus | missing `forumId` or `threadId` → `/engage` | `<notificationType>_notification_clicked` |
 | `challengeGroupInvite` | `/community` (`Routes.community`) | [Community](#community) (lists the invite) | — | — | — |
 | `challengeGroupNudge` | `/community/groups/<groupId>` (`ChallengeGroupRoute`) | [Challenge group](#challenge-group) | `groupId` | missing `groupId` → `/community` | — |
@@ -1145,7 +1193,7 @@ The November 2026 redesign follows the Figma file *Modernize Bible Engagement Ap
 - **`Theme.of(context).textTheme`**, also available as `context.text`. Defined in `lib/presentation/design_system/theme.dart` (Material 3, seeded from `AppColors.sage`; sizes respect the user's text scale).
 - **`AppTextStyles`**, a `ThemeExtension` available as `context.textStyles`: `input`, `muted`, `link`, `hint`, `verseNumber`, `authButton`, `eyebrow` (upper-case tracked sage label), `reading` (scripture), `quote` (post bodies), `stat` (big serif numbers), `buttonSmall`. `AppTextStyles.of` falls back to the defaults when the ambient theme has no extension.
 - **Tokens** in `lib/presentation/design_system/tokens.dart`: `AppColors` (`ink`, `inkSoft`, `inkFaint`, `paper`, `surface`, `sage`, `sageDark`, `sageSoft`, `sagePale`, `amber`, `amberPale`, `line`, …), `AppShadows` (`soft`, `raised`), `AppSpacing` (incl. page gutters 20 / 32 / 40 and `columnGap`), `AppRadii`, `AppDurations`, `AppSizes`, `AppAssets`.
-- **Components** in `lib/presentation/design_system/components/`: `AppHeader` (round back button, centred eyebrow + serif title, hairline), `PageHeading` (eyebrow + large serif title), `SectionHeader` (eyebrow + serif section title), `Eyebrow`, `AppCard` (white, hairline, radius 20, optional accent stripe), `HeroCard` (dark sage gradient), `IconTile`, `StatusBadge`, `AppProgressBar` (optional target marker), `PlaceholderBox`, `AppAvatar` (initials fallback), `FacePile`, `AppNetworkImage`, `PrimaryButton` (52 px CTA with icon tile), `SoftButton`, `LinkButton`, `CircleIconButton`, `PillButton`, `AddCircleButton`, `OverlayFormCard`, `SettingsRow`, `RowGroup`, `SwitchRow`, `LabeledDivider`, `PillTabBar`, `SegmentedTabs`, `LoadingState`, `EmptyState`, `ErrorState` (optional Retry), and the layout helpers `PageScrollView`, `TwoColumn`, `AdaptiveWrapGrid`, `context.pageGutter`, `kPageMaxWidth` (1080), `kReadingMaxWidth` (720).
+- **Components** in `lib/presentation/design_system/components/`: `AppHeader` (round back button, centred eyebrow + serif title, hairline), `PageHeading` (eyebrow + large serif title), `SectionHeader` (eyebrow + serif section title), `Eyebrow`, `AppCard` (white, hairline, radius 20, optional accent stripe), `HeroCard` (dark sage gradient), `IconTile`, `StatusBadge`, `AppProgressBar` (optional target marker), `PlaceholderBox`, `AppAvatar` (initials fallback), `FacePile`, `AppNetworkImage`, `PrimaryButton` (52 px CTA with icon tile), `SoftButton`, `LinkButton`, `CardCarousel` (snapping cards with dots; the next card peeks in when not all fit; on phones the cards scroll out to the screen edge, on tablets they stay inside the carousel, cut off at its edges), `PrayingHandsIcon` / `PraiseHandsIcon` (drawn icons, sized and coloured like an `Icon`; `IconTile`, `SoftButton`, `StatusBadge` and `EmptyState` take them as `iconWidget`), `nearLimitCounter` (a text field counter shown near its `maxLength`), `CircleIconButton`, `PillButton`, `AddCircleButton`, `OverlayFormCard`, `SettingsRow`, `RowGroup`, `SwitchRow`, `LabeledDivider`, `PillTabBar`, `SegmentedTabs`, `LoadingState`, `EmptyState`, `ErrorState` (optional Retry), and the layout helpers `PageScrollView`, `TwoColumn` (`equalHeights`: side by side columns laid out as tall as the taller, for columns that can grow), `AdaptiveWrapGrid` (masonry card columns), `context.pageGutter`, `kPageMaxWidth` (1080), `kReadingMaxWidth` (720).
 
 | Role | Font, size / weight |
 |---|---|
@@ -1163,6 +1211,6 @@ The November 2026 redesign follows the Figma file *Modernize Bible Engagement Ap
 | `bodyMedium` | DM Sans 14/400 |
 | `bodySmall` | DM Sans 12/400 ink-soft |
 
-**Layout rules.** Phone and tablet layouts are designed separately: pages decide between one and two columns from the *available* width (`TwoColumn` switches at 680 px of content width, so the tablet rail is accounted for), card lists become `AdaptiveWrapGrid` columns, and reading content (scripture, threads, forms) is centred at `kReadingMaxWidth`. Fixed heights that contain text are scaled with `MediaQuery.textScalerOf`.
+**Layout rules.** Phone and tablet layouts are designed separately: pages decide between one and two columns from the *available* width (`TwoColumn` switches at 680 px of content width, so the tablet rail is accounted for), card lists become `AdaptiveWrapGrid` columns (masonry: each card goes under the shortest column, so cards of different heights leave no gaps), and reading content (scripture, threads, forms) is centred at `kReadingMaxWidth`. Fixed heights that contain text are scaled with `MediaQuery.textScalerOf`.
 
 **Visual review.** `flutter test test/presentation/screens_test.dart --dart-define=SCREENSHOTS=true` renders every smoke-tested screen inside the real shell at 390×1400, 834×1194 and 1194×834 with the real fonts, and writes PNGs to `build/screenshots/` (in that mode the profile case reports "Profile" twice, nav label plus heading; that failure is expected).

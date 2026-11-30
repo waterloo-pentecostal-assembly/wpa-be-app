@@ -11,9 +11,8 @@ import '../../foundation/platform/external_links.dart';
 import '../../foundation/platform/image_picking.dart';
 import '../../foundation/platform/picked_image.dart';
 
-/// Subjects of the help / problem report emails (support inbox filters).
+/// Subject of the help email (support inbox filter).
 const kHelpEmailSubject = 'WPA_BE_APP_Help_Request';
-const kReportEmailSubject = 'WPA_BE_APP_Problem_Report';
 
 /// Profile tab. Expects a [ProfileCubit] above it, plus the app-scope
 /// [AuthenticationCubit] and [LinksCubit].
@@ -292,11 +291,7 @@ class _OtherSection extends StatelessWidget {
             SettingsRow(
               label: 'Report a Problem',
               leadingIcon: Icons.flag_outlined,
-              icon: Icons.mail_outline_rounded,
-              onTap: () => openExternal(
-                context,
-                mailtoUri(links.reportEmail, kReportEmailSubject),
-              ),
+              onTap: () => context.navigator.openReportProblem(),
             ),
             SettingsRow(
               label: 'Delete my Account',

@@ -43,6 +43,14 @@ abstract final class DateFormats {
   static String isoDate(DateTime date) =>
       DateFormat('yyyy-MM-dd').format(date.toLocal());
 
+  /// `2026-11-07 14:03:09` (bug report details)
+  static String timestamp(DateTime date) =>
+      DateFormat('yyyy-MM-dd HH:mm:ss').format(date.toLocal());
+
+  /// `14:03:09` (bug report details)
+  static String timeOfDay(DateTime date) =>
+      DateFormat('HH:mm:ss').format(date.toLocal());
+
   /// `5 minutes ago`
   static String relative(DateTime date, {DateTime? clock}) =>
       timeago.format(date, clock: clock);

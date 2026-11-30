@@ -286,6 +286,7 @@ class SoftButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.iconWidget,
     this.selected = false,
     this.tooltip,
   });
@@ -293,6 +294,10 @@ class SoftButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// Drawn instead of [icon] (e.g. a [PrayingHandsIcon]), sized and coloured
+  /// like it.
+  final Widget? iconWidget;
   final bool selected;
   final String? tooltip;
 
@@ -311,8 +316,11 @@ class SoftButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: fg),
+              if (iconWidget != null || icon != null) ...[
+                IconTheme.merge(
+                  data: IconThemeData(size: 16, color: fg),
+                  child: iconWidget ?? Icon(icon),
+                ),
                 const SizedBox(width: 6),
               ],
               Flexible(

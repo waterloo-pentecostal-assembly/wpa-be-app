@@ -14,12 +14,15 @@ import 'package:wpa_app/application/bible/bible_notes_cubit.dart';
 import 'package:wpa_app/application/bible/scripture_cubit.dart';
 import 'package:wpa_app/application/bible_series/all_bible_series_cubit.dart';
 import 'package:wpa_app/application/bible_series/bible_series_detail_cubit.dart';
+import 'package:wpa_app/application/bug_reports/bug_report_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/challenge_group_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/community_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/invite_members_cubit.dart';
 import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/community_posts/post_list_cubit.dart';
 import 'package:wpa_app/application/completions/content_detail_cubit.dart';
+import 'package:wpa_app/application/devotionals/devotional_detail_cubit.dart';
+import 'package:wpa_app/application/devotionals/devotionals_cubit.dart';
 import 'package:wpa_app/application/engage/engage_home_cubit.dart';
 import 'package:wpa_app/application/featured_content/featured_content_cubit.dart';
 import 'package:wpa_app/application/featured_content/featured_content_detail_cubit.dart';
@@ -30,6 +33,7 @@ import 'package:wpa_app/application/notifications/notifications_cubit.dart';
 import 'package:wpa_app/application/notification_settings/notification_settings_cubit.dart';
 import 'package:wpa_app/application/prayer_requests/prayer_requests_cubits.dart';
 import 'package:wpa_app/application/profile/profile_cubit.dart';
+import 'package:wpa_app/application/testimonies/testimonies_cubits.dart';
 import 'package:wpa_app/domain/achievements/entities.dart';
 import 'package:wpa_app/domain/achievements/interfaces.dart';
 import 'package:wpa_app/domain/admin/interfaces.dart';
@@ -51,6 +55,7 @@ import 'package:wpa_app/domain/notification_settings/entities.dart';
 import 'package:wpa_app/domain/notification_settings/interfaces.dart';
 import 'package:wpa_app/domain/prayer_requests/entities.dart';
 import 'package:wpa_app/domain/prayer_requests/interfaces.dart';
+import 'package:wpa_app/domain/testimonies/entities.dart';
 import 'package:wpa_app/domain/user_profile/entities.dart';
 import 'package:wpa_app/domain/user_profile/interfaces.dart';
 import 'package:wpa_app/infrastructure/session/app_session.dart';
@@ -65,14 +70,15 @@ import 'package:wpa_app/presentation/features/bible_series/content_detail_page.d
 import 'package:wpa_app/presentation/features/community/challenge_group_page.dart';
 import 'package:wpa_app/presentation/features/community/community_page.dart';
 import 'package:wpa_app/presentation/features/community/invite_members_page.dart';
-import 'package:wpa_app/presentation/features/community_posts/post_copy.dart';
-import 'package:wpa_app/presentation/features/community_posts/posts_page.dart';
+import 'package:wpa_app/presentation/features/devotionals/devotional_page.dart';
 import 'package:wpa_app/presentation/features/engage/engage_home_page.dart';
+import 'package:wpa_app/presentation/features/engage/widgets/life_together_section.dart';
 import 'package:wpa_app/presentation/features/featured_content/featured_content_page.dart';
 import 'package:wpa_app/presentation/features/forum/forum_page.dart';
 import 'package:wpa_app/presentation/features/forum/thread_detail_page.dart';
 import 'package:wpa_app/presentation/features/profile/notification_settings_page.dart';
 import 'package:wpa_app/presentation/features/profile/profile_page.dart';
+import 'package:wpa_app/presentation/features/profile/report_problem_page.dart';
 import 'package:wpa_app/presentation/features/shell/app_shell.dart';
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
 
@@ -82,9 +88,15 @@ import '../helpers/fakes.dart'
         FakeAudioPlayer,
         FakeBiblePassageRepository,
         FakeBibleSeriesRepository,
+        FakeBugReportRepository,
+        FakeDiagnosticsCollector,
         FakeFeaturedContentRepository,
         FakeChallengeGroupsRepository,
+        FakeDevotionalsRepository,
+        FakeTestimoniesRepository,
         FakeUserDirectoryRepository,
+        buildDevotional,
+        buildTestimony,
         buildDirectoryUser,
         buildGroup,
         FakeBibleReaderRepository,
@@ -185,10 +197,11 @@ SeriesContent _content() => SeriesContent(
       ],
     );
 
-PrayerRequest _prayer(String id, {bool mine = false}) => PrayerRequest(
+PrayerRequest _prayer(String id, {bool mine = false, String? request}) =>
+    PrayerRequest(
       id: id,
       userId: mine ? 'u1' : 'u2',
-      request: 'Please pray for my family ($id).',
+      request: request ?? 'Please pray for my family ($id).',
       prayedBy: const ['u3'],
       reportedBy: const [],
       hasPrayed: false,
@@ -245,6 +258,9 @@ const _settings = NotificationSettingsEntity(
   forumCommentReplies: true,
   forumThreadComments: false,
   forumCommentLikes: true,
+  challengeGroupNudges: true,
+  challengeGroupUpdates: false,
+  challengeGroupReminders: true,
   threadsFollowed: ['t1'],
 );
 
@@ -297,6 +313,110 @@ const _settings = NotificationSettingsEntity(
           events: AppEventBus(),
         ),
   );
+}
+
+/// The prayer request, testimony and devotional cubits of the Community tab,
+/// or (with [lifeTogether]) the home screen's previews of them.
+List<BlocProvider> _postProviders({bool lifeTogether = false}) {
+  final events = AppEventBus();
+  final prayers = _MockPrayers();
+  when(() => prayers.getPrayerRequests(
+        limit: any(named: 'limit'),
+        after: any(named: 'after'),
+      )).thenAnswer((_) async => PageResult(
+        items: [
+          _prayer('p1'),
+          _prayer(
+            'p2',
+            request: 'Please pray for my mother (p2), who starts treatment '
+                'next week. She is anxious about the side effects and about '
+                'being away from home for so long. Pray for peace for her, '
+                'wisdom for her doctors, and strength for my father, who is '
+                'caring for her while working full time. We are grateful '
+                'for this church family and every prayer.',
+          ),
+          _prayer('p3'),
+        ],
+        nextCursor: null,
+      ));
+  when(prayers.getMyPrayerRequests)
+      .thenAnswer((_) async => [_prayer('p4', mine: true)]);
+  when(prayers.getMyAnsweredPrayerRequests).thenAnswer((_) async => []);
+  final prayerActions = PrayerRequestActions(
+    repository: prayers,
+    analytics: _NoopAnalytics(),
+    events: events,
+  );
+  final testimonyActions = TestimonyActions(
+    repository: FakeTestimoniesRepository()
+      ..all = [
+        buildTestimony('t1', request: 'God provided a job.'),
+        buildTestimony('t2',
+            request: 'My father is home from the hospital '
+                'and recovering well. Thank you all for praying.'),
+      ],
+    analytics: _NoopAnalytics(),
+    events: events,
+  );
+  final devotionals = FakeDevotionalsRepository()
+    ..all = [
+      buildDevotional(
+        'd1',
+        body: 'Stillness is not an empty pause. It is a way of making room '
+            'to notice that God has been present all along.',
+      ),
+      buildDevotional(
+        'd2',
+        title: 'Faithfulness in the small things',
+        reference: 'Luke 16:10',
+        body: 'We often wait for a big moment to be faithful, but most of '
+            'life is made of small, ordinary choices.',
+        author: null,
+      ),
+      buildDevotional(
+        'd3',
+        title: 'Rest for the weary',
+        reference: 'Matthew 11:28',
+        body: 'Jesus does not ask the tired to try harder. He invites them '
+            'to come.',
+      ),
+    ];
+  final pageSize = lifeTogether ? kHomePreviewCount : null;
+  return [
+    BlocProvider<AllPostsCubit<PrayerRequest>>(
+      create: (_) => AllPrayerRequestsCubit(
+        actions: prayerActions,
+        events: events,
+        pageSize: pageSize ?? AllPostsCubit.defaultPageSize,
+      )..load(),
+    ),
+    BlocProvider<AllPostsCubit<Testimony>>(
+      create: (_) => AllTestimoniesCubit(
+        actions: testimonyActions,
+        events: events,
+        pageSize: pageSize ?? AllPostsCubit.defaultPageSize,
+      )..load(),
+    ),
+    BlocProvider<DevotionalsCubit>(
+      create: (_) => DevotionalsCubit(
+        devotionalsRepository: devotionals,
+        pageSize: pageSize ?? DevotionalsCubit.defaultPageSize,
+      )..load(),
+    ),
+    if (!lifeTogether) ...[
+      BlocProvider<MyPostsCubit<PrayerRequest>>(
+        create: (_) =>
+            MyPrayerRequestsCubit(actions: prayerActions, events: events)
+              ..load(),
+      ),
+      BlocProvider<MyClosedPostsCubit<PrayerRequest>>(
+        create: (_) => MyAnsweredPrayerRequestsCubit(
+          actions: prayerActions,
+          events: events,
+        )..load(),
+      ),
+    ],
+  ];
 }
 
 void main() {
@@ -423,6 +543,7 @@ void main() {
                 )..load();
               },
             ),
+            ..._postProviders(lifeTogether: true),
           ],
           child: const EngageHomePage(fallbackGiveUrl: ''),
         ),
@@ -615,54 +736,76 @@ void main() {
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
 
-    testWidgets('prayer requests ($w)', (tester) async {
-      final repo = _MockPrayers();
-      when(() => repo.getPrayerRequests(
-            limit: any(named: 'limit'),
-            after: any(named: 'after'),
-          )).thenAnswer((_) async => PageResult(
-            items: [_prayer('p1'), _prayer('p2')],
-            nextCursor: null,
-          ));
-      when(repo.getMyPrayerRequests)
-          .thenAnswer((_) async => [_prayer('p3', mine: true)]);
-      when(repo.getMyAnsweredPrayerRequests).thenAnswer((_) async => []);
-      final events = AppEventBus();
-      final actions = PrayerRequestActions(
-        repository: repo,
-        analytics: _NoopAnalytics(),
-        events: events,
-      );
+    for (final section in [
+      CommunitySection.prayer,
+      CommunitySection.testimonies,
+      CommunitySection.devotionals,
+    ]) {
+      testWidgets('community ${section.name} ($w)', (tester) async {
+        await pumpScreen(
+          tester,
+          MultiBlocProvider(
+            providers: [
+              BlocProvider(
+                create: (_) => CommunityCubit(
+                  challengeGroupsRepository: FakeChallengeGroupsRepository(),
+                  analytics: _NoopAnalytics(),
+                  session: AppSession()..update(_user),
+                ),
+              ),
+              ..._postProviders(),
+            ],
+            child: CommunityPage(section: section),
+          ),
+          width: width,
+        );
+        final scrollable = find
+            .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .first;
+        switch (section) {
+          case CommunitySection.prayer:
+            await tester.scrollUntilVisible(find.textContaining('(p2)'), 300,
+                scrollable: scrollable);
+            expect(find.textContaining('(p1)'), findsOneWidget);
+          case CommunitySection.testimonies:
+            await tester.scrollUntilVisible(
+                find.text('God provided a job.'), 300,
+                scrollable: scrollable);
+          case _:
+            await tester.scrollUntilVisible(
+                find.text('Faithfulness in the small things'), 300,
+                scrollable: scrollable);
+            expect(find.text('Meeting God in the quiet'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('devotional ($w)', (tester) async {
+      final repository = FakeDevotionalsRepository()
+        ..all = [
+          buildDevotional(
+            'd1',
+            body: 'In a world that is always loud, the invitation of Psalm '
+                '46 is to stop striving.\n\nStillness is not doing '
+                'nothing. It is trusting that God is God, and we are not.',
+          ),
+        ];
       await pumpScreen(
         tester,
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<AllPostsCubit<PrayerRequest>>(
-              create: (_) =>
-                  AllPrayerRequestsCubit(actions: actions, events: events)
-                    ..load(),
-            ),
-            BlocProvider<MyPostsCubit<PrayerRequest>>(
-              create: (_) =>
-                  MyPrayerRequestsCubit(actions: actions, events: events)
-                    ..load(),
-            ),
-            BlocProvider<MyClosedPostsCubit<PrayerRequest>>(
-              create: (_) => MyAnsweredPrayerRequestsCubit(
-                actions: actions,
-                events: events,
-              )..load(),
-            ),
-          ],
-          child: const PostsPage<PrayerRequest>(
-            copy: PostCopy.prayerRequests,
-            initialTab: PostsTab.all,
-          ),
+        BlocProvider(
+          create: (_) => DevotionalDetailCubit(
+            devotionalId: 'd1',
+            devotionalsRepository: repository,
+          )..load(),
+          child: const DevotionalPage(),
         ),
         width: width,
       );
-      expect(find.textContaining('(p1)'), findsOneWidget);
-      expect(find.textContaining('(p2)'), findsOneWidget);
+      expect(find.text('Meeting God in the quiet'), findsOneWidget);
+      expect(find.text('Maya Roberts'), findsOneWidget);
+      expect(find.textContaining('Stillness is not doing'), findsOneWidget);
     });
 
     testWidgets('forum ($w)', (tester) async {
@@ -778,6 +921,24 @@ void main() {
       );
       expect(find.text('Daily Engagement Reminder'), findsOneWidget);
       expect(find.text('Comment Likes'), findsOneWidget);
+      expect(find.text('Nudges'), findsOneWidget);
+    });
+
+    testWidgets('report a problem ($w)', (tester) async {
+      await pumpScreen(
+        tester,
+        BlocProvider(
+          create: (_) => BugReportCubit(
+            repository: FakeBugReportRepository(),
+            diagnostics: FakeDiagnosticsCollector(),
+          )..load(),
+          child: const ReportProblemPage(),
+        ),
+        width: width,
+      );
+      expect(find.text('Report a Problem'), findsOneWidget);
+      expect(find.text('Something isn’t working'), findsOneWidget);
+      expect(find.text('Sent with your report'), findsOneWidget);
     });
 
     testWidgets('community ($w)', (tester) async {

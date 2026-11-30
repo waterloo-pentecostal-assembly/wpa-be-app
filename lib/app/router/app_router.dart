@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/authentication/authentication_cubit.dart';
 import '../../presentation/features/shell/app_shell.dart';
+import '../../presentation/foundation/navigation/app_navigator.dart';
 import 'redirect_policy.dart';
 import 'routes.dart';
 import 'screen_registry.dart';
@@ -24,14 +25,14 @@ class RouteScreens {
     this.featuredContent = ScreenRegistry.featuredContent,
     this.forum = ScreenRegistry.forum,
     this.threadDetail = ScreenRegistry.threadDetail,
-    this.prayerRequests = ScreenRegistry.prayerRequests,
-    this.testimonies = ScreenRegistry.testimonies,
     this.community = ScreenRegistry.community,
     this.challengeGroup = ScreenRegistry.challengeGroup,
     this.inviteMembers = ScreenRegistry.inviteMembers,
+    this.devotional = ScreenRegistry.devotional,
     this.profile = ScreenRegistry.profile,
     this.notificationSettings = ScreenRegistry.notificationSettings,
     this.bibleNotes = ScreenRegistry.bibleNotes,
+    this.reportProblem = ScreenRegistry.reportProblem,
     this.adminHome = ScreenRegistry.adminHome,
     this.userVerification = ScreenRegistry.userVerification,
     this.prayerRequestApproval = ScreenRegistry.prayerRequestApproval,
@@ -50,14 +51,14 @@ class RouteScreens {
   final Widget Function(FeaturedContentRoute) featuredContent;
   final Widget Function(ForumRoute) forum;
   final Widget Function(ThreadDetailRoute) threadDetail;
-  final Widget Function(PrayerRequestsRoute) prayerRequests;
-  final Widget Function(TestimoniesRoute) testimonies;
-  final Widget Function() community;
+  final Widget Function(CommunityRoute) community;
   final Widget Function(ChallengeGroupRoute) challengeGroup;
   final Widget Function(InviteMembersRoute) inviteMembers;
+  final Widget Function(DevotionalRoute) devotional;
   final Widget Function() profile;
   final Widget Function() notificationSettings;
   final Widget Function() bibleNotes;
+  final Widget Function() reportProblem;
   final Widget Function() adminHome;
   final Widget Function() userVerification;
   final Widget Function() prayerRequestApproval;
@@ -163,17 +164,20 @@ GoRouter buildAppRouter({
                       ),
                     ),
                   ),
-                  leaf(
-                    Paths.prayerRequests,
-                    (s) => screens.prayerRequests(
-                      PrayerRequestsRoute.parse(s.uri.queryParameters),
-                    ),
+                  // Former locations, now sections of the Community tab.
+                  GoRoute(
+                    path: Paths.prayerRequests,
+                    redirect: (_, s) => CommunityRoute(
+                      section: CommunitySection.prayer,
+                      tab: parsePostsTab(s.uri.queryParameters['tab']),
+                    ).location,
                   ),
-                  leaf(
-                    Paths.testimonies,
-                    (s) => screens.testimonies(
-                      TestimoniesRoute.parse(s.uri.queryParameters),
-                    ),
+                  GoRoute(
+                    path: Paths.testimonies,
+                    redirect: (_, s) => CommunityRoute(
+                      section: CommunitySection.testimonies,
+                      tab: parsePostsTab(s.uri.queryParameters['tab']),
+                    ).location,
                   ),
                 ],
               ),
@@ -183,7 +187,9 @@ GoRouter buildAppRouter({
             routes: [
               GoRoute(
                 path: Paths.community,
-                builder: (_, __) => screens.community(),
+                builder: (_, s) => screens.community(
+                  CommunityRoute.parse(s.uri.queryParameters),
+                ),
                 routes: [
                   leaf(
                     Paths.challengeGroup,
@@ -195,6 +201,12 @@ GoRouter buildAppRouter({
                     Paths.inviteMembers,
                     (s) => screens.inviteMembers(
                       InviteMembersRoute.parse(s.pathParameters),
+                    ),
+                  ),
+                  leaf(
+                    Paths.devotional,
+                    (s) => screens.devotional(
+                      DevotionalRoute.parse(s.pathParameters),
                     ),
                   ),
                 ],
@@ -212,6 +224,7 @@ GoRouter buildAppRouter({
                     (_) => screens.notificationSettings(),
                   ),
                   leaf(Paths.bibleNotes, (_) => screens.bibleNotes()),
+                  leaf(Paths.reportProblem, (_) => screens.reportProblem()),
                 ],
               ),
             ],

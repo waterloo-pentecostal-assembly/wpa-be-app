@@ -435,12 +435,12 @@ void main() {
       ],
     );
 
-    test('rejects a body at the character limit', () {
+    test('rejects a body over the character limit', () {
       final cubit = NewPrayerRequestCubit(actions: actions)
-        ..bodyChanged('x' * 500);
+        ..bodyChanged('x' * 501);
       expect(cubit.state.bodyError, '500 character limit exceeded');
       expect(cubit.state.isValid, isFalse);
-      cubit.bodyChanged('x' * 499);
+      cubit.bodyChanged('x' * 500);
       expect(cubit.state.bodyError, '');
       expect(cubit.state.isValid, isTrue);
       cubit.close();

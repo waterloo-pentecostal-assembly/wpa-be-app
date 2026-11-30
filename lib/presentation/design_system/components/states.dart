@@ -80,12 +80,16 @@ class EmptyState extends StatelessWidget {
     this.message, {
     super.key,
     this.icon = Icons.auto_awesome_outlined,
+    this.iconWidget,
     this.title,
     this.action,
   });
 
   final String message;
   final IconData? icon;
+
+  /// Drawn instead of [icon] (e.g. a [PrayingHandsIcon]).
+  final Widget? iconWidget;
   final String? title;
   final Widget? action;
 
@@ -101,8 +105,10 @@ class EmptyState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[
-                  IconTile(icon: icon!, size: 52),
+                if (iconWidget != null || icon != null) ...[
+                  iconWidget != null
+                      ? IconTile(iconWidget: iconWidget, size: 52)
+                      : IconTile(icon: icon, size: 52),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (title != null) ...[

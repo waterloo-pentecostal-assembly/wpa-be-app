@@ -30,7 +30,7 @@ class AdminHomePage extends StatelessWidget {
             minItemWidth: 200,
             children: [
               AdminTile(
-                icon: Icons.person_add_alt_outlined,
+                icon: const Icon(Icons.person_add_alt_outlined),
                 color: AppColors.mistDeep,
                 background: AppColors.mist,
                 label: 'User Verification',
@@ -38,7 +38,7 @@ class AdminHomePage extends StatelessWidget {
                 onTap: nav.openUserVerification,
               ),
               AdminTile(
-                icon: Icons.favorite_border_rounded,
+                icon: const PrayingHandsIcon(),
                 color: AppColors.sage,
                 background: AppColors.sagePale,
                 label: 'Prayer Request Approval',
@@ -46,7 +46,7 @@ class AdminHomePage extends StatelessWidget {
                 onTap: nav.openPrayerRequestApproval,
               ),
               AdminTile(
-                icon: Icons.auto_awesome_outlined,
+                icon: const PraiseHandsIcon(),
                 color: AppColors.amberDeep,
                 background: AppColors.amberPale,
                 label: 'Testimony Approval',
@@ -117,7 +117,8 @@ class AdminTile extends StatelessWidget {
     this.description,
   });
 
-  final IconData icon;
+  /// Sized and coloured by the tile.
+  final Widget icon;
 
   /// Icon and accent colour of the queue kind.
   final Color color;
@@ -140,7 +141,8 @@ class AdminTile extends StatelessWidget {
         ],
       ],
     );
-    final tile = IconTile(icon: icon, color: color, background: background);
+    final tile =
+        IconTile(iconWidget: icon, color: color, background: background);
     const chevron =
         Icon(Icons.chevron_right_rounded, color: AppColors.inkFaint);
     return Semantics(

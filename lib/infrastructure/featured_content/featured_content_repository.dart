@@ -1,13 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../domain/common/error_reporting.dart';
 import '../../domain/featured_content/entities.dart';
 import '../../domain/featured_content/exceptions.dart';
 import '../../domain/featured_content/interfaces.dart';
 import '../../domain/user_profile/entities.dart';
 import '../../services/firebase_storage_service.dart';
 import '../common/firestore_data.dart';
-import '../common/user_snippet.dart';
+import '../common/user_lookup.dart';
 
 /// `type` of featured verses in `featured_content`.
 const kFeaturedVerseType = 'verse';
@@ -71,18 +70,19 @@ Future<FeaturedContent> parseFeaturedContent(
 class FeaturedContentRepository implements IFeaturedContentRepository {
   FeaturedContentRepository(
     this._firestore,
-    this._storage, {
+    FirebaseStorageService storage, {
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  })  : _author = UserSnippetLookup(_firestore, storage),
+        _clock = clock ?? DateTime.now;
 
   final FirebaseFirestore _firestore;
-  final FirebaseStorageService _storage;
   final DateTime Function() _clock;
+
+  /// The pastor of an encouragement.
+  final UserSnippetLookup _author;
 
   /// Most documents shown at once (malformed ones are skipped).
   static const _limit = 10;
-
-  final _authors = <String, Future<UserSnippet?>>{};
 
   CollectionReference<Map<String, dynamic>> get _collection =>
       _firestore.collection('featured_content');
@@ -118,27 +118,5 @@ class FeaturedContentRepository implements IFeaturedContentRepository {
   }
 
   Future<FeaturedContent> _parse(DocumentSnapshot doc) =>
-      parseFeaturedContent(doc, author: _author);
-
-  /// The pastor's name and photo, or `null` when their user document is
-  /// missing or malformed, or (reported, and read again next time) when it
-  /// can't be read.
-  Future<UserSnippet?> _author(String uid) =>
-      _authors[uid] ??= _readAuthor(uid);
-
-  Future<UserSnippet?> _readAuthor(String uid) async {
-    try {
-      final doc = await _firestore.collection('users').doc(uid).get();
-      final data = doc.data();
-      if (data == null) return null;
-      return await parseUserSnippet(data, _storage);
-    } on FirebaseException catch (e, stackTrace) {
-      _authors.remove(uid)?.ignore();
-      reportError(e, stackTrace);
-      return null;
-    } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-      return null;
-    }
-  }
+      parseFeaturedContent(doc, author: _author.call);
 }

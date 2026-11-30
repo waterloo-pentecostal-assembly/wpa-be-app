@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,8 @@ import '../../../../domain/bible_series/entities.dart';
 import '../../../design_system/components.dart';
 import '../../../foundation/navigation/app_navigator.dart';
 
-/// Minimum height of the journey card (phone / tablet column).
+/// Minimum height of the journey card (phone / tablet column); taller when
+/// its layout gives it a greater min height.
 const _minHeightCompact = 400.0;
 const _minHeightWide = 520.0;
 
@@ -21,10 +24,14 @@ class CurrentSeriesSection extends StatelessWidget {
         final series = state.currentSeries;
         return LayoutBuilder(
           builder: (context, constraints) {
-            // In the tablet's left column the card is narrower but taller.
+            // In the tablet's left column the card is narrower but taller,
+            // and stretches to the height of life together beside it.
             final wide = constraints.maxWidth < 600 &&
                 MediaQuery.sizeOf(context).width >= 600;
-            final minHeight = wide ? _minHeightWide : _minHeightCompact;
+            final minHeight = math.max(
+              wide ? _minHeightWide : _minHeightCompact,
+              constraints.minHeight,
+            );
             if (series == null) {
               return PlaceholderBox(
                 height: minHeight,

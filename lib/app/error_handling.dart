@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 
 import '../domain/common/error_reporting.dart';
+import '../infrastructure/bug_reports/diagnostics_log.dart';
 import '../infrastructure/common/firebase_error_translator.dart';
 
 /// Installs the app's error handling. Call once at start-up, before
@@ -12,9 +13,15 @@ import '../infrastructure/common/firebase_error_translator.dart';
 ///   [translateFirebaseError] (see `userMessageFor`).
 /// - Unexpected errors caught by cubits/repositories (`userMessageFor`,
 ///   `reportError`) and uncaught Flutter / platform errors are all recorded
-///   by [recordError].
-void installErrorHandling() {
-  ErrorHooks.install(translate: translateFirebaseError, record: recordError);
+///   by [recordError], and kept in [log] for bug reports.
+void installErrorHandling({DiagnosticsLog? log}) {
+  ErrorHooks.install(
+    translate: translateFirebaseError,
+    record: (error, stackTrace) {
+      recordError(error, stackTrace);
+      log?.recordError(error, stackTrace);
+    },
+  );
 
   final previousFlutterHandler = FlutterError.onError;
   FlutterError.onError = (details) {

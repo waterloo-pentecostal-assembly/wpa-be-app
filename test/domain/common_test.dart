@@ -50,8 +50,9 @@ void main() {
 
     test('prayer request body is trimmed and limited', () {
       expect(PrayerRequestBody('  hi ').value, 'hi');
+      expect(PrayerRequestBody('x' * 500).value, hasLength(500));
       expect(
-        () => PrayerRequestBody('x' * 500),
+        () => PrayerRequestBody('x' * 501),
         throwsA(isA<ValueObjectException>()),
       );
     });

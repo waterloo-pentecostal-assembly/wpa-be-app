@@ -1,7 +1,22 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Tabs of the prayer request / testimony screens.
+/// Sections of the Community tab.
+enum CommunitySection {
+  /// Challenge groups (invites, my groups, find a group).
+  groups,
+
+  /// Prayer requests.
+  prayer,
+
+  /// Testimonies.
+  testimonies,
+
+  /// Devotionals written by the church family.
+  devotionals,
+}
+
+/// Tabs of the prayer request / testimony sections.
 enum PostsTab {
   /// All approved posts.
   all,
@@ -32,8 +47,21 @@ abstract class AppNavigator {
 
   /// A featured verse or pastor's encouragement.
   void openFeaturedContent(String featuredId);
+
+  /// The Community tab, showing [section].
+  void openCommunity({CommunitySection section = CommunitySection.groups});
+
+  /// The Community tab's prayer requests, on [tab].
   void openPrayerRequests({PostsTab tab = PostsTab.all});
+
+  /// The Community tab's testimonies, on [tab].
   void openTestimonies({PostsTab tab = PostsTab.all});
+
+  /// The Community tab's devotionals.
+  void openDevotionals();
+
+  /// One devotional (from the Community tab or the home screen).
+  void openDevotional(String devotionalId);
   void openForum(String forumId);
   void openThread({
     required String forumId,
@@ -51,6 +79,9 @@ abstract class AppNavigator {
 
   /// The user's verse notes and saved verses.
   void openBibleNotes();
+
+  /// The form for sending a bug report.
+  void openReportProblem();
 
   void openUserVerification();
   void openPrayerRequestApproval();
