@@ -3,12 +3,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/forum/entities.dart';
 import '../../domain/forum/exceptions.dart';
 import '../../domain/forum/interfaces.dart';
+import '../../services/firebase_storage_service.dart';
 import 'forum_dto.dart';
 
 class ForumRepository implements IForumRepository {
-  ForumRepository(this._firestore);
+  ForumRepository(this._firestore, this._storage);
 
   final FirebaseFirestore _firestore;
+  final FirebaseStorageService _storage;
+
+  Future<ForumThread> _parseThread(
+    String forumId,
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) async {
+    final data = doc.data()!;
+    return threadFromFirestore(forumId, doc.id, data,
+        author: await forumAuthor(data, _storage));
+  }
 
   DocumentReference<Map<String, dynamic>> _forum(String forumId) =>
       _firestore.collection('forums').doc(forumId);
@@ -41,16 +52,15 @@ class ForumRepository implements IForumRepository {
     return _threads(forumId)
         .orderBy('created_at', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => threadFromFirestore(forumId, doc.id, doc.data()))
-            .toList());
+        .asyncMap((snapshot) => Future.wait(
+            snapshot.docs.map((doc) => _parseThread(forumId, doc))));
   }
 
   @override
   Stream<ForumThread?> watchThread(String threadId, String forumId) =>
-      _thread(threadId, forumId).snapshots().map((doc) =>
+      _thread(threadId, forumId).snapshots().asyncMap((doc) async =>
           doc.exists && doc.data() != null
-              ? threadFromFirestore(forumId, doc.id, doc.data()!)
+              ? await _parseThread(forumId, doc)
               : null);
 
   @override
@@ -84,9 +94,9 @@ class ForumRepository implements IForumRepository {
           .collection('comments')
           .orderBy('created_at', descending: false)
           .snapshots()
-          .map((snapshot) => snapshot.docs
-              .map((doc) => commentFromFirestore(threadId, doc.id, doc.data()))
-              .toList());
+          .asyncMap((snapshot) => Future.wait(snapshot.docs.map((doc) async =>
+              commentFromFirestore(threadId, doc.id, doc.data(),
+                  author: await forumAuthor(doc.data(), _storage)))));
 
   @override
   Future<void> addComment(NewComment comment, String forumId) async {

@@ -212,7 +212,7 @@ void main() {
           .thenThrow(firestoreError('permission-denied'));
       when(() => query.snapshots())
           .thenAnswer((_) => Stream.error(firestoreError('permission-denied')));
-      final repository = ForumRepository(firestore);
+      final repository = ForumRepository(firestore, createStorageMock());
 
       await expectLater(
         repository.freezeThread('th1', 'forum-1', true),

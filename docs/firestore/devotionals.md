@@ -2,6 +2,8 @@
 
 Reflections written by people in the church, approved for everyone to read. The app only **reads** them for now: they are written by admins (e.g. in the console or the admin site). Submitting a devotional for review from the app is planned but not built; the `is_approved` flag is there for it.
 
+Devotionals are **gated** by the `devotionals` feature flag ([`feature_flags.md`](feature_flags.md)): users without it see none of the places below, and the app reads nothing from this collection for them.
+
 The app shows them in the Community tab's **Devotionals** section (newest first, 10 at a time), as the newest three under "Community devotionals" on the home screen, and one at a time on the devotional screen (`/community/devotionals/<id>`).
 
 ### Fields

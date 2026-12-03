@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../application/bible/scripture_cubit.dart';
 import '../../../../application/common/load_status.dart';
 import '../../../../domain/bible/entities.dart';
+import '../../../../domain/bible/exceptions.dart';
 import '../../../design_system/components.dart';
 import 'bible_version_picker.dart';
 
@@ -129,6 +130,9 @@ class _CompareSheetState extends State<CompareSheet> {
         padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
         child: LoadingState(),
       );
+    }
+    if (comparison.notFound) {
+      return const ErrorState(kPassageNotFoundMessage, centered: false);
     }
     if (comparison.status.isFailure) {
       return _Retry(

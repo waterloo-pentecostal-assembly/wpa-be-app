@@ -154,6 +154,21 @@ void main() {
     expect(find.textContaining('For God so loved'), findsNothing);
   });
 
+  testWidgets('details say when the version lacks the verses, without Retry',
+      (tester) async {
+    passages.notFound.add('kjv/PSA.23.1');
+    await pump(tester);
+    await tester.tap(find.text('Psalms 23:1'));
+    await settle(tester);
+
+    expect(
+      find.text("This scripture doesn't exist in this Bible version"),
+      findsOneWidget,
+    );
+    expect(find.text('Unable to load scripture'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  });
+
   testWidgets('details show Retry when the verses fail to load',
       (tester) async {
     await pump(tester);

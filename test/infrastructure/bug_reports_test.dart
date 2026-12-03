@@ -188,8 +188,13 @@ void main() {
       final data = docs.single.data();
       final user = session.currentUser!;
       expect(data['user_id'], 'u1');
-      expect(data['user_name'], user.fullName);
-      expect(data['user_email'], user.email);
+      expect(data['user_snippet'], {
+        'first_name': user.firstName,
+        'last_name': user.lastName,
+        'thumbnail': user.thumbnail,
+      });
+      expect(data.keys, isNot(contains('user_name')));
+      expect(data.keys, isNot(contains('user_email')));
       expect(data['category'], 'looks_wrong');
       expect(data['description'], 'The buttons overlap');
       expect(data['summary'], 'Version 3.0.1 · iPhone 16 Pro · iOS 18.1');
@@ -382,6 +387,9 @@ void main() {
       expect(s['account'], containsPair('is_admin', true));
       expect(s['account'], containsPair('email_verified', true));
       expect(s['account'], containsPair('sign_in_providers', ['password']));
+      // The name and email are not copied (see user_snippet / users/{uid}).
+      expect(s['account'], isNot(contains('name')));
+      expect(s['account'], isNot(contains('email')));
       expect(
         s['account'],
         containsPair('account_created', DateTime.utc(2025, 1, 2)),

@@ -21,6 +21,10 @@ typedef IdTokenProvider = Future<String?> Function(bool forceRefresh);
 /// Passages and the version list don't change while the app runs, so
 /// successful responses are kept in memory; concurrent requests for the same
 /// resource share one call. Failures are not cached.
+///
+/// A passage the version doesn't contain (404) throws
+/// [BibleExceptionCode.passageNotFound]; every other failure throws
+/// [BibleExceptionCode.passageUnavailable].
 class BibleApiRepository
     implements IBiblePassageRepository, IBibleVersionRepository {
   BibleApiRepository({
@@ -87,6 +91,10 @@ class BibleApiRepository
       passageUri(bibleId: bibleId, passageId: passageId),
       code: BibleExceptionCode.passageUnavailable,
       message: 'Unable to load scripture',
+      notFound: (
+        BibleExceptionCode.passageNotFound,
+        kPassageNotFoundMessage,
+      ),
     );
     return parseBiblePassage(
       bibleId: bibleId,
@@ -104,15 +112,25 @@ class BibleApiRepository
     return parseBibleVersions(json);
   }
 
+  /// GETs [uri] as JSON. Any status but 200 throws [code] / [message], except
+  /// 404, which throws [notFound] when given (the resource doesn't exist).
   Future<Object?> _getJson(
     Uri uri, {
     required BibleExceptionCode code,
     required String message,
+    (BibleExceptionCode, String)? notFound,
   }) async {
     var response = await _get(uri, forceRefresh: false, code: code);
     if (response.statusCode == 401) {
       // The cached token may have just expired.
       response = await _get(uri, forceRefresh: true, code: code);
+    }
+    if (response.statusCode == 404 && notFound != null) {
+      throw BibleException(
+        code: notFound.$1,
+        message: notFound.$2,
+        details: 'GET $uri -> 404: ${response.body}',
+      );
     }
     if (response.statusCode != 200) {
       throw BibleException(

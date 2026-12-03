@@ -7,8 +7,7 @@ Problems reported from the app (Profile → **Report a Problem**, `/profile/repo
 | Field | Description |
 |---|---|
 | `user_id` *(string)* | `users/{uid}` of the sender (the signed-in user) |
-| `user_name` *(string)* | First and last name, at the time |
-| `user_email` *(string)* | Email, at the time, for following up |
+| `user_snippet` *(map)* | The standard `{first_name, last_name, thumbnail}` ([user_snippets.md](user_snippets.md)), kept up to date by the backend. The email isn't copied: admins read it from `users/{uid}` |
 | `category` *(string)* | `not_working`, `looks_wrong`, `crash` or `other` |
 | `description` *(string)* | What happened, in the user's words. Trimmed, 1–2000 characters |
 | `summary` *(string)* | One line: app version, device and OS, e.g. `Version 3.0.1 (12) · iPhone 16 Pro · iOS 18.1`. May be `''` |
@@ -20,7 +19,7 @@ Problems reported from the app (Profile → **Report a Problem**, `/profile/repo
 | `accessibility` *(map)* | `text_scale`, `screen_reader`, `bold_text`, `high_contrast`, `reduce_motion`, `invert_colors`, `on_off_switch_labels` |
 | `locale` *(map)* | `locale` (e.g. `en-US`), `locales`, `time_zone`, `utc_offset` (e.g. `-05:00`), `uses_24_hour_clock`, `device_time` (the device's local time as ISO 8601 with offset; compare with `created_at` for a wrong clock) |
 | `notifications` *(map)* | `permission` (`authorized`, `denied`, `notDetermined`, `provisional`), `push_token` (matches `users/{uid}/devices/{token}`; null when there is none). iOS also: `alert`, `badge`, `sound`, `lock_screen`, `notification_center` (`enabled` / `disabled` / `notSupported`) |
-| `account` *(map)* | `user_id`, `name`, `email`, `is_admin`, `is_verified`, `email_verified`, `account_created`, `last_sign_in` *(timestamps)*, `sign_in_providers` |
+| `account` *(map)* | `user_id`, `is_admin`, `is_verified`, `email_verified`, `account_created`, `last_sign_in` *(timestamps)*, `sign_in_providers` |
 | `session` *(map)* | `app_started_at` *(timestamp)*, `minutes_since_start`, `recent_screens` (up to 20 `{location, at}`, newest first, e.g. `/engage/series/s1/content/c1`), `recent_errors` (up to 10 `{type, message, stack, at}`, newest first; `stack` is the top 12 frames) |
 | `history`, `admin_notes`, `updated_at`, `updated_by` | Written by the admin console (wpa-be-admin **Bug Reports** page): status changes `[{at, by, by_email, from, to}]` and notes for other admins `[{id, text, at, by, by_email}]`. The app never writes or reads them |
 
@@ -29,8 +28,7 @@ Any detail the app could not read is missing, and its section has a `<name>_erro
 ```json
 {
   "user_id": "Yf5knOfwuUW3db4S9v2y9iG1xUj1",
-  "user_name": "Ada Lovelace",
-  "user_email": "ada@example.com",
+  "user_snippet": {"first_name": "Ada", "last_name": "Lovelace", "thumbnail": null},
   "category": "not_working",
   "description": "The audio stops when I lock my phone.",
   "summary": "Version 3.0.1 (12) · Google Pixel 8 · Android 15",
@@ -58,6 +56,6 @@ One `bug_reports.doc().set(...)` per report, by the signed-in user. Offline, Fir
 
 ### Backend (wpa-be-firebase, wpa-be-admin)
 
-- **Security rules** (`firestore/firestore.rules` in wpa-be-firebase): signed-in users, including unverified ones, can `create` `bug_reports/{id}` when `user_id` is their own uid, `status` is `new`, `category` is one of the four values, `description` is a string of 1 to 2000 characters, `created_at` is the server time, and there are no top-level fields beyond the ones the app writes. Users can't read, update or delete reports, or write anything under them; admins read and update. Until the rules are deployed (`firebase deploy --only firestore:rules`), sending fails with "You do not have permission to execute this operation".
+- **Security rules** (`firestore/firestore.rules` in wpa-be-firebase): signed-in users, including unverified ones, can `create` `bug_reports/{id}` when `user_id` is their own uid, `user_snippet` matches their profile, `status` is `new`, `category` is one of the four values, `description` is a string of 1 to 2000 characters, `created_at` is the server time, and there are no top-level fields beyond the ones the app writes. Users can't read, update or delete reports, or write anything under them; admins read and update. Until the rules are deployed (`firebase deploy --only firestore:rules`), sending fails with "You do not have permission to execute this operation".
 - **Triage:** the admin console's **Bug Reports** page (`/bug-reports` in wpa-be-admin) lists reports newest first by status, shows the diagnostics, and lets admins change the status, add notes, email the reporter, copy a GitHub issue or delete a report. It works through the service account, so it doesn't depend on the admin rules above.
 - **Optional:** a function on create that notifies the team (email or chat).

@@ -8,6 +8,7 @@ export 'components/app_dialogs.dart';
 export 'components/app_header.dart';
 export 'components/card_carousel.dart';
 export 'components/hand_icons.dart';
+export 'components/image_preview.dart';
 export 'components/input_counter.dart';
 export 'components/layout.dart';
 export 'components/overlay_form_card.dart';

@@ -3,8 +3,9 @@ import '../../domain/user_profile/entities.dart';
 import '../../services/firebase_storage_service.dart';
 import 'firestore_data.dart';
 
-/// Parses the `user_snippet` map embedded in prayer requests / testimonies.
-/// The avatar URL is best-effort: a missing image must not fail the post.
+/// Parses a `user_snippet` map (or a `users/{uid}` document, which has the
+/// same fields). The avatar URL is best-effort: a missing image must not
+/// fail the document. Contract: `docs/firestore/user_snippets.md`.
 Future<UserSnippet> parseUserSnippet(
   Map<String, dynamic> snippet,
   FirebaseStorageService storage,
@@ -18,9 +19,20 @@ Future<UserSnippet> parseUserSnippet(
   );
 }
 
-/// `user_snippet` map written with a new post.
-Map<String, dynamic> userSnippetDocument(LocalUser user) => {
-      'first_name': user.firstName,
-      'last_name': user.lastName,
-      'thumbnail': user.thumbnail,
+/// The `user_snippet` map for [user]: exactly their profile's
+/// `first_name`, `last_name` and `thumbnail` (the rules compare them).
+Map<String, dynamic> userSnippetDocument(LocalUser user) =>
+    snippetDocument(UserSnippet.of(user));
+
+/// The `user_snippet` map for [snippet].
+Map<String, dynamic> snippetDocument(UserSnippet snippet) => {
+      'first_name': snippet.firstName,
+      'last_name': snippet.lastName,
+      'thumbnail': snippet.thumbnail,
     };
+
+/// The `user_snippet` stored on anonymous posts instead of the author's.
+/// Kept (rather than leaving the field out) because the released 3.0.1 app
+/// fails a whole post list on a post without one.
+Map<String, dynamic> get anonymousSnippetDocument =>
+    snippetDocument(UserSnippet.anonymous);

@@ -24,6 +24,8 @@ import 'package:wpa_app/presentation/features/engage/widgets/life_together_secti
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
 
 import '../helpers/fakes.dart';
+import 'package:wpa_app/domain/feature_flags/features.dart';
+import '../helpers/feature_flags.dart';
 
 class _MockNavigator extends Mock implements AppNavigator {}
 
@@ -61,6 +63,7 @@ void main() {
 
   Future<void> pumpHome(
     WidgetTester tester, {
+    Iterable<Feature> features = Feature.values,
     required DateTime now,
     LocalUser? user,
     // Tall enough to lay out the whole page, so every section can be tapped.
@@ -78,6 +81,9 @@ void main() {
         value: navigator,
         child: MultiBlocProvider(
           providers: [
+            BlocProvider(
+              create: (_) => featureFlagsCubitFor(enabled: features),
+            ),
             BlocProvider(
               create: (_) => EngageHomeCubit(
                 bibleSeriesRepository: series,
@@ -136,6 +142,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump();
+    // Gated sections build (and start loading) once the flags are read.
     await tester.pump();
   }
 
@@ -403,6 +411,14 @@ void main() {
       await tester.tap(find.bySemanticsLabel('View all devotionals'));
       verify(navigator.openDevotionals).called(1);
       semantics.dispose();
+    });
+
+    testWidgets('is left out, and not read, without the feature',
+        (tester) async {
+      devotionals.all = [buildDevotional('d1')];
+      await pumpHome(tester, now: DateTime(2026, 3, 1, 9), features: const []);
+      expect(find.text('Community devotionals'), findsNothing);
+      expect(devotionals.callCount('getDevotionals'), 0);
     });
 
     testWidgets('is left out when there are none, or they fail to load',

@@ -9,6 +9,7 @@ import '../../../application/featured_content/featured_content_cubit.dart';
 import '../../../domain/prayer_requests/entities.dart';
 import '../../../domain/testimonies/entities.dart';
 import '../../design_system/components.dart';
+import '../../foundation/feature_flags/feature_gate.dart';
 import 'widgets/community_devotionals_section.dart';
 import 'widgets/current_series_card.dart';
 import 'widgets/featured_content_section.dart';
@@ -21,7 +22,8 @@ import 'widgets/past_series_carousel.dart';
 /// [LifeTogetherSection] and [CommunityDevotionalsSection] above it.
 ///
 /// Phone: one column, the current series, life together (prayer requests
-/// and testimonies), community devotionals (when there are some), featured
+/// and testimonies), community devotionals (when there are some and the
+/// user gets [Feature.devotionals]), featured
 /// content, then the give card.
 /// Tablet: the current series card on the left and life together on the
 /// right, the card stretched to the same height; then the rest across the
@@ -51,7 +53,8 @@ class EngageHomePage extends StatelessWidget {
               context.read<FeaturedContentCubit>().load(),
               context.read<AllPostsCubit<PrayerRequest>>().refresh(),
               context.read<AllPostsCubit<Testimony>>().refresh(),
-              context.read<DevotionalsCubit>().load(),
+              if (context.isFeatureEnabledNow(Feature.devotionals))
+                context.read<DevotionalsCubit>().load(),
             ]),
             children: [
               PageHeading(
@@ -69,8 +72,11 @@ class EngageHomePage extends StatelessWidget {
                 )
               else
                 const LifeTogetherSection(),
-              const CommunityDevotionalsSection(
-                padding: EdgeInsets.only(top: AppSpacing.xxl),
+              const FeatureGate(
+                feature: Feature.devotionals,
+                child: CommunityDevotionalsSection(
+                  padding: EdgeInsets.only(top: AppSpacing.xxl),
+                ),
               ),
               const SizedBox(height: AppSpacing.xxl),
               const FeaturedContentSection(),

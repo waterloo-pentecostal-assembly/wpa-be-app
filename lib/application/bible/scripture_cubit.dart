@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/bible/entities.dart';
+import '../../domain/bible/exceptions.dart';
 import '../../domain/bible/interfaces.dart';
 import '../../domain/bible/rules.dart';
 import '../../domain/bible/verse_reference.dart';
@@ -48,22 +49,35 @@ class FeaturedContentScripture extends ScriptureSource {
 class PassageLoad extends Equatable {
   const PassageLoad.loading()
       : status = LoadStatus.loading,
-        passage = null;
+        passage = null,
+        notFound = false;
 
   const PassageLoad.loaded(BiblePassage this.passage)
-      : status = LoadStatus.success;
+      : status = LoadStatus.success,
+        notFound = false;
 
+  /// Couldn't be loaded; can be retried.
   const PassageLoad.failed()
       : status = LoadStatus.failure,
-        passage = null;
+        passage = null,
+        notFound = false;
+
+  /// The version doesn't contain the passage. Final (no retry).
+  const PassageLoad.notFound()
+      : status = LoadStatus.failure,
+        passage = null,
+        notFound = true;
 
   final LoadStatus status;
 
   /// Set when [status] is success.
   final BiblePassage? passage;
 
+  /// A failure because the version doesn't contain the passage.
+  final bool notFound;
+
   @override
-  List<Object?> get props => [status, passage];
+  List<Object?> get props => [status, passage, notFound];
 }
 
 /// The selected verses read in another version.
@@ -72,6 +86,7 @@ class VerseComparison extends Equatable {
     required this.bibleId,
     required this.status,
     this.verses = const [],
+    this.notFound = false,
   });
 
   final String bibleId;
@@ -80,8 +95,11 @@ class VerseComparison extends Equatable {
   /// One entry per selected verse, in reading order (set on success).
   final List<VerseText> verses;
 
+  /// A failure because the version doesn't contain the verses. Final.
+  final bool notFound;
+
   @override
-  List<Object?> get props => [bibleId, status, verses];
+  List<Object?> get props => [bibleId, status, verses, notFound];
 }
 
 const _unset = Object();
@@ -495,9 +513,10 @@ class ScriptureCubit extends Cubit<ScriptureState> {
     await Future.wait(passageIds.map(_loadPassage));
   }
 
-  /// Reloads a passage that failed to load.
+  /// Reloads a passage that failed to load (not one the version lacks).
   Future<void> retryPassage(String passageId) async {
-    if (state.passages[passageId]?.status != LoadStatus.failure) return;
+    final load = state.passages[passageId];
+    if (load?.status != LoadStatus.failure || load!.notFound) return;
     _safeEmit(state.copyWith(passages: {
       ...state.passages,
       passageId: const PassageLoad.loading(),
@@ -579,8 +598,12 @@ class ScriptureCubit extends Cubit<ScriptureState> {
         await _passages.getPassage(bibleId: bibleId, passageId: passageId),
       );
     } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-      result = const PassageLoad.failed();
+      if (isPassageNotFound(e)) {
+        result = const PassageLoad.notFound(); // expected: not reported
+      } else {
+        reportError(e, stackTrace);
+        result = const PassageLoad.failed();
+      }
     }
     // The version may have changed while loading.
     if (bibleId != null && bibleId != state.bibleId) return;
@@ -855,8 +878,13 @@ class ScriptureCubit extends Cubit<ScriptureState> {
         ],
       );
     } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-      result = VerseComparison(bibleId: bibleId, status: LoadStatus.failure);
+      final notFound = isPassageNotFound(e);
+      if (!notFound) reportError(e, stackTrace);
+      result = VerseComparison(
+        bibleId: bibleId,
+        status: LoadStatus.failure,
+        notFound: notFound,
+      );
     }
     if (request != _compareRequest || state.comparison == null) return;
     _safeEmit(state.copyWith(comparison: result));

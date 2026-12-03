@@ -52,6 +52,9 @@ import '../../presentation/features/forum/thread_detail_page.dart';
 import '../../presentation/features/profile/notification_settings_page.dart';
 import '../../presentation/features/profile/profile_page.dart';
 import '../../presentation/features/profile/report_problem_page.dart';
+import '../../presentation/design_system/components.dart'
+    show LoadingPage, UnavailablePage;
+import '../../presentation/foundation/feature_flags/feature_gate.dart';
 import '../app_info.dart';
 import '../constants.dart';
 import '../injection.dart';
@@ -280,12 +283,22 @@ abstract final class ScreenRegistry {
     );
   }
 
-  static Widget devotional(DevotionalRoute route) => BlocProvider(
-        create: (_) => DevotionalDetailCubit(
-          devotionalId: route.devotionalId,
-          devotionalsRepository: getIt(),
-        )..load(),
-        child: const DevotionalPage(),
+  /// Gated: users who don't get [Feature.devotionals] see it's unavailable
+  /// (and nothing is read).
+  static Widget devotional(DevotionalRoute route) => FeatureGate(
+        feature: Feature.devotionals,
+        loading: const LoadingPage(title: 'Devotional'),
+        fallback: const UnavailablePage(
+          title: 'Devotional',
+          message: 'Devotionals are not available yet.',
+        ),
+        child: BlocProvider(
+          create: (_) => DevotionalDetailCubit(
+            devotionalId: route.devotionalId,
+            devotionalsRepository: getIt(),
+          )..load(),
+          child: const DevotionalPage(),
+        ),
       );
 
   static Widget challengeGroup(ChallengeGroupRoute route) => BlocProvider(

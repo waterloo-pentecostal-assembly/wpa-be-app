@@ -3,6 +3,7 @@ import 'package:wpa_app/application/bible/scripture_cubit.dart';
 import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/common/load_status.dart';
 import 'package:wpa_app/domain/bible/entities.dart';
+import 'package:wpa_app/domain/common/error_reporting.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -200,6 +201,55 @@ void main() {
       await retry;
       expect(cubit.state.passages[_john.id]?.passage?.id, _john.id);
       await cubit.close();
+    });
+
+    group('a passage the version lacks (404)', () {
+      late List<Object> reported;
+      setUp(() {
+        reported = [];
+        ErrorHooks.install(record: (e, _) => reported.add(e));
+      });
+      tearDown(ErrorHooks.reset);
+
+      test('is not found, not failed, and is not reported', () async {
+        passages.notFound.add('$_seriesBible/${_psalm.id}');
+        final cubit = await loaded();
+
+        expect(cubit.state.passages[_psalm.id], const PassageLoad.notFound());
+        expect(cubit.state.passages[_psalm.id]?.status, LoadStatus.failure);
+        expect(cubit.state.passages[_john.id]?.passage?.id, _john.id);
+        expect(reported, isEmpty);
+        await cubit.close();
+      });
+
+      test('is not retried', () async {
+        passages.notFound.add(_psalm.id);
+        final cubit = await loaded();
+        passages.passageIds.clear();
+
+        await cubit.retryPassage(_psalm.id);
+        expect(passages.passageIds, isEmpty);
+        expect(cubit.state.passages[_psalm.id], const PassageLoad.notFound());
+        await cubit.close();
+      });
+
+      test('another version is loaded normally', () async {
+        passages.notFound.add('$_seriesBible/${_psalm.id}');
+        final cubit = await loaded();
+
+        await cubit.selectBible('web');
+        await pumpEventQueue();
+        expect(cubit.state.passages[_psalm.id]?.passage?.bibleId, 'web');
+        await cubit.close();
+      });
+
+      test('other failures are still reported and retryable', () async {
+        passages.passages.remove(_psalm.id);
+        final cubit = await loaded();
+        expect(cubit.state.passages[_psalm.id], const PassageLoad.failed());
+        expect(reported, hasLength(1));
+        await cubit.close();
+      });
     });
 
     test('a failed passage can be retried', () async {
@@ -580,6 +630,27 @@ void main() {
       passages.failOn('getPassage');
       await cubit.compare('web');
       expect(cubit.state.comparison?.status, LoadStatus.failure);
+      await cubit.close();
+    });
+
+    test('verses the version lacks are not found (not retryable)', () async {
+      final reported = <Object>[];
+      ErrorHooks.install(record: (e, _) => reported.add(e));
+      addTearDown(ErrorHooks.reset);
+      passages.notFound.add('web/JHN.3.16');
+      final cubit = await loaded();
+      cubit.toggleVerse('JHN.3.16');
+
+      await cubit.compare('web');
+      expect(
+        cubit.state.comparison,
+        const VerseComparison(
+          bibleId: 'web',
+          status: LoadStatus.failure,
+          notFound: true,
+        ),
+      );
+      expect(reported, isEmpty);
       await cubit.close();
     });
 

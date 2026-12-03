@@ -38,6 +38,9 @@ import 'package:wpa_app/domain/completions/interfaces.dart';
 import 'package:wpa_app/domain/devotionals/entities.dart';
 import 'package:wpa_app/domain/devotionals/exceptions.dart';
 import 'package:wpa_app/domain/devotionals/interfaces.dart';
+import 'package:wpa_app/domain/feature_flags/entities.dart';
+import 'package:wpa_app/domain/feature_flags/features.dart';
+import 'package:wpa_app/domain/feature_flags/interfaces.dart';
 import 'package:wpa_app/domain/featured_content/entities.dart';
 import 'package:wpa_app/domain/featured_content/exceptions.dart';
 import 'package:wpa_app/domain/featured_content/interfaces.dart';
@@ -540,6 +543,10 @@ class FakeBiblePassageRepository
   /// The `passageId` of every [getPassage] call, in order.
   final List<String> passageIds = [];
 
+  /// `passageId`s, or `bibleId/passageId`s, the API answers 404 for
+  /// ([BibleExceptionCode.passageNotFound]).
+  final Set<String> notFound = {};
+
   @override
   Future<BiblePassage> getPassage({
     required String bibleId,
@@ -548,6 +555,14 @@ class FakeBiblePassageRepository
     record('getPassage');
     bibleIds.add(bibleId);
     passageIds.add(passageId);
+    if (notFound.contains(passageId) ||
+        notFound.contains('$bibleId/$passageId')) {
+      throw BibleException(
+        code: BibleExceptionCode.passageNotFound,
+        message: kPassageNotFoundMessage,
+        details: '$bibleId/$passageId: 404',
+      );
+    }
     final passage = passagesByBible['$bibleId/$passageId'] ??
         passages[passageId]?.inBible(bibleId);
     if (passage == null) {
@@ -1469,6 +1484,48 @@ class FakeUserProfileRepository
   Future<void> updateLastActive(String userId) async {
     record('updateLastActive');
     lastActiveUpdates.add(userId);
+  }
+}
+
+/// Flags that turn [features] on for every signed-in user.
+Map<String, FeatureFlag> flagsOn(Iterable<Feature> features) => {
+      for (final f in features)
+        f.key: FeatureFlag(key: f.key, enabled: true, rolloutPercentage: 100),
+    };
+
+/// In-memory [IFeatureFlagsRepository]: each listener gets [flags], then
+/// every value [emit]ted (and every [emitError]). With
+/// `failOn('watchFlags')`, new listeners get an error instead.
+class FakeFeatureFlagsRepository
+    with FakeCalls
+    implements IFeatureFlagsRepository {
+  FakeFeatureFlagsRepository([Map<String, FeatureFlag>? flags])
+      : flags = flags ?? const {};
+
+  Map<String, FeatureFlag> flags;
+  final _controller = StreamController<Map<String, FeatureFlag>>.broadcast();
+
+  void emit(Map<String, FeatureFlag> value) {
+    flags = value;
+    _controller.add(value);
+  }
+
+  /// Sends [error] to every current listener (a listener failure).
+  void emitError([Object error = kFakeError]) => _controller.addError(error);
+
+  @override
+  Stream<Map<String, FeatureFlag>> watchFlags() {
+    try {
+      record('watchFlags');
+    } catch (e) {
+      return Stream.error(e);
+    }
+    return Stream.multi((controller) {
+      controller.add(flags);
+      final sub = _controller.stream
+          .listen(controller.add, onError: controller.addError);
+      controller.onCancel = sub.cancel;
+    });
   }
 }
 

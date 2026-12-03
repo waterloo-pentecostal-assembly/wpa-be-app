@@ -17,6 +17,7 @@ import 'package:wpa_app/presentation/features/community/invite_members_page.dart
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/feature_flags.dart';
 
 class _MockNavigator extends Mock implements AppNavigator {}
 
@@ -53,15 +54,18 @@ void main() {
     await tester.pumpWidget(
       RepositoryProvider<AppNavigator>.value(
         value: navigator,
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => screen)),
-                  child: const Text('previous screen'),
+        child: BlocProvider(
+          create: (_) => featureFlagsCubitFor(),
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => screen)),
+                    child: const Text('previous screen'),
+                  ),
                 ),
               ),
             ),

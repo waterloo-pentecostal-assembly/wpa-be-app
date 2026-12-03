@@ -11,6 +11,7 @@ import '../../domain/challenge_groups/interfaces.dart';
 import '../../domain/challenge_groups/policies.dart';
 import '../../domain/challenge_groups/rules.dart';
 import '../../domain/common/search.dart';
+import '../../domain/user_profile/entities.dart';
 import '../../services/firebase_storage_service.dart';
 import '../common/firestore_data.dart';
 import '../common/token_search.dart';
@@ -56,11 +57,8 @@ class ChallengeGroupsRepository implements IChallengeGroupsRepository {
         (doc) => groupFromFirestore(doc.id, doc.data(), _storage),
       );
 
-  Map<String, dynamic> _memberOf(LocalUser user) => memberDocument(
-        firstName: user.firstName,
-        lastName: user.lastName,
-        thumbnail: user.thumbnail,
-      );
+  Map<String, dynamic> _memberOf(LocalUser user) =>
+      memberDocument(UserSnippet.of(user));
 
   @override
   Stream<List<ChallengeGroup>> watchMyGroups() {
@@ -226,7 +224,7 @@ class ChallengeGroupsRepository implements IChallengeGroupsRepository {
           '$kInvites.${user.id}': inviteDocument(
             user,
             invitedBy: me.id,
-            invitedByName: me.fullName,
+            inviter: UserSnippet.of(me),
           ),
       });
     });

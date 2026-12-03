@@ -20,16 +20,26 @@ extension CommunitySectionUi on CommunitySection {
       };
 }
 
+/// The Community sections the user can open, in switcher order. Gated
+/// sections are left out for users who don't get the feature.
+List<CommunitySection> visibleCommunitySections({required bool devotionals}) =>
+    [
+      for (final s in CommunitySection.values)
+        if (s != CommunitySection.devotionals || devotionals) s,
+    ];
+
 /// The Community tab's section picker (design "community-switcher"): a card
-/// of four options, two by two on phones and in one row from 560 wide, the
-/// selected one filled sage.
+/// of the [sections] (normally four), two by two on phones and in one row
+/// from 560 wide, the selected one filled sage.
 class CommunitySectionSwitcher extends StatelessWidget {
   const CommunitySectionSwitcher({
     super.key,
+    this.sections = CommunitySection.values,
     required this.selected,
     required this.onSelected,
   });
 
+  final List<CommunitySection> sections;
   final CommunitySection selected;
   final ValueChanged<CommunitySection> onSelected;
 
@@ -45,7 +55,6 @@ class CommunitySectionSwitcher extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const sections = CommunitySection.values;
           final perRow = constraints.maxWidth >= 560 ? sections.length : 2;
           return Column(
             children: [
@@ -62,6 +71,9 @@ class CommunitySectionSwitcher extends StatelessWidget {
                           },
                         ),
                       ),
+                    // Keeps a short last row on the same grid.
+                    for (var i = sections.length - start; i < perRow; i++)
+                      const Spacer(),
                   ],
                 ),
             ],

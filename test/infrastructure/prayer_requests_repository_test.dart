@@ -55,6 +55,32 @@ void main() {
   });
 
   group('reading', () {
+    test(
+        'anonymous posts never expose the author, whatever is stored '
+        '(3.0.1 wrote the real name; the placeholder; or no snippet)',
+        () async {
+      await collection()
+          .doc('real')
+          .set(prayerDoc(day: 3, isAnonymous: true, thumbnail: 'gs://b/t.jpg'));
+      await collection().doc('placeholder').set({
+        ...prayerDoc(day: 2, isAnonymous: true),
+        'user_snippet': {
+          'first_name': 'Anonymous',
+          'last_name': '',
+          'thumbnail': null,
+        },
+      });
+      await collection()
+          .doc('none')
+          .set(prayerDoc(day: 1, isAnonymous: true)..remove('user_snippet'));
+
+      final page = await repository.getPrayerRequests(limit: 10);
+
+      expect(page.items.map((p) => p.id), ['real', 'placeholder', 'none']);
+      expect(page.items.map((p) => p.userSnippet).toSet(),
+          {UserSnippet.anonymous});
+    });
+
     test('maps a stored document to a PrayerRequest', () async {
       await collection().doc('p1').set(prayerDoc(
             day: 5,
@@ -239,11 +265,11 @@ void main() {
     test('createPrayerRequest writes the exact pre-refactor document',
         () async {
       final created = await repository.createPrayerRequest(
-          request: 'Pray for my exams', isAnonymous: true);
+          request: 'Pray for my exams', isAnonymous: false);
 
       final stored = await collection().doc(created.id).get();
       expect(without(stored.data(), ['date']), {
-        'is_anonymous': true,
+        'is_anonymous': false,
         'is_approved': false,
         'is_answered': false,
         'request': 'Pray for my exams',
@@ -260,6 +286,23 @@ void main() {
       expect(created.isApproved, isFalse);
       expect(created.request, 'Pray for my exams');
       expect(created.prayedBy, isEmpty);
+    });
+
+    test(
+        'an anonymous prayer request stores the placeholder, never the '
+        'author', () async {
+      final created = await repository.createPrayerRequest(
+          request: 'Pray for me', isAnonymous: true);
+
+      final stored = (await collection().doc(created.id).get()).data()!;
+      expect(stored['user_snippet'], {
+        'first_name': 'Anonymous',
+        'last_name': '',
+        'thumbnail': null,
+      });
+      expect(stored['user_id'], 'user-1');
+      expect(created.isAnonymous, isTrue);
+      expect(created.userSnippet, UserSnippet.anonymous);
     });
 
     test('createPrayerRequest requires a signed-in user', () async {

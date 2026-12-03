@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../application/bible/scripture_cubit.dart';
 import '../../../../application/common/load_status.dart';
+import '../../../../domain/bible/exceptions.dart';
 import '../../../../domain/bible_series/entities.dart';
 import '../../../design_system/components.dart';
 import '../scripture/bible_version_picker.dart';
@@ -121,6 +122,9 @@ class _Passage extends StatelessWidget {
         context.select((ScriptureCubit c) => c.state.passages[passageId]);
     final passage = load?.passage;
     if (passage != null) return PassageView(passage: passage);
+    if (load != null && load.notFound) {
+      return const ErrorState(kPassageNotFoundMessage, centered: false);
+    }
     if (load?.status == LoadStatus.failure) {
       return ErrorState(
         'Unable to load scripture',

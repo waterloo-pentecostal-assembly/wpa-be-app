@@ -76,7 +76,11 @@ Known exceptions (deliberate or tolerated):
 - `configureDependencies(AppConfig)` registers Firebase SDK instances, services, `AppSession` (also as `ISession`), `AppEventBus`, `IAnalytics`, and every repository as lazy singletons. Repositories are **stateless**, so singletons are safe.
 - Every other class takes its dependencies through constructors.
 - **Screen cubits** are created per route in `router/screen_registry.dart` (`BlocProvider(create: (_) => XCubit(getIt(), …)..load())`). They live as long as the route does.
+<<<<<<< your checkout (134aace)
 - **App-scope cubits** are created once in `_AppState` (`lib/app/app.dart`) and provided above `MaterialApp.router`. They are `AuthenticationCubit`, `AudioPlayerCubit`, `AppearanceCubit` (light / dark / system theme, read from `IAppearanceSettings`, which `bootstrap` opens before the first frame), `LinksCubit` and `NotificationsCubit`. `AppNavigator` and `NewPostCubitFactory` are provided as `RepositoryProvider`s. `_AppState` also owns `LastActiveRecorder` (application/user_activity), driven by the session and an `AppLifecycleListener`; it has no UI state, so it is not provided.
+=======
+- **App-scope cubits** are created once in `_AppState` (`lib/app/app.dart`) and provided above `MaterialApp.router`. They are `AuthenticationCubit`, `AudioPlayerCubit`, `LinksCubit`, `NotificationsCubit` and `FeatureFlagsCubit` (§9d). `AppNavigator` and `NewPostCubitFactory` are provided as `RepositoryProvider`s. `_AppState` also owns `LastActiveRecorder` (application/user_activity), driven by the session and an `AppLifecycleListener`; it has no UI state, so it is not provided.
+>>>>>>> flow 2
 - Widgets get cubits with `context.read/select/watch`, `BlocBuilder` or `BlocListener`, and navigation with `context.navigator`. They never construct repositories.
 
 ## 4. State shape conventions
@@ -163,7 +167,7 @@ Wiring is in `lib/app/app.dart`:
   6. `runApp(App(config: config))`
 - The prod App Check providers must be registered in the Firebase console before enforcement is turned on. Enforcement itself was not changed.
 - `localDev` points Firestore at the emulator: `10.0.2.2:8081` on Android, `localhost:8081` elsewhere. It uses `defaultTargetPlatform`, not `dart:io`.
-- The version shown on Profile is `AppInfo.version = String.fromEnvironment('APP_VERSION', defaultValue: '3.0.1')`. Pass `--dart-define=APP_VERSION=x.y.z` in release builds and keep the default in sync with `pubspec.yaml`.
+- The version shown on Profile is `AppInfo.version = String.fromEnvironment('APP_VERSION', defaultValue: '4.0.0')`. Pass `--dart-define=APP_VERSION=x.y.z` in release builds and keep the default in sync with `pubspec.yaml`.
 
 ## 9a. Bible text, versions, notes (Bible API + Firestore)
 
@@ -200,6 +204,28 @@ Wiring is in `lib/app/app.dart`:
 - **Nudge:** `ChallengeGroupsRepository` takes a `CallableFunction` (`(name, data) → Future`), wired in `injection.dart` to `FirebaseFunctions.httpsCallable(name).call(data)`; tests pass a recorder. `FirebaseFunctionsException` codes are mapped to `ChallengeGroupException` (`resource-exhausted` → `nudgeTooSoon`, an expected outcome; `not-found`/`permission-denied`/`failed-precondition` → `nudgeFailed`); others propagate. In `local_dev`, Functions use the emulator on port 5001 so the callable sees the Firestore emulator.
 - **Group screen:** `ChallengeGroupCubit` watches the group and keeps exactly one achievements stream per current member (added/cancelled as members change). Ranking, pace and nudge availability are derived in `ChallengeGroupState.rows` from domain policies (`SeriesTarget`, `paceFor`, `daysBehind`) with an injectable clock.
 
+## 9d. Feature flags (gating)
+
+Release a feature to everyone or a subset of users, or switch it off, from the admin portal without an app release. Schema, rules and evaluation order: `docs/firestore/feature_flags.md`. Admin UI spec: `docs/specs/admin_feature_flags.md`.
+
+- **Domain** (`domain/feature_flags/`): `Feature` (enum of every gated feature: its `key`, the `feature_flags/{key}` document, and `defaultEnabled`), `FeatureFlag` (`enabled`, `rolloutPercentage`, `userIds`, `admins`, `blockedUserIds`, `minAppVersion`), the pure `isFeatureEnabled(feature:, flag:, user:, appVersion:, overrides:)` (its doc comment is the evaluation order: override, default, signed out, off switch, minimum version, blocklist, admins, listed users, rollout), `rolloutBucket(key, uid)` (FNV-1a of `"<key>:<uid>"` mod 100, shared with the admin portal), `parseVersion` / `meetsMinimumVersion` (dotted numbers, fail closed), `parseFeatureOverrides` (`overrides.dart`), and `IFeatureFlagsRepository.watchFlags()`. The app version comes in as a string; the domain never reads `lib/app/`.
+- **Infrastructure:** `FeatureFlagsRepository` streams the whole `feature_flags` collection (`snapshots()`), skipping malformed documents (`parseAllSkippingInvalid`), which then fall back to the default. A malformed `min_app_version` or a non-list `blocked_user_ids` makes a document malformed (fail closed).
+- **Application:** the app-scope `FeatureFlagsCubit` (created in `_AppState` with `AppInfo.version` and `featureOverridesFor(config)`) follows `ISession.changes`: it listens to the flags while someone is signed in (reads need auth), cancels on sign-out (resetting to defaults), and re-evaluates when the user changes (e.g. made an admin) without re-reading. `FeatureFlagsState.isEnabled(feature)` is the one question; `isLoaded` says whether the flags have been read. A listener error is reported (`reportError`), keeps the last flags, and drops the listener; the next session event with a user subscribes again (no timer, so no retry loop). Other cubits that need a gate can take the cubit (or its state) through their constructor.
+- **Overrides** (development and QA): `--dart-define=FEATURE_OVERRIDES=devotionals=on,other=off` (`AppInfo.featureOverrides`) forces features on or off before anything else is checked. `featureOverridesFor` in `injection.dart` returns none in the prod flavour.
+- **Presentation** (`presentation/foundation/feature_flags/feature_gate.dart`):
+  - `FeatureGate(feature:, child:, fallback:, loading:)` builds `child` only for users who get the feature. Put what the feature reads **inside** the gate (or behind a lazy `BlocProvider` that only the gated widget reads), so nothing loads for users without it.
+  - `context.isFeatureEnabled(feature)` (subscribes, for `build`) and `context.isFeatureEnabledNow(feature)` (no subscription, for callbacks such as pull to refresh).
+  - `UnavailablePage` / `LoadingPage` (design system) for gated routes.
+- **Routes are not redirected.** A gated route stays reachable by location (deep links keep working when the feature is released); its screen shows `UnavailablePage` through a `FeatureGate` in `ScreenRegistry`. Flags arrive asynchronously, so a router redirect would fire before they are known.
+- **First use: devotionals** (`Feature.devotionals`, default off). Gated in three places: the home `CommunityDevotionalsSection` (and its pull-to-refresh), the Community switcher and section (`visibleCommunitySections`), and `ScreenRegistry.devotional`. The `DevotionalsCubit` providers are lazy, so they are only created (and load) when the gated section is built.
+
+**Gating a new feature:**
+1. Add a value to `Feature` with a new key and a default (`false` for an unreleased feature; `true` for a kill switch on a released one).
+2. Wrap each entry point: `FeatureGate` around widgets and around the route's screen in `ScreenRegistry` (`UnavailablePage` fallback); `context.isFeatureEnabled` where a list of options (tabs, sections, menu items) is built. Keep the feature's data loading inside the gate.
+3. Tests: widget tests get flags from `featureFlagsCubitFor(enabled: ...)` (`test/helpers/feature_flags.dart`; all features on by default, app version `kTestAppVersion` = `99.0.0` so a minimum version never gets in the way). Add a test with the feature off that checks it is hidden and nothing is read.
+4. Add a row to "Known flags" in `docs/firestore/feature_flags.md`, and create the flag document (admin portal) **before** releasing the app version if the default is off and the feature should be visible.
+5. Once the feature is released to everyone and stable, delete the `Feature` value and its gates (and later the document).
+
 ## 10. Error handling
 
 - **Single exception family**: everything the app throws on purpose extends `BaseApplicationException` (`domain/common/exceptions.dart`), whose `message` is safe to show to users. Examples: `AuthenticationException`, `DatabaseException`, `StorageException`, `ApplicationException`, `ValueObjectException`, and the per-feature `*Exception` classes.
@@ -231,7 +257,8 @@ Run `flutter test`. CI (`.github/workflows/ci.yml`) runs `dart format --set-exit
 | `test/presentation` | Formatters; `AdaptiveShell` at 390/700/1024/1366 px; smoke tests of every screen at phone (390) and tablet (1024) widths with fake repositories | `flutter_test` |
 | `test/application/community_posts/post_analytics_test.dart` | Analytics contract: every prayer request / testimony action logs its Appendix B event name (the view/notification events are asserted in their cubit and deep-link tests) | — |
 | `test/presentation/community_pages_test.dart` | Community tab interactions: create/join sheets, invites, nudge, leave, invite people | `flutter_test`, fakes |
-| `test/helpers/fakes.dart` | `FakeSession`, `FakeAnalytics`, in-memory fakes for every `I*` interface (`FakeCalls` records calls; `failOn` injects failures), `FakeUploadHandle`, test-data builders | — |
+| `test/domain/feature_flags_test.dart`, `test/application/feature_flags/`, `test/infrastructure/feature_flags_repository_test.dart`, `test/presentation/feature_gate_test.dart` | Feature flags: evaluation order, the bucket test vectors shared with the admin portal, parsing and skipping malformed flags, live updates, the cubit following sign-in/out, `FeatureGate` loading/fallback; devotionals hidden and not read without the flag (`engage_home_page_test`, `community_sections_test`) | `fake_cloud_firestore`, `flutter_test` |
+| `test/helpers/fakes.dart` | `FakeSession`, `FakeAnalytics`, `FakeFeatureFlagsRepository` / `flagsOn(...)`, in-memory fakes for every `I*` interface (`FakeCalls` records calls; `failOn` injects failures), `FakeUploadHandle`, test-data builders | — |
 
 These need a device or real Firebase and are **not** covered by tests:
 - real Auth flows and email verification
@@ -255,6 +282,7 @@ The example below is a hypothetical read-only "Announcements" list. The smallest
    - Rules or permissions go in `rules.dart` / `policies.dart` as pure functions that take `now` and the `LocalUser?` (see `domain/forum/policies.dart`). Add analytics names to `AnalyticsEvents`.
 2. **Infrastructure** (`lib/infrastructure/announcements/`):
    - Parse/write functions (`announcement_documents.dart`) using the typed readers in `common/firestore_data.dart` and `toTimestamp` for writes.
+   - If documents show who wrote them, store the owner id and the standard `user_snippet` (`userSnippetDocument(user)` in `common/user_snippet.dart`), never other copies of user fields. The backend keeps snippets current; follow "Adding a collection that shows its author" in `docs/firestore/user_snippets.md`.
    - A repository implementing the interface. It takes `FirebaseFirestore` and, if needed, `ISession` / `FirebaseStorageService` through its constructor, and holds no paging state; use `Query.page()` and `nextCursorFor` from `common/firestore_page_cursor.dart`. Call Firebase directly (errors propagate to the cubit, which reports them via `userMessageFor` / `reportError`) and parse lists with `parseAllSkippingInvalid`.
    - Document the collection in `docs/firestore/`.
 3. **Application** (`lib/application/announcements/announcements_cubit.dart`): `AnnouncementsState { LoadStatus status; List<Announcement> items; bool isEndOfList; String? errorMessage }` and a cubit that depends on the interface (plus `IAnalytics` / `AppEventBus` if needed) and keeps the cursor. Copy `AllPostsCubit` in `application/community_posts/post_list_cubit.dart` for paging. If another screen must refresh, add an `AppEvent` subclass in `application/common/app_events.dart`.

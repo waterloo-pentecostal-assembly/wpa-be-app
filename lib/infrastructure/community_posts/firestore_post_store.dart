@@ -88,6 +88,7 @@ class FirestorePostStore<T> {
 
   Future<T> _parse(DocumentSnapshot doc, String signedInUserId) async {
     final data = dataOf(doc);
+    final isAnonymous = data.require<bool>('is_anonymous');
     return _c.toEntity(PostDocument(
       id: doc.id,
       userId: data.require<String>('user_id'),
@@ -95,10 +96,14 @@ class FirestorePostStore<T> {
       reactedBy: data.stringList(_c.reactedByField),
       reportedBy: data.stringList('reported_by'),
       isApproved: data.optional('is_approved', false),
-      isAnonymous: data.require<bool>('is_anonymous'),
+      isAnonymous: isAnonymous,
       isClosed: data.optional(_c.closedField, false),
       date: data.requireDate('date'),
-      author: await parseUserSnippet(data.requireMap('user_snippet'), _storage),
+      // Anonymous posts never expose who wrote them, whatever is stored
+      // (posts from older app versions may still hold the real name).
+      author: isAnonymous
+          ? UserSnippet.anonymous
+          : await parseUserSnippet(data.requireMap('user_snippet'), _storage),
       signedInUserId: signedInUserId,
     ));
   }
@@ -158,7 +163,8 @@ class FirestorePostStore<T> {
       _c.closedField: false,
       'request': body,
       'user_id': user.id,
-      'user_snippet': userSnippetDocument(user),
+      'user_snippet':
+          isAnonymous ? anonymousSnippetDocument : userSnippetDocument(user),
     });
     return _reread(ref);
   }

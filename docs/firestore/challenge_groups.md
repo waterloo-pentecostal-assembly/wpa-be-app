@@ -16,9 +16,9 @@ Members and invites are stored twice: as **id arrays** (`member_ids`, `invited_i
 | `owner_ids` *(array of strings)* | uids of the owners (all members). The creator is the first owner. A group with members always has at least one owner. Missing on older groups: their creator is the owner until `owner_ids` is first written |
 | `created_at` *(timestamp)* | Server timestamp |
 | `member_ids` *(array of strings)* | uids of the members |
-| `members` *(map)* | `{<uid>: {first_name, last_name, thumbnail, joined_at}}`. `thumbnail` is the member's `gs://` avatar thumbnail or `null`; `joined_at` a server timestamp |
+| `members` *(map)* | `{<uid>: {user_snippet, joined_at}}`. `user_snippet` is the standard `{first_name, last_name, thumbnail}` ([user_snippets.md](user_snippets.md)); `joined_at` a server timestamp |
 | `invited_ids` *(array of strings)* | uids with a pending invite |
-| `invites` *(map)* | `{<uid>: {first_name, last_name, thumbnail, invited_by, invited_by_name, invited_at}}`. `invited_by` is the inviting member's uid, `invited_by_name` their full name at the time |
+| `invites` *(map)* | `{<uid>: {user_snippet, invited_by, invited_by_snippet, invited_at}}`. `invited_by` is the inviting member's uid, `invited_by_snippet` their snippet (kept up to date while they are a member) |
 
 Example:
 
@@ -33,12 +33,12 @@ Example:
   "created_at": "<timestamp>",
   "member_ids": ["uidA", "uidB"],
   "members": {
-    "uidA": {"first_name": "Ada", "last_name": "L", "thumbnail": "gs://…/image_200x200.jpg", "joined_at": "<timestamp>"},
-    "uidB": {"first_name": "Grace", "last_name": "H", "thumbnail": null, "joined_at": "<timestamp>"}
+    "uidA": {"user_snippet": {"first_name": "Ada", "last_name": "L", "thumbnail": "gs://…/image_200x200.jpg"}, "joined_at": "<timestamp>"},
+    "uidB": {"user_snippet": {"first_name": "Grace", "last_name": "H", "thumbnail": null}, "joined_at": "<timestamp>"}
   },
   "invited_ids": ["uidC"],
   "invites": {
-    "uidC": {"first_name": "Alan", "last_name": "T", "thumbnail": null, "invited_by": "uidA", "invited_by_name": "Ada L", "invited_at": "<timestamp>"}
+    "uidC": {"user_snippet": {"first_name": "Alan", "last_name": "T", "thumbnail": null}, "invited_by": "uidA", "invited_by_snippet": {"first_name": "Ada", "last_name": "L", "thumbnail": "gs://…/image_200x200.jpg"}, "invited_at": "<timestamp>"}
   }
 }
 ```
@@ -128,6 +128,10 @@ Notification settings for groups: the app's settings document (`users/{uid}/noti
 | `challenge_group_reminders` | reminders to keep up with the group's reading |
 
 Sign-up (and the app, for users without a settings document) writes all three as `true`. Documents written before these flags existed have none of them, and `getOptedInDeviceTokens` treats a missing field as opted out, so those users get no group notifications until they turn them on, unless the backend backfills the fields.
+
+### Snippets stay current
+
+`syncChallengeGroupSnippets` (functions) rewrites a user's `members.<uid>.user_snippet`, `invites.<uid>.user_snippet` and the `invited_by_snippet` of invites they sent when they change their name or photo. The app still reads entries in the old flat shape (`first_name` / `last_name` / `thumbnail` and `invited_by_name`), which only exist in development data, until the admin backfill converts them. See [user_snippets.md](user_snippets.md).
 
 ### 4. Functions: keep `search_tokens` up to date
 

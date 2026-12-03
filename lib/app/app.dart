@@ -11,6 +11,7 @@ import '../application/appearance/appearance_cubit.dart';
 import '../application/audio_player/audio_player_cubit.dart';
 import '../application/authentication/authentication_cubit.dart';
 import '../application/community_posts/new_post_cubit.dart';
+import '../application/feature_flags/feature_flags_cubit.dart';
 import '../application/links/links_cubit.dart';
 import '../application/notifications/notifications_cubit.dart';
 import '../application/prayer_requests/prayer_requests_cubits.dart';
@@ -23,6 +24,7 @@ import '../presentation/design_system/theme.dart';
 import '../presentation/foundation/navigation/app_navigator.dart';
 import '../services/firebase_messaging_service.dart';
 import 'app_config.dart';
+import 'app_info.dart';
 import 'injection.dart';
 import 'router/app_navigator_impl.dart';
 import 'router/app_router.dart';
@@ -72,6 +74,12 @@ class _AppState extends State<App> {
   static final ThemeData _lightTheme = buildAppTheme();
   static final ThemeData _darkTheme = buildAppTheme(AppPalette.dark);
   late final LinksCubit _links = LinksCubit(getIt())..load();
+  late final FeatureFlagsCubit _featureFlags = FeatureFlagsCubit(
+    repository: getIt(),
+    session: getIt(),
+    appVersion: AppInfo.version,
+    overrides: featureOverridesFor(widget.config),
+  );
   late final FirebaseMessagingService _messaging = getIt();
   late final NotificationsCubit _notifications = NotificationsCubit(
     _messaging.foregroundMessageStream.map(_toPushNotification),
@@ -131,6 +139,7 @@ class _AppState extends State<App> {
     _audio.close();
     _appearance.close();
     _links.close();
+    _featureFlags.close();
     _notifications.close();
     super.dispose();
   }
@@ -148,6 +157,7 @@ class _AppState extends State<App> {
           BlocProvider.value(value: _audio),
           BlocProvider.value(value: _appearance),
           BlocProvider.value(value: _links),
+          BlocProvider.value(value: _featureFlags),
           BlocProvider.value(value: _notifications),
         ],
         child: BlocSelector<AppearanceCubit, AppearanceState, AppearanceMode>(

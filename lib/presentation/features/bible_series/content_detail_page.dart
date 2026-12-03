@@ -142,13 +142,13 @@ class ContentDetailPage extends StatelessWidget {
       case ContentDetailEffect.savedAsDraft:
         showMessageDialog(
           context,
-          title: 'Response(s) Saved as Draft',
+          title: 'Response(s) saved as draft',
           message: 'You can now exit this page and work on it later',
         );
       case ContentDetailEffect.uploadInProgress:
         showMessageDialog(
           context,
-          title: 'Uploading Image in Progress',
+          title: 'Image upload in progress',
           message: 'Must wait for image to uplaod before exiting this page',
         );
       case ContentDetailEffect.actionError:

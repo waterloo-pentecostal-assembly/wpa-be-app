@@ -22,6 +22,9 @@ import '../domain/challenge_groups/interfaces.dart';
 import '../domain/common/analytics.dart';
 import '../domain/completions/interfaces.dart';
 import '../domain/devotionals/interfaces.dart';
+import '../domain/feature_flags/features.dart';
+import '../domain/feature_flags/interfaces.dart';
+import '../domain/feature_flags/overrides.dart';
 import '../domain/featured_content/interfaces.dart';
 import '../domain/forum/interfaces.dart';
 import '../domain/links/interface.dart';
@@ -43,6 +46,7 @@ import '../infrastructure/challenge_groups/challenge_groups_repository.dart';
 import '../infrastructure/challenge_groups/user_directory_repository.dart';
 import '../infrastructure/completions/completions_repository.dart';
 import '../infrastructure/devotionals/devotionals_repository.dart';
+import '../infrastructure/feature_flags/feature_flags_repository.dart';
 import '../infrastructure/featured_content/featured_content_repository.dart';
 import '../infrastructure/forum/forum_repository.dart';
 import '../infrastructure/links/links_repository.dart';
@@ -64,6 +68,13 @@ final GetIt getIt = GetIt.instance;
 /// reaches the host machine through 10.0.2.2.
 String get _emulatorHost =>
     defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
+
+/// The build-time feature overrides ([AppInfo.featureOverrides]) for
+/// [config]: always empty in the prod flavour, so a stray define can't change
+/// what production users see.
+Map<Feature, bool> featureOverridesFor(AppConfig config) => config.isProduction
+    ? const {}
+    : parseFeatureOverrides(AppInfo.featureOverrides);
 
 /// Registers services, repositories and app-wide singletons. Screen cubits
 /// are created by `router/screen_registry.dart`. [audioPlayer],
@@ -159,7 +170,10 @@ void configureDependencies(
     ..registerLazySingleton<IAdminService>(
         () => AdminService(getIt(), getIt(), getIt()))
     ..registerLazySingleton<ILinksRepository>(() => LinksRepository(getIt()))
-    ..registerLazySingleton<IForumRepository>(() => ForumRepository(getIt()))
+    ..registerLazySingleton<IFeatureFlagsRepository>(
+        () => FeatureFlagsRepository(getIt()))
+    ..registerLazySingleton<IForumRepository>(
+        () => ForumRepository(getIt(), getIt()))
     ..registerLazySingleton<IChallengeGroupsRepository>(
       () => ChallengeGroupsRepository(
         getIt(),

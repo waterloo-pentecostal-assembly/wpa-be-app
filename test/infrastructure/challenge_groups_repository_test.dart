@@ -30,8 +30,12 @@ class _SequenceRandom implements Random {
   double nextDouble() => throw UnimplementedError();
 }
 
-Map<String, dynamic> person(String first, String last, [String? thumb]) =>
+Map<String, dynamic> snippet(String first, String last, [String? thumb]) =>
     {'first_name': first, 'last_name': last, 'thumbnail': thumb};
+
+/// The person part of a member or invite entry: the standard user_snippet.
+Map<String, dynamic> person(String first, String last, [String? thumb]) =>
+    {'user_snippet': snippet(first, last, thumb)};
 
 /// A `challenge_groups` document in the shape written by the app.
 Map<String, dynamic> groupDoc({
@@ -58,7 +62,7 @@ Map<String, dynamic> groupDoc({
           u: {
             ...person('First$u', 'Invitee'),
             'invited_by': members.first,
-            'invited_by_name': 'Jane Doe',
+            'invited_by_snippet': snippet('Jane', 'Doe'),
             'invited_at': ts(10 + i),
           },
       },
@@ -209,6 +213,29 @@ void main() {
       expect(await repository.watchGroup('NOPE22').first, isNull);
     });
 
+    test('reads entries in the old flat shape (development data)', () async {
+      await groups().doc('ABC234').set({
+        ...groupDoc(members: ['user-1'], invited: ['u3']),
+        'members': {
+          'user-1': {...snippet('Flat', 'Member'), 'joined_at': ts(1)},
+        },
+        'invites': {
+          'u3': {
+            ...snippet('Flat', 'Invitee'),
+            'invited_by': 'user-1',
+            'invited_by_name': 'Flat Member',
+            'invited_at': ts(2),
+          },
+        },
+      });
+
+      final group = await repository.getGroup('ABC234');
+
+      expect(group!.members.single.firstName, 'Flat');
+      expect(group.invites.single.lastName, 'Invitee');
+      expect(group.invites.single.invitedByName, 'Flat Member');
+    });
+
     test('ignores map entries that are not in the id arrays', () async {
       final doc = groupDoc(members: ['user-1']);
       (doc['members'] as Map)['ghost'] = {
@@ -266,7 +293,7 @@ void main() {
       expect(without(invite, ['invited_at']), {
         ...person('Ann', 'Lee', 'gs://t'),
         'invited_by': 'user-1',
-        'invited_by_name': 'Jane Doe',
+        'invited_by_snippet': snippet('Jane', 'Doe', testUser.thumbnail),
       });
       expect(invite['invited_at'], isA<Timestamp>());
       expect(data['member_ids'], ['user-1', 'u2']);
@@ -279,7 +306,8 @@ void main() {
 
       final data = (await read('ABC234'))!;
       expect(data['invited_ids'], ['u3']);
-      expect(data['invites']['u3']['invited_by_name'], 'Jane Doe');
+      expect(
+          data['invites']['u3']['invited_by_snippet'], snippet('Jane', 'Doe'));
     });
 
     test('refuses invites that would overfill the group', () async {

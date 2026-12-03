@@ -4,6 +4,7 @@ import '../../domain/authentication/entities.dart';
 import '../../domain/authentication/session.dart';
 import '../../domain/bug_reports/entities.dart';
 import '../../domain/bug_reports/interfaces.dart';
+import '../common/user_snippet.dart';
 
 /// `bug_reports.category` values.
 const kBugReportCategoryValues = {
@@ -30,9 +31,10 @@ class BugReportRepository implements IBugReportRepository {
   }
 }
 
-/// A `bug_reports/{id}` document: who sent it, what they wrote, then each
-/// diagnostics section as a map field (`app`, `device`, …). Admins work
-/// through reports by `status` (`new` when sent).
+/// A `bug_reports/{id}` document: who sent it (`user_id` and the standard
+/// `user_snippet`; admins read the email from `users/{uid}`), what they
+/// wrote, then each diagnostics section as a map field (`app`, `device`, …).
+/// Admins work through reports by `status` (`new` when sent).
 Map<String, dynamic> bugReportDocument(
   BugReport report,
   Diagnostics diagnostics,
@@ -41,8 +43,7 @@ Map<String, dynamic> bugReportDocument(
     {
       ...diagnostics.sections,
       'user_id': user.id,
-      'user_name': user.fullName,
-      'user_email': user.email,
+      'user_snippet': userSnippetDocument(user),
       'category': kBugReportCategoryValues[report.category],
       'description': report.description,
       'summary': diagnostics.summary,

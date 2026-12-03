@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../user_profile/entities.dart';
+
 class Forum extends Equatable {
   const Forum({
     required this.id,
@@ -126,21 +128,20 @@ class NewComment extends Equatable {
     required this.threadId,
     required this.body,
     required this.authorId,
-    required this.authorName,
-    this.authorImageUrl,
+    required this.author,
     this.parentId,
   });
 
   final String threadId;
   final String body;
   final String authorId;
-  final String authorName;
-  final String? authorImageUrl;
+
+  /// The author's current name and photo (stored as `user_snippet`).
+  final UserSnippet author;
   final String? parentId;
 
   @override
-  List<Object?> get props =>
-      [threadId, body, authorId, authorName, authorImageUrl, parentId];
+  List<Object?> get props => [threadId, body, authorId, author, parentId];
 }
 
 /// Data needed to create a thread.
@@ -149,17 +150,16 @@ class NewThread extends Equatable {
     required this.forumId,
     required this.title,
     required this.authorId,
-    required this.authorName,
-    this.authorImageUrl,
+    required this.author,
   });
 
   final String forumId;
   final String title;
   final String authorId;
-  final String authorName;
-  final String? authorImageUrl;
+
+  /// The author's current name and photo (stored as `user_snippet`).
+  final UserSnippet author;
 
   @override
-  List<Object?> get props =>
-      [forumId, title, authorId, authorName, authorImageUrl];
+  List<Object?> get props => [forumId, title, authorId, author];
 }

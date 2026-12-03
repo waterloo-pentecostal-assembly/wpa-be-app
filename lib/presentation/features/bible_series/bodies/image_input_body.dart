@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:photo_view/photo_view.dart';
 
 import '../../../../application/completions/content_detail_cubit.dart';
 import '../../../../domain/common/media_upload.dart';
@@ -140,7 +139,11 @@ class _UploadedImage extends StatelessWidget {
           child: Stack(
             children: [
               GestureDetector(
-                onTap: () => _showZoomable(context, url),
+                onTap: () => showImagePreview(
+                  context,
+                  url: url,
+                  placeholderUrl: thumbnail,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: const BorderRadius.all(Radius.circular(18)),
@@ -168,46 +171,6 @@ class _UploadedImage extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  static void _showZoomable(BuildContext context, String url) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.85),
-      builder: (dialogContext) => Stack(
-        children: [
-          Center(
-            child: FractionallySizedBox(
-              widthFactor: 0.9,
-              heightFactor: 0.8,
-              child: PhotoView(
-                backgroundDecoration:
-                    const BoxDecoration(color: Colors.transparent),
-                imageProvider: CachedNetworkImageProvider(url),
-                minScale: PhotoViewComputedScale.contained * 0.8,
-                maxScale: PhotoViewComputedScale.covered * 2,
-                loadingBuilder: (_, __) => const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 30,
-            top: 30,
-            child: SafeArea(
-              child: CircleIconButton(
-                icon: Icons.close_rounded,
-                tooltip: 'Close',
-                variant: CircleIconButtonVariant.glass,
-                onPressed: () =>
-                    Navigator.of(dialogContext, rootNavigator: true).pop(),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

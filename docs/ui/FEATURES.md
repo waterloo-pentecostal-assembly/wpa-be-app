@@ -56,7 +56,7 @@ Other rules and limits:
 | Comment / reply (and a new thread's first comment) | at most `2000` characters (typing stops there; a counter shows from 1800, red when over) | `kMaxCommentLength` (`domain/forum/policies.dart`); `commentLengthCounter`, `fitsInComment` (`presentation/features/forum/comment_length.dart`). This is a UI rule. |
 | Profile photo thumbnail path | `…/profile_photo/thumbs/image_200x200.<ext>` | `profileThumbnailLocation` in `domain/user_profile/policies.dart` |
 | Response image thumbnail path | `<prefix><uid>/thumbs/<name>_200x200<ext>` | `responseThumbnailLocation` in `domain/completions/policies.dart` |
-| Version label | `Version <AppInfo.version>`, from `--dart-define=APP_VERSION`, default `3.0.1` | `app/app_info.dart` → `ProfilePage(appVersion:)` |
+| Version label | `Version <AppInfo.version>`, from `--dart-define=APP_VERSION`, default `4.0.0` | `app/app_info.dart` → `ProfilePage(appVersion:)` |
 
 ---
 
@@ -181,7 +181,7 @@ Other rules and limits:
 - **Image input:**
   - Pick from the gallery (`ImageData` bytes) → upload with `putData` to Storage `/responses/{uid}/{DateTime.now()}{ext}` with `contentType` `image/*`. Upload progress is shown as a %.
   - The response is stored as `{type:'image', response:'gs://...'}`. One image per image-input body.
-  - Images loaded from the server show via the `_200x200` thumbnail; tapping opens a zoomable viewer.
+  - Images loaded from the server show via the `_200x200` thumbnail; tapping opens the shared full-screen zoomable viewer (`showImagePreview`).
   - Delete (✕) removes the image and its thumbnail (best-effort).
   - Upload or delete marks a completed item incomplete.
 - **Audio:**
@@ -348,6 +348,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 ## 8. Profile
 
 - Shows the profile photo (thumbnail URL or placeholder) with an **EDIT** overlay to pick a new photo from the gallery, and the full name.
+- **User photos everywhere** (post and thread authors, comments, devotional and pastor bylines, group members and invitees, invite search, the admin queue, the profile photo) open full screen when tapped: pinch or double-tap to zoom, the person's name at the top, close with ✕ or back. The profile page and admin queue open the full-size `profile_photo`; elsewhere only the `_200x200` thumbnail is copied onto documents (`user_snippet`), so that is what opens. Initials, the placeholder, anonymous posts and the overlapping member faces on group cards aren't tappable.
   - The upload goes to `/users/{uid}/profile_photo/image{ext}` with % progress (`ProfileState.uploadPercent`).
   - Then `users/{uid}` is updated with `{thumbnail, profile_photo}` as `gs://` paths, and the user is reloaded into the session (`refreshCurrentUser`).
   - On failure the toast `Error uploading photo` shows.
@@ -474,6 +475,8 @@ The **Community** tab (branch `/community`) brings together challenge groups, pr
 
 Reflections written by people in the church and approved for everyone. Reading only for now: submitting one for review needs a decision with the pastors (see `REDESIGN_NOTES.md`).
 
+**Gated** by the `devotionals` feature flag (§16): users who don't get it see no devotionals anywhere (stories below apply only to users who do).
+
 **User stories**
 - In the Community tab's **Devotionals** section I see the latest devotionals, newest first (more load as I scroll, pull to refresh): who wrote it, its title and Scripture reference, and **Read devotional**.
 - On the home screen, under "From your church family · Community devotionals", I see the newest three as cards (writer, title, reference, the opening lines, **Read & reflect**), with **View all**. When there are none (or they can't be loaded) the section is left out.
@@ -483,6 +486,7 @@ Reflections written by people in the church and approved for everyone. Reading o
 - Data: `devotionals` documents (schema, query, index and rules: `docs/firestore/devotionals.md`). Only `is_approved == true` devotionals whose `published_at` has passed are listed, 10 at a time; documents without a title, body or `published_at` are skipped.
 - The writer is read from `users/{author_uid}`; without one (or when it can't be read) the card says just "Community devotional".
 - A devotional that is missing, not approved or malformed opens as "This devotional is no longer available".
+- Without the `devotionals` feature: no home carousel, the Community switcher offers Groups, Prayer and Testimonies only (`?section=devotionals` shows the groups), and the devotional screen says "Devotionals are not available yet." Nothing is read from `devotionals`.
 - **Implemented by**: `domain/devotionals/*` (`Devotional`, `IDevotionalsRepository`, `DevotionalsException`), `DevotionalsRepository` (with `UserSnippetLookup`), `DevotionalsCubit`, `DevotionalDetailCubit`, `DevotionalsSection` / `DevotionalCard` (Community tab), `DevotionalsPreviewCard` (home) and `DevotionalPage` (`/community/devotionals/:devotionalId`).
 
 ## 15. Bug reports
@@ -509,6 +513,21 @@ Reflections written by people in the church and approved for everyone. Reading o
 - Recent screens and errors come from `DiagnosticsLog` (`infrastructure/bug_reports/diagnostics_log.dart`), created in `bootstrap`: `installErrorHandling` adds every recorded error and the root widget adds every location the router shows. It is in memory only, so it covers the current run of the app.
 - Sending waits up to 15 s for the server. After that the report counts as sent (Firestore keeps the write and sends it once online); a later refusal is recorded with `reportError`.
 - **Implemented by**: `domain/bug_reports/*` (`BugReport`, `BugReportCategory`, `Diagnostics`, `IBugReportRepository`, `IDiagnosticsCollector`, `validateBugReportDescription`), `BugReportRepository`, `DiagnosticsCollector` (`device_info_plus`, `package_info_plus`, `FirebaseMessaging`, `FirebaseAuth`, `PlatformDispatcher`), `DiagnosticsLog`, `BugReportCubit` and `ReportProblemPage` (`/profile/report-problem`).
+
+## 16. Feature flags
+
+Admins release features to everyone or to some users (admins, named users, a percentage of users), and turn them off again, from the admin portal, without an app release.
+
+**User stories**
+- As an admin, I turn a new feature on for the admins and a few testers first, then for 10%, 50% and finally everyone, and can switch it off for everyone at once if something goes wrong.
+- As a user, a feature I've been given appears within seconds while the app is open (no restart); one I don't have is simply not there (no "coming soon" teasers).
+
+**Business rules**
+- One `feature_flags/{key}` document per gated feature (schema, rules and the evaluation order: `docs/firestore/feature_flags.md`). The app knows its gated features in code (`Feature` enum); a flag document without a matching `Feature` does nothing.
+- A user gets a feature when its flag is `enabled` **and** they are an admin (with `admins`), listed in `user_ids`, or in the first `rollout_percentage` percent of users (stable per user and flag). Signed-out users get nothing.
+- Without a usable flag document (missing, malformed, not yet read, or unreadable), a feature has its default: off for unreleased features (`devotionals`).
+- Gated features: `devotionals` (§14).
+- **Implemented by**: `domain/feature_flags/*` (`FeatureFlag`, `Feature`, `isFeatureEnabled`, `rolloutBucket`, `IFeatureFlagsRepository`), `FeatureFlagsRepository`, the app-scope `FeatureFlagsCubit`, and `FeatureGate` / `context.isFeatureEnabled` (`presentation/foundation/feature_flags/feature_gate.dart`).
 
 ---
 
@@ -548,6 +567,7 @@ All names are constants in `AnalyticsEvents` (`domain/common/analytics.dart`), l
 | `prayer_requests/{id}` / `testimonies/{id}` | repositories, `AdminService` | create, react, report, close, delete, approve |
 | `forums/{forumId}` (+ `threads/{id}` + `comments/{id}`) | `ForumRepository` (streams) | `ForumRepository` |
 | `links/*` (single doc) | `LinksRepository` | — |
+| `feature_flags/{key}` | `FeatureFlagsRepository` (the whole collection, live, while signed in) | — (admin portal) |
 | `featured_content/{id}` (`type: 'verse'`, `'pastors_encouragement'`) | `FeaturedContentRepository` (everything featured now; one by id; the pastor's `users/{uid}`) | — (admins) |
 | `devotionals/{id}` | `DevotionalsRepository` (approved and published, paged; one by id; the writer's `users/{uid}`) | — (admins) |
 | `users/{uid}/saved_verses/{id}` | `BibleReaderRepository` (by `content_id`, by `featured_content_id`, paged list) | `BibleReaderRepository` (add, note, delete) |

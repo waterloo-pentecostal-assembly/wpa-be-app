@@ -162,6 +162,7 @@ class _Photo extends StatelessWidget {
     } else {
       photo = AppAvatar(
         imageUrl: user.thumbnailUrl,
+        previewUrl: user.profilePhotoUrl,
         name: user.fullName,
         size: _diameter,
       );

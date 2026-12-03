@@ -7,6 +7,7 @@ import '../../../domain/challenge_groups/entities.dart';
 import '../../../domain/prayer_requests/entities.dart';
 import '../../../domain/testimonies/entities.dart';
 import '../../design_system/components.dart';
+import '../../foundation/feature_flags/feature_gate.dart';
 import '../../foundation/feedback/toast.dart';
 import '../../foundation/navigation/app_navigator.dart';
 import '../community_posts/post_copy.dart';
@@ -27,7 +28,10 @@ const _cardMinWidth = 320.0;
 ///
 /// Expects a [CommunityCubit], the prayer request and testimony list cubits
 /// (`AllPostsCubit`, `MyPostsCubit`, `MyClosedPostsCubit`) and a
-/// `DevotionalsCubit` above it; each section reads only its own.
+/// `DevotionalsCubit` above it; each section reads only its own (the
+/// devotionals cubit is only read, and so loaded, when the user gets
+/// [Feature.devotionals]). Without the feature, the Devotionals section is
+/// not offered and its location shows the groups.
 class CommunityPage extends StatelessWidget {
   const CommunityPage({
     super.key,
@@ -43,12 +47,18 @@ class CommunityPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navigator = context.navigator;
+    final sections = visibleCommunitySections(
+      devotionals: context.isFeatureEnabled(Feature.devotionals),
+    );
+    final section =
+        sections.contains(this.section) ? this.section : sections.first;
     final header = [
       const PageHeading(
         'Community',
         padding: EdgeInsets.only(top: 20, bottom: 18),
       ),
       CommunitySectionSwitcher(
+        sections: sections,
         selected: section,
         onSelected: (s) => navigator.openCommunity(section: s),
       ),

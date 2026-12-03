@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../application/bible/bible_notes_cubit.dart';
 import '../../../application/common/load_status.dart';
 import '../../../domain/bible/entities.dart';
+import '../../../domain/bible/exceptions.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
 import '../../foundation/formatting/dates.dart';
@@ -546,6 +547,9 @@ class _SavedVerseText extends StatelessWidget {
         context.select((BibleNotesCubit c) => c.state.texts[savedVerseId]);
     if (load == null || load.status.isLoading) {
       return const LoadingState();
+    }
+    if (load.notFound) {
+      return const ErrorState(kPassageNotFoundMessage, centered: false);
     }
     if (load.status.isFailure || load.text.isEmpty) {
       return ErrorState(

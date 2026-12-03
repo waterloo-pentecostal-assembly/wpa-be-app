@@ -3,6 +3,7 @@ import 'package:wpa_app/application/bible/bible_notes_cubit.dart';
 import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/common/load_status.dart';
 import 'package:wpa_app/domain/bible/entities.dart';
+import 'package:wpa_app/domain/common/error_reporting.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -344,6 +345,37 @@ void main() {
       );
       await cubit.loadText('x');
       expect(cubit.state.texts['x']?.text, '16 Loved 18 Believes 1 Shepherd');
+      await cubit.close();
+    });
+
+    test('verses the version lacks are not found, final and not reported',
+        () async {
+      final reported = <Object>[];
+      ErrorHooks.install(record: (e, _) => reported.add(e));
+      addTearDown(ErrorHooks.reset);
+      reader.savedVerses.add(_saved('a'));
+      passages.notFound.add('web/JHN.3.16');
+      final cubit = build();
+      await cubit.load();
+
+      await cubit.loadText('a');
+      expect(cubit.state.texts['a'], const SavedVerseTextLoad.notFound());
+      expect(reported, isEmpty);
+
+      passages.passageIds.clear();
+      await cubit.loadText('a'); // no retry
+      expect(passages.passageIds, isEmpty);
+      expect(cubit.state.texts['a'], const SavedVerseTextLoad.notFound());
+
+      // Another version is read normally.
+      passages.passages['JHN.3.16'] = buildPassage(
+        id: 'JHN.3.16',
+        reference: 'John 3:16',
+        verses: {'JHN.3.16': 'For God so loved'},
+      );
+      await cubit.selectBible('kjv');
+      await pumpEventQueue();
+      expect(cubit.state.texts['a']?.text, '16 For God so loved');
       await cubit.close();
     });
   });

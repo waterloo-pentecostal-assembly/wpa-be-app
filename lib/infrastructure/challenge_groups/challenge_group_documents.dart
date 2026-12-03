@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/challenge_groups/entities.dart';
+import '../../domain/user_profile/entities.dart';
 import '../../services/firebase_storage_service.dart';
 import '../common/firestore_data.dart';
+import '../common/user_snippet.dart';
 
 // `challenge_groups/{groupId}` (see docs/firestore/challenge_groups.md).
 //
@@ -40,42 +42,28 @@ Map<String, dynamic> groupDetailsDocument({
       kIsPublic: isPublic,
     };
 
-/// Snippet of a member or invitee, keyed by their user id in the group.
-Map<String, dynamic> personSnippet({
-  required String firstName,
-  required String lastName,
-  required String? thumbnail,
-}) =>
-    {
-      'first_name': firstName,
-      'last_name': lastName,
-      'thumbnail': thumbnail,
-    };
-
-Map<String, dynamic> memberDocument({
-  required String firstName,
-  required String lastName,
-  required String? thumbnail,
-}) =>
-    {
-      ...personSnippet(
-          firstName: firstName, lastName: lastName, thumbnail: thumbnail),
+/// A member's entry, keyed by their user id in the group: the standard
+/// `user_snippet` (`docs/firestore/user_snippets.md`) and when they joined.
+Map<String, dynamic> memberDocument(UserSnippet member) => {
+      'user_snippet': snippetDocument(member),
       'joined_at': FieldValue.serverTimestamp(),
     };
 
+/// An invitee's entry, keyed by their user id: their `user_snippet`, and
+/// who invited them (`invited_by` and the inviter's `invited_by_snippet`).
 Map<String, dynamic> inviteDocument(
   DirectoryUser user, {
   required String invitedBy,
-  required String invitedByName,
+  required UserSnippet inviter,
 }) =>
     {
-      ...personSnippet(
-        firstName: user.firstName,
-        lastName: user.lastName,
-        thumbnail: user.thumbnail,
-      ),
+      'user_snippet': {
+        'first_name': user.firstName,
+        'last_name': user.lastName,
+        'thumbnail': user.thumbnail,
+      },
       'invited_by': invitedBy,
-      'invited_by_name': invitedByName,
+      'invited_by_snippet': snippetDocument(inviter),
       'invited_at': FieldValue.serverTimestamp(),
     };
 
@@ -113,6 +101,14 @@ Map<String, Map<String, dynamic>> _entries(
   };
 }
 
+/// The `user_snippet` of a member or invite entry. Entries written before
+/// snippets were standardised (development data) kept the fields flat.
+Map<String, dynamic> _snippetOf(Map<String, dynamic> entry,
+    [String key = 'user_snippet']) {
+  final snippet = entry[key];
+  return snippet is Map ? Map<String, dynamic>.from(snippet) : entry;
+}
+
 /// Parses a group document. Members/invites whose snippet is malformed or
 /// whose id is missing from the id array are left out.
 Future<ChallengeGroup> groupFromFirestore(
@@ -128,11 +124,12 @@ Future<ChallengeGroup> groupFromFirestore(
         in _entries(data, kMembers).entries)
       if (memberIds.contains(userId))
         () async {
-          final thumbnail = m.nullable<String>('thumbnail');
+          final s = _snippetOf(m);
+          final thumbnail = s.nullable<String>('thumbnail');
           return GroupMember(
             userId: userId,
-            firstName: m.optional<String>('first_name', ''),
-            lastName: m.optional<String>('last_name', ''),
+            firstName: s.optional<String>('first_name', ''),
+            lastName: s.optional<String>('last_name', ''),
             thumbnail: thumbnail,
             thumbnailUrl: await storage.tryGetDownloadUrl(thumbnail),
             joinedAt: m.pendingDate('joined_at'),
@@ -146,15 +143,19 @@ Future<ChallengeGroup> groupFromFirestore(
         in _entries(data, kInvites).entries)
       if (invitedIds.contains(userId) && !memberIds.contains(userId))
         () async {
-          final thumbnail = i.nullable<String>('thumbnail');
+          final s = _snippetOf(i);
+          final thumbnail = s.nullable<String>('thumbnail');
+          final inviter = i['invited_by_snippet'];
           return GroupInvite(
             userId: userId,
-            firstName: i.optional<String>('first_name', ''),
-            lastName: i.optional<String>('last_name', ''),
+            firstName: s.optional<String>('first_name', ''),
+            lastName: s.optional<String>('last_name', ''),
             thumbnail: thumbnail,
             thumbnailUrl: await storage.tryGetDownloadUrl(thumbnail),
             invitedBy: i.optional<String>('invited_by', ''),
-            invitedByName: i.optional<String>('invited_by_name', ''),
+            invitedByName: inviter is Map
+                ? _fullName(Map<String, dynamic>.from(inviter))
+                : i.optional<String>('invited_by_name', ''),
             invitedAt: i.pendingDate('invited_at'),
           );
         }(),
@@ -192,3 +193,8 @@ Future<DirectoryUser> directoryUserFromFirestore(
     thumbnailUrl: await storage.tryGetDownloadUrl(thumbnail),
   );
 }
+
+String _fullName(Map<String, dynamic> snippet) =>
+    '${snippet.optional<String>('first_name', '')} '
+            '${snippet.optional<String>('last_name', '')}'
+        .trim();

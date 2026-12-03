@@ -9,7 +9,8 @@ A Flutter app (iOS and Android) for the WPA community: Bible series with daily e
 - [`docs/ui/SCREENS.md`](docs/ui/SCREENS.md): the UI contract, screen by screen.
 - [`docs/ui/UI_REBUILD_GUIDE.md`](docs/ui/UI_REBUILD_GUIDE.md): what a UI redesign may and may not change.
 - [`docs/ui/REDESIGN_NOTES.md`](docs/ui/REDESIGN_NOTES.md): the November 2026 redesign (Figma source, design system, phone/tablet layouts) and the Figma features still to build.
-- [`docs/firestore/`](docs/firestore/): Firestore schema notes (`bible_series`, `completions`, `saved_verses`, `challenge_groups`). `challenge_groups.md` also lists the rules and the callable function the backend needs for challenge groups.
+- [`docs/firestore/`](docs/firestore/): Firestore schema notes (`bible_series`, `completions`, `saved_verses`, `challenge_groups`, `feature_flags`, …). `challenge_groups.md` also lists the rules and the callable function the backend needs for challenge groups.
+- [`docs/specs/admin_feature_flags.md`](docs/specs/admin_feature_flags.md): spec for the admin portal's Feature flags page (to be built in [wpa-be-admin](https://github.com/waterloo-pentecostal-assembly/wpa-be-admin)).
 
 ## Prerequisites
 
@@ -111,11 +112,22 @@ Audio keeps playing in the background and when the app is closed, with lock scre
 The Profile screen shows `Version <x>`, taken from `AppInfo.version` in `lib/app/app_info.dart`:
 
 ```dart
-String.fromEnvironment('APP_VERSION', defaultValue: '3.0.1');
+String.fromEnvironment('APP_VERSION', defaultValue: '4.0.0');
 ```
 
 - Pass `--dart-define=APP_VERSION=x.y.z` to `flutter run` or `flutter build` to override it.
 - The default must match `version:` in `pubspec.yaml`. `test/app/routes_test.dart` fails if they differ, so update both when you bump the version.
+- Feature flags compare it with `min_app_version` (`docs/firestore/feature_flags.md`), so release builds must pass the real version: a flag with a minimum is off on a build whose version is wrong or can't be parsed.
+
+## Feature overrides (`FEATURE_OVERRIDES`)
+
+For development and QA, force gated features on or off on one build, whatever the `feature_flags` documents say:
+
+```sh
+flutter run -t lib/app/flavors/main_dev.dart --flavor dev --dart-define=FEATURE_OVERRIDES=devotionals=on
+```
+
+The value is comma-separated `<key>=<on|off|true|false|1|0>` (case-insensitive); unknown keys and malformed entries are ignored. The prod flavour ignores it.
 
 ## Checks (same as CI)
 
@@ -147,11 +159,11 @@ Use the `prod` flavor and pass the version:
 
 ```sh
 # Android
-flutter build appbundle -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=3.0.1
-flutter build apk       -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=3.0.1
+flutter build appbundle -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=4.0.0
+flutter build apk       -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=4.0.0
 
 # iOS
-flutter build ipa -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=3.0.1
+flutter build ipa -t lib/app/flavors/main_prod.dart --flavor prod --dart-define=APP_VERSION=4.0.0
 ```
 
 Release binaries are published as GitHub Releases, not committed (`releases/` is gitignored).

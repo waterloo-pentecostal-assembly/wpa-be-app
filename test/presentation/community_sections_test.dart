@@ -18,6 +18,8 @@ import 'package:wpa_app/presentation/features/devotionals/devotional_page.dart';
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
 
 import '../helpers/fakes.dart';
+import 'package:wpa_app/domain/feature_flags/features.dart';
+import '../helpers/feature_flags.dart';
 
 class _MockNavigator extends Mock implements AppNavigator {}
 
@@ -38,6 +40,7 @@ void main() {
 
   Future<void> pumpCommunity(
     WidgetTester tester, {
+    Iterable<Feature> features = Feature.values,
     CommunitySection section = CommunitySection.groups,
     PostsTab tab = PostsTab.all,
     Size size = const Size(390, 1600),
@@ -63,6 +66,9 @@ void main() {
         value: navigator,
         child: MultiBlocProvider(
           providers: [
+            BlocProvider(
+              create: (_) => featureFlagsCubitFor(enabled: features),
+            ),
             BlocProvider(
               create: (_) => CommunityCubit(
                 challengeGroupsRepository: FakeChallengeGroupsRepository(),
@@ -122,6 +128,27 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  group('without the devotionals feature', () {
+    testWidgets('does not offer Devotionals or read them', (tester) async {
+      await pumpCommunity(tester, features: const []);
+      for (final label in ['Groups', 'Prayer', 'Testimonies']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('Devotionals'), findsNothing);
+      expect(devotionals.callCount('getDevotionals'), 0);
+    });
+
+    testWidgets('shows the groups at the devotionals location', (tester) async {
+      await pumpCommunity(
+        tester,
+        section: CommunitySection.devotionals,
+        features: const [],
+      );
+      expect(find.text('My groups'), findsOneWidget);
+      expect(devotionals.callCount('getDevotionals'), 0);
+    });
+  });
 
   group('section switcher', () {
     testWidgets('offers the four sections and opens the one tapped',

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import '../tokens.dart';
 import 'app_card.dart';
+import 'app_header.dart';
 
 /// Three gently bouncing sage dots.
 class LoadingState extends StatefulWidget {
@@ -191,4 +192,60 @@ class ErrorState extends StatelessWidget {
     );
     return centered ? Center(child: body) : body;
   }
+}
+
+/// A whole screen in place of one the user can't open (e.g. a feature that
+/// isn't released to them): a header with back and an [EmptyState].
+class UnavailablePage extends StatelessWidget {
+  const UnavailablePage({
+    super.key,
+    required this.title,
+    required this.message,
+    this.icon = Icons.lock_outline,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              AppHeader(
+                title: title,
+                small: true,
+                onBack: () => Navigator.maybePop(context),
+              ),
+              Expanded(child: EmptyState(message, icon: icon)),
+            ],
+          ),
+        ),
+      );
+}
+
+/// A whole screen showing [LoadingState] under a header with back.
+class LoadingPage extends StatelessWidget {
+  const LoadingPage({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              AppHeader(
+                title: title,
+                small: true,
+                onBack: () => Navigator.maybePop(context),
+              ),
+              const Expanded(child: LoadingState()),
+            ],
+          ),
+        ),
+      );
 }

@@ -10,6 +10,7 @@ import '../../domain/forum/entities.dart';
 import '../../domain/forum/interfaces.dart';
 import '../../domain/forum/policies.dart';
 import '../../domain/notification_settings/interfaces.dart';
+import '../../domain/user_profile/entities.dart';
 import '../common/app_events.dart';
 import '../common/load_status.dart';
 
@@ -268,15 +269,18 @@ class ThreadCubit extends Cubit<ThreadState> {
       return;
     }
     final user = state.user;
+    if (user == null) {
+      _message('You need to sign in to comment');
+      return;
+    }
     final parentId = state.replyTo?.id;
     _safeEmit(state.copyWith(replyTo: () => null));
     await _guard(() => _forum.addComment(
           NewComment(
             threadId: threadId,
             body: text,
-            authorId: user?.id ?? '',
-            authorName: user?.fullName ?? 'Anonymous',
-            authorImageUrl: user?.profilePhotoUrl,
+            authorId: user.id,
+            author: UserSnippet.of(user),
             parentId: parentId,
           ),
           forumId,

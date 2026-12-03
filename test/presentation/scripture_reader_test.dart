@@ -252,6 +252,44 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // toasts expire
   });
 
+  testWidgets('a passage the version lacks says so, without Retry',
+      (tester) async {
+    passages.notFound.add('bible-$_seriesId/JHN.3.16-JHN.3.17');
+    await pump(tester);
+
+    expect(
+      find.text("This scripture doesn't exist in this Bible version"),
+      findsOneWidget,
+    );
+    expect(find.text('Unable to load scripture'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('a passage that fails to load still offers Retry',
+      (tester) async {
+    passages.passages.clear();
+    await pump(tester);
+
+    expect(find.text('Unable to load scripture'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('compare says when the other version lacks the verses',
+      (tester) async {
+    passages.notFound.add('web/JHN.3.16');
+    await pump(tester);
+    await tapVerse(tester, 'For God so loved');
+
+    await tester.tap(find.text('Compare'));
+    await settle(tester);
+
+    expect(
+      find.text("This scripture doesn't exist in this Bible version"),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsNothing);
+  });
+
   testWidgets('compare shows the verses in another version', (tester) async {
     await pump(tester);
     await tapVerse(tester, 'For God so loved');

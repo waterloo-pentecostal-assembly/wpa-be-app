@@ -240,8 +240,36 @@ void main() {
       expect(requests, hasLength(2));
     });
 
+    test('a 404 means the version lacks the passage', () async {
+      respond = (_) => _json(
+            {'statusCode': 404, 'error': 'Not Found', 'message': 'not found'},
+            404,
+          );
+
+      await expectLater(
+        get(build()),
+        throwsA(isA<BibleException>()
+            .having((e) => e.code, 'code', BibleExceptionCode.passageNotFound)
+            .having((e) => e.message, 'message', kPassageNotFoundMessage)),
+      );
+    });
+
+    for (final status in [400, 403, 500, 502, 503]) {
+      test('a $status is a generic failure, not "not found"', () async {
+        respond = (_) => _json({'message': 'nope'}, status);
+        await expectLater(
+          get(build()),
+          throwsA(isA<BibleException>().having(
+            (e) => e.code,
+            'code',
+            BibleExceptionCode.passageUnavailable,
+          )),
+        );
+      });
+    }
+
     test('an error response throws and is not cached', () async {
-      respond = (_) => _json({'message': 'Not found'}, 404);
+      respond = (_) => _json({'message': 'Server error'}, 500);
       final repository = build();
 
       await expectLater(
@@ -303,6 +331,17 @@ void main() {
       respond = (_) => _json(_bibles());
       expect(await repository.getBibles(), hasLength(2));
       expect(requests, hasLength(2));
+    });
+    test('a 404 for the list is a generic failure', () async {
+      respond = (_) => _json({'message': 'No route'}, 404);
+      await expectLater(
+        build().getBibles(),
+        throwsA(isA<BibleException>().having(
+          (e) => e.code,
+          'code',
+          BibleExceptionCode.versionsUnavailable,
+        )),
+      );
     });
   });
 

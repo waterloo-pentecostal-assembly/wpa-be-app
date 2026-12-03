@@ -3,11 +3,19 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wpa_app/domain/forum/entities.dart';
 import 'package:wpa_app/domain/forum/exceptions.dart';
+import 'package:wpa_app/domain/user_profile/entities.dart';
 import 'package:wpa_app/infrastructure/forum/forum_repository.dart';
 
 import '_support/fakes.dart';
 
 const forumId = 'forum-1';
+
+const jane = UserSnippet(
+  firstName: 'Jane',
+  lastName: 'Doe',
+  thumbnailUrl: 'https://img/jane-thumb.jpg',
+  thumbnail: 'gs://b/users/user-1/thumb.jpg',
+);
 
 Map<String, dynamic> threadDoc({
   required int day,
@@ -62,7 +70,7 @@ void main() {
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
-    repository = ForumRepository(firestore);
+    repository = ForumRepository(firestore, createStorageMock());
   });
 
   group('reading', () {
@@ -154,15 +162,63 @@ void main() {
     });
   });
 
+  group('authors', () {
+    test('come from user_snippet, with the thumbnail resolved', () async {
+      await threads().doc('t').set({
+        ...threadDoc(day: 1),
+        'author_name': 'Stale Name',
+        'user_snippet': {
+          'first_name': 'Fresh',
+          'last_name': 'Name',
+          'thumbnail': 'gs://b/thumb.jpg',
+        },
+      });
+      await comments('t').doc('c').set({
+        ...commentDoc(day: 1),
+        'user_snippet': {
+          'first_name': 'Solo',
+          'last_name': '',
+          'thumbnail': null,
+        },
+      });
+
+      final thread = (await repository.watchThreads(forumId).first).single;
+      expect(thread.authorName, 'Fresh Name');
+      expect(thread.authorImageUrl, downloadUrlFor('gs://b/thumb.jpg'));
+      expect((await repository.watchThread('t', forumId).first)!.authorName,
+          'Fresh Name');
+      final comment =
+          (await repository.watchComments('t', forumId).first).single;
+      expect(comment.authorName, 'Solo');
+      expect(comment.authorImageUrl, isNull);
+    });
+
+    test(
+        'fall back to the legacy fields for documents written by 3.0.1 '
+        '(no snippet, or a malformed one)', () async {
+      await threads().doc('legacy').set(threadDoc(day: 2));
+      await threads().doc('broken').set({
+        ...threadDoc(day: 1),
+        'user_snippet': {'first_name': 'Only first'},
+      });
+
+      final result = await repository.watchThreads(forumId).first;
+      expect(result.map((t) => (t.authorName, t.authorImageUrl)), [
+        ('Author One', 'https://img/a.jpg'),
+        ('Author One', 'https://img/a.jpg'),
+      ]);
+    });
+  });
+
   group('writing', () {
-    test('createThread writes the exact pre-refactor thread document',
-        () async {
+    test(
+        'createThread writes the user_snippet and the legacy author fields '
+        '3.0.1 reads', () async {
       final id = await repository.createThread(const NewThread(
         forumId: forumId,
         title: 'Prayer week',
         authorId: 'user-1',
-        authorName: 'Jane Doe',
-        authorImageUrl: 'https://img/jane.jpg',
+        author: jane,
       ));
 
       final data = (await threads().doc(id).get()).data();
@@ -170,7 +226,12 @@ void main() {
         'title': 'Prayer week',
         'author_id': 'user-1',
         'author_name': 'Jane Doe',
-        'author_image_url': 'https://img/jane.jpg',
+        'author_image_url': 'https://img/jane-thumb.jpg',
+        'user_snippet': {
+          'first_name': 'Jane',
+          'last_name': 'Doe',
+          'thumbnail': 'gs://b/users/user-1/thumb.jpg',
+        },
         'comment_count': 0,
         'is_frozen': false,
         'is_hidden': false,
@@ -188,7 +249,12 @@ void main() {
           threadId: 'th1',
           body: 'Amen',
           authorId: 'user-1',
-          authorName: 'Jane Doe',
+          author: UserSnippet(
+            firstName: 'Jane',
+            lastName: 'Doe',
+            thumbnailUrl: null,
+            thumbnail: null,
+          ),
           parentId: 'c0',
         ),
         forumId,
@@ -203,6 +269,11 @@ void main() {
         'author_id': 'user-1',
         'author_name': 'Jane Doe',
         'author_image_url': null,
+        'user_snippet': {
+          'first_name': 'Jane',
+          'last_name': 'Doe',
+          'thumbnail': null,
+        },
         'parent_id': 'c0',
         'is_hidden': false,
         'is_deleted': false,
@@ -219,7 +290,7 @@ void main() {
       await expectLater(
         repository.addComment(
           const NewComment(
-              threadId: 'missing', body: 'x', authorId: 'u', authorName: 'U'),
+              threadId: 'missing', body: 'x', authorId: 'u', author: jane),
           forumId,
         ),
         throwsA(isA<ForumException>()

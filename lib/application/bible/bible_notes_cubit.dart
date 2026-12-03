@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/bible/entities.dart';
+import '../../domain/bible/exceptions.dart';
 import '../../domain/bible/interfaces.dart';
 import '../../domain/bible/rules.dart';
 import '../../domain/bible_series/interfaces.dart';
@@ -23,17 +24,31 @@ class SavedVerseTextLoad extends Equatable {
   const SavedVerseTextLoad.loading()
       : status = LoadStatus.loading,
         verses = const [],
-        bibleId = null;
+        bibleId = null,
+        notFound = false;
 
   const SavedVerseTextLoad.loaded(this.verses, {required String this.bibleId})
-      : status = LoadStatus.success;
+      : status = LoadStatus.success,
+        notFound = false;
 
+  /// Couldn't be loaded; can be retried.
   const SavedVerseTextLoad.failed()
       : status = LoadStatus.failure,
         verses = const [],
-        bibleId = null;
+        bibleId = null,
+        notFound = false;
+
+  /// The version doesn't contain the verses. Final (no retry).
+  const SavedVerseTextLoad.notFound()
+      : status = LoadStatus.failure,
+        verses = const [],
+        bibleId = null,
+        notFound = true;
 
   final LoadStatus status;
+
+  /// A failure because the version doesn't contain the verses.
+  final bool notFound;
 
   /// Set when [status] is success.
   final List<VerseText> verses;
@@ -45,7 +60,7 @@ class SavedVerseTextLoad extends Equatable {
   String get text => joinVerses(verses);
 
   @override
-  List<Object?> get props => [status, verses, bibleId];
+  List<Object?> get props => [status, verses, bibleId, notFound];
 }
 
 const _unset = Object();
@@ -281,13 +296,15 @@ class BibleNotesCubit extends Cubit<BibleNotesState> {
   }
 
   /// Loads the verses of [savedVerseId] in the user's version (no-op while
-  /// loading or once loaded; retries after a failure).
+  /// loading, once loaded, or when the version doesn't contain them; retries
+  /// after any other failure).
   Future<void> loadText(String savedVerseId) async {
     final v = _find(savedVerseId);
-    final current = state.texts[savedVerseId]?.status;
+    final current = state.texts[savedVerseId];
     if (v == null ||
-        current == LoadStatus.loading ||
-        current == LoadStatus.success) {
+        current?.status == LoadStatus.loading ||
+        current?.status == LoadStatus.success ||
+        (current?.notFound ?? false)) {
       return;
     }
     _setText(savedVerseId, const SavedVerseTextLoad.loading());
@@ -302,8 +319,12 @@ class BibleNotesCubit extends Cubit<BibleNotesState> {
         bibleId: bibleId,
       );
     } catch (e, stackTrace) {
-      reportError(e, stackTrace);
-      result = const SavedVerseTextLoad.failed();
+      if (isPassageNotFound(e)) {
+        result = const SavedVerseTextLoad.notFound(); // expected: not reported
+      } else {
+        reportError(e, stackTrace);
+        result = const SavedVerseTextLoad.failed();
+      }
     }
     // The version changed meanwhile: it is being reloaded in the new one.
     if (generation != _textGeneration) return;

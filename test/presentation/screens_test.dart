@@ -108,6 +108,7 @@ import '../helpers/fakes.dart'
         buildPassage,
         buildPastorsEncouragement;
 import '../helpers/screenshots.dart';
+import '../helpers/feature_flags.dart';
 
 class _MockNavigator extends Mock implements AppNavigator {}
 
@@ -432,7 +433,7 @@ void main() {
       forumId: '',
       title: '',
       authorId: '',
-      authorName: '',
+      author: UserSnippet.anonymous,
     ));
   });
 
@@ -467,6 +468,9 @@ void main() {
               create: (_) => AuthenticationCubit(_MockFacade(), session),
             ),
             BlocProvider(create: (_) => LinksCubit(links)..load()),
+            BlocProvider(
+              create: (_) => featureFlagsCubitFor(user: _user),
+            ),
             BlocProvider(create: (_) => AudioPlayerCubit(FakeAudioPlayer())),
             BlocProvider(
               create: (_) =>

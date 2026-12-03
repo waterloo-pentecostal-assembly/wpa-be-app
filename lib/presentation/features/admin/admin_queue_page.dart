@@ -177,7 +177,12 @@ class UnverifiedUserTile extends StatelessWidget {
     final name = '${user.firstName} ${user.lastName}';
     return Row(
       children: [
-        AppAvatar(imageUrl: user.thumbnailUrl, name: name, size: 42),
+        AppAvatar(
+          imageUrl: user.thumbnailUrl,
+          previewUrl: user.profilePhotoUrl,
+          name: name,
+          size: 42,
+        ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(

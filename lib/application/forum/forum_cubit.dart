@@ -8,6 +8,7 @@ import '../../domain/common/exceptions.dart';
 import '../../domain/forum/entities.dart';
 import '../../domain/forum/interfaces.dart';
 import '../../domain/notification_settings/interfaces.dart';
+import '../../domain/user_profile/entities.dart';
 import '../common/app_events.dart';
 import '../common/load_status.dart';
 
@@ -152,8 +153,7 @@ class ForumCubit extends Cubit<ForumState> {
         forumId: forumId,
         title: title,
         authorId: user.id,
-        authorName: user.fullName,
-        authorImageUrl: user.profilePhotoUrl,
+        author: UserSnippet.of(user),
       ));
       _safeEmit(state.copyWith(
         followedThreadIds: {...state.followedThreadIds, threadId},
@@ -166,8 +166,7 @@ class ForumCubit extends Cubit<ForumState> {
               threadId: threadId,
               body: body,
               authorId: user.id,
-              authorName: user.fullName,
-              authorImageUrl: user.profilePhotoUrl,
+              author: UserSnippet.of(user),
             ),
             forumId,
           );

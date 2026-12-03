@@ -255,9 +255,9 @@ class DiagnosticsCollector implements IDiagnosticsCollector {
     final user = _session.currentUser;
     final firebaseUser = _auth.currentUser;
     return {
+      // Name and email aren't copied here: the report's user_snippet has
+      // the name, and admins read the email from users/{uid}.
       'user_id': user?.id ?? firebaseUser?.uid,
-      'name': user?.fullName,
-      'email': user?.email ?? firebaseUser?.email,
       'is_admin': user?.isAdmin,
       'is_verified': user?.isVerified,
       'email_verified': firebaseUser?.emailVerified,
