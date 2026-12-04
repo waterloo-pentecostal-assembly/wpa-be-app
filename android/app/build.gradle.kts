@@ -64,9 +64,12 @@ android {
             dimension = "flavors"
             applicationIdSuffix = "dev"
             versionNameSuffix = "Dev"
+            // Home-screen name, so testers can tell it apart from the store app.
+            manifestPlaceholders["appName"] = "WPA BE DEV"
         }
         create("prod") {
             dimension = "flavors"
+            manifestPlaceholders["appName"] = "WPA BE"
         }
     }
 

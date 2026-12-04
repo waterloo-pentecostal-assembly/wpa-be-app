@@ -8,3 +8,6 @@
 // Configuration settings file format documentation can be found at:
 // https://help.apple.com/xcode/#/dev745c5c974
 #include "Generated.xcconfig"
+
+// Home-screen name (Info.plist CFBundleDisplayName / CFBundleName).
+APP_DISPLAY_NAME = WPA BE DEV
