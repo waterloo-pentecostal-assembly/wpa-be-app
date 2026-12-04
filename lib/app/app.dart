@@ -25,6 +25,7 @@ import '../presentation/foundation/navigation/app_navigator.dart';
 import '../services/firebase_messaging_service.dart';
 import 'app_config.dart';
 import 'app_info.dart';
+import 'error_handling.dart';
 import 'injection.dart';
 import 'router/app_navigator_impl.dart';
 import 'router/app_router.dart';
@@ -113,7 +114,7 @@ class _AppState extends State<App> {
     _lastActive = LastActiveRecorder(getIt(), getIt());
     // onShow: back from the background, not e.g. the notification shade.
     _lifecycle = AppLifecycleListener(onShow: _lastActive.appShown);
-    // Every location shown, for bug reports.
+    // Every location shown, for bug reports and crash reports.
     _router.routerDelegate.addListener(_recordScreen);
     // Notification tapped while the app was in the background.
     _openedSub = _messaging.openedMessageStream
@@ -125,8 +126,16 @@ class _AppState extends State<App> {
     }).catchError((Object _) {});
   }
 
-  void _recordScreen() => _diagnosticsLog
-      .recordScreen('${_router.routerDelegate.currentConfiguration.uri}');
+  String? _lastLocation;
+
+  void _recordScreen() {
+    final location = '${_router.routerDelegate.currentConfiguration.uri}';
+    _diagnosticsLog.recordScreen(location);
+    // Rebuilds notify with the same location; only visits are breadcrumbs.
+    if (location == _lastLocation) return;
+    _lastLocation = location;
+    recordBreadcrumb('screen: $location');
+  }
 
   @override
   void dispose() {

@@ -51,6 +51,8 @@ Optional: `android/key.properties` (also gitignored) holds the release keystore 
 
 App Check uses the debug providers in `dev` and `local_dev`, and Play Integrity / App Attest (with DeviceCheck fallback) in `prod`. If App Check is enforced on the dev project, register the debug token that the app prints in the device logs on first run (Firebase console → App Check → Manage debug tokens).
 
+Crash reports go to Firebase Crashlytics in the flavor's own project (Firebase console → Crashlytics). Debug builds don't report, so test crash reporting with a profile or release build. Uncaught errors show up as crashes. Errors the app catches but doesn't expect (`reportError`, `userMessageFor`) show up as non-fatal issues. Each report includes the signed-in user's uid, the `environment` key and the screens visited before the crash. Everything goes through `lib/app/error_handling.dart`. Release builds upload symbols automatically: Android R8 mapping files through the Crashlytics Gradle plugin, and iOS dSYMs through the **Upload Crashlytics symbols** build phase.
+
 ## Running
 
 ```sh
