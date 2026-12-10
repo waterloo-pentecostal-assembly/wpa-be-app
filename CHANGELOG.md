@@ -77,15 +77,15 @@ Dev build for testers (Android: Firebase App Distribution, iOS: TestFlight
 |---|---|---|
 | Firestore rules: group owners (make owner, remove member, co-owner edit, owner leave with handover, owner delete); admins may set `is_rejected` on prayer requests and testimonies | Deployed (Dec 10) | Not deployed (prod rules are from Jan 9) |
 | Index `testimonies (is_archived, user_id, date desc)`, now in `firestore.indexes.json` | Live | Live |
-| Functions `prayerRequestModerated`, `testimonyModerated` (approval notifications) | **Not deployed** | Not deployed |
-| `testimonyPraised` shows the testimony text | **Not deployed** | Not deployed |
-| Topic subscriptions fall back to the legacy API when FCM v1 permission is missing (`newDeviceEngagementSub`, `adminUserSub`, `engagementSub`, `logOutUnsubscribeToTopic`) | **Not deployed** (safety net only) | Not deployed |
+| Functions `prayerRequestModerated`, `testimonyModerated` (approval notifications) | Deployed (Dec 10) | Not deployed |
+| `testimonyPraised` shows the testimony text | Deployed (Dec 10) | Not deployed |
+| Topic subscriptions fall back to the legacy API when FCM v1 permission is missing (`newDeviceEngagementSub`, `adminUserSub`, `engagementSub`, `logOutUnsubscribeToTopic`) | Deployed (Dec 10) | Not deployed |
 
-To deploy the functions to dev:
+To deploy the same functions to prod (use `--project wpa-be-app-dev` for dev):
 
 ```
 cd wpa-be-firebase
-firebase deploy --only functions:prayerRequestModerated,functions:testimonyModerated,functions:testimonyPraised,functions:newDeviceEngagementSub,functions:adminUserSub,functions:engagementSub,functions:logOutUnsubscribeToTopic --project wpa-be-app-dev
+firebase deploy --only functions:prayerRequestModerated,functions:testimonyModerated,functions:testimonyPraised,functions:newDeviceEngagementSub,functions:adminUserSub,functions:engagementSub,functions:logOutUnsubscribeToTopic --project wpa-be-app
 ```
 
 **Google Cloud (ops)**
