@@ -6,6 +6,7 @@ import '../../domain/authentication/session.dart';
 import '../../domain/common/media_upload.dart';
 import '../../domain/user_profile/exceptions.dart';
 import '../../domain/user_profile/interfaces.dart';
+import '../../domain/user_profile/policies.dart';
 import '../../services/firebase_storage_service.dart';
 
 class UserProfileRepository implements IUserProfileRepository {
@@ -60,5 +61,14 @@ class UserProfileRepository implements IUserProfileRepository {
         .collection('users')
         .doc(userId)
         .update({'last_active': FieldValue.serverTimestamp()});
+  }
+
+  /// Cached per location by [FirebaseStorageService], so reopening a photo
+  /// doesn't ask Storage again.
+  @override
+  Future<String?> fullSizePhotoUrl(String thumbnail) {
+    final location = profilePhotoLocationForThumbnail(thumbnail);
+    if (location == null) return Future.value();
+    return _firebaseStorageService.tryGetDownloadUrl(location);
   }
 }

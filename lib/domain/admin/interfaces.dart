@@ -11,10 +11,15 @@ abstract class IAdminService {
   Future<void> deleteUnverifiedUsers({required String userId});
 
   Future<void> approvePrayerRequest({required String prayerRequestId});
-  Future<void> deletePrayerRequest({required String prayerRequestId});
+
+  /// Marks the post rejected (`is_rejected`); it isn't deleted, so its
+  /// author still sees it, as rejected.
+  Future<void> rejectPrayerRequest({required String prayerRequestId});
   Future<List<PrayerRequest>> getUnapprovedPrayerRequest();
 
   Future<void> approveTestimony({required String testimonyId});
-  Future<void> deleteTestimony({required String testimonyId});
+
+  /// Marks the testimony rejected; see [rejectPrayerRequest].
+  Future<void> rejectTestimony({required String testimonyId});
   Future<List<Testimony>> getUnapprovedTestimonies();
 }

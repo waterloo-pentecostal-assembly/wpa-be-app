@@ -26,8 +26,10 @@ String initialsOf(String name) {
 /// name), or the placeholder image when there is no name either.
 ///
 /// Tapping a photo opens it full screen ([showImagePreview]), showing
-/// [previewUrl] (e.g. the full-size profile photo) when given, else
-/// [imageUrl]. Initials and the placeholder aren't tappable. Turn it off with
+/// [previewUrl] (e.g. the full-size profile photo) when given. Otherwise it
+/// shows [imageUrl] and swaps in the full-size photo once the
+/// [FullSizeImageScope] finds it (avatars only have the thumbnail).
+/// Initials and the placeholder aren't tappable. Turn it off with
 /// [previewable] where the avatar is purely decorative.
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
@@ -87,10 +89,12 @@ class AppAvatar extends StatelessWidget {
     final preview = previewUrl;
     final name = this.name?.trim();
     final hasName = name != null && name.isNotEmpty;
+    final hasPreview = preview != null && preview.isNotEmpty;
     return PreviewableImage(
       enabled: previewable && hasPhoto,
-      url: preview != null && preview.isNotEmpty ? preview : url,
+      url: hasPreview ? preview : url,
       placeholderUrl: url,
+      findFullSize: !hasPreview,
       title: hasName ? name : null,
       semanticLabel: hasName ? 'View photo of $name' : 'View photo',
       child: framed,

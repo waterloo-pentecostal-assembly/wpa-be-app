@@ -4,3 +4,40 @@ String profileThumbnailLocation(String profilePhotoLocation) =>
     profilePhotoLocation
         .replaceAll('profile_photo', 'profile_photo/thumbs')
         .replaceAll('image', 'image_200x200');
+
+/// `users/<uid>/profile_photo/thumbs/image_200x200.<ext>`, the object path of
+/// a thumbnail made by [profileThumbnailLocation].
+final _thumbnailPath = RegExp(
+  r'^(users/[^/]+/profile_photo)/thumbs/image_200x200(\.[A-Za-z0-9]+)$',
+);
+
+/// The `gs://` location of the full-size profile photo whose thumbnail is
+/// [thumbnail]: the inverse of [profileThumbnailLocation].
+///
+/// [thumbnail] is either the thumbnail's `gs://` location or its Storage
+/// download URL (`https://…/v0/b/<bucket>/o/<encoded path>?…`, which is what
+/// avatars are given). Returns `null` for anything else, e.g. a legacy forum
+/// `author_image_url` that already points at the full photo.
+String? profilePhotoLocationForThumbnail(String thumbnail) {
+  final uri = Uri.tryParse(thumbnail);
+  if (uri == null) return null;
+  final String bucket;
+  final String path;
+  if (uri.scheme == 'gs') {
+    bucket = uri.host;
+    path = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+  } else if (uri.scheme == 'https' || uri.scheme == 'http') {
+    // pathSegments are decoded, so the object path is one segment.
+    final s = uri.pathSegments;
+    if (s.length != 5 || s[0] != 'v0' || s[1] != 'b' || s[3] != 'o') {
+      return null;
+    }
+    bucket = s[2];
+    path = s[4];
+  } else {
+    return null;
+  }
+  final match = _thumbnailPath.firstMatch(path);
+  if (bucket.isEmpty || match == null) return null;
+  return 'gs://$bucket/${match[1]}/image${match[2]}';
+}

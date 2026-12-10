@@ -65,6 +65,17 @@ void main() {
       );
     });
 
+    test('approved / rejected posts -> the author\'s own posts', () {
+      for (final type in ['prayerRequestApproved', 'prayerRequestRejected']) {
+        expect(location({'notificationType': type}),
+            '/community?section=prayer&tab=mine');
+      }
+      for (final type in ['testimonyApproved', 'testimonyRejected']) {
+        expect(location({'notificationType': type}),
+            '/community?section=testimonies&tab=mine');
+      }
+    });
+
     test('userSignUp -> user verification', () {
       expect(
         location({'notificationType': 'userSignUp'}),
@@ -134,14 +145,33 @@ void main() {
           location({'notificationType': 'challengeGroupInvite'}), '/community');
     });
 
-    test('challengeGroupNudge -> the group', () {
+    test('challengeGroupInvite with a groupId still -> community', () {
       expect(
-        location({'notificationType': 'challengeGroupNudge', 'groupId': 'G2'}),
-        '/community/groups/G2',
+        location({'notificationType': 'challengeGroupInvite', 'groupId': 'G1'}),
+        '/community',
       );
-      expect(
-          location({'notificationType': 'challengeGroupNudge'}), '/community');
     });
+
+    test('challengeGroupJoinPrompt -> community', () {
+      expect(location({'notificationType': 'challengeGroupJoinPrompt'}),
+          '/community');
+    });
+
+    for (final type in [
+      'challengeGroupNudge',
+      'challengeGroupOwnerAdded',
+      'challengeGroupSeriesStarted',
+    ]) {
+      test('$type -> the group (no id -> community)', () {
+        expect(
+          location({'notificationType': type, 'groupId': 'G2'}),
+          '/community/groups/G2',
+        );
+        expect(location({'notificationType': type}), '/community');
+        expect(
+            location({'notificationType': type, 'groupId': ''}), '/community');
+      });
+    }
 
     test('link -> external URL', () {
       final uri = locationForNotification({

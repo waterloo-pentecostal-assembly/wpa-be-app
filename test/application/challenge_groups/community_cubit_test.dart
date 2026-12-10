@@ -80,7 +80,7 @@ void main() {
           (name: 'Readers', description: '', isPublic: false));
     });
 
-    test('a public group with a description refreshes Find a group', () async {
+    test('creates a public group with a trimmed description', () async {
       final cubit = build();
       expect(
         await cubit.createGroup(
@@ -94,7 +94,8 @@ void main() {
       expect(repository.created.single,
           (name: 'Readers', description: 'Early birds', isPublic: true));
       expect(analytics.events.single.params, {'is_public': 1});
-      expect(repository.callCount('findPublicGroups'), 1);
+      // Public groups are listed on the Find a group page, not here.
+      expect(repository.callCount('findPublicGroups'), 0);
     });
 
     test('validates the name and description first', () async {
@@ -213,106 +214,6 @@ void main() {
       await cubit.acceptInvite(invited);
       await first;
       expect(repository.callCount('acceptInvite'), 1);
-    });
-  });
-
-  group('find a group', () {
-    final public = buildGroup(
-      id: 'PUB234',
-      name: 'Night Owls',
-      isPublic: true,
-      memberIds: ['u2'],
-    );
-
-    test('load lists public groups', () async {
-      repository.publicGroups[''] = [public];
-      final cubit = build();
-      await cubit.load();
-      expect(cubit.state.discoverStatus, LoadStatus.success);
-      expect(cubit.state.publicGroups, [public]);
-      expect(cubit.state.statusOf(public), PublicGroupStatus.joinable);
-    });
-
-    test('searching waits for typing to pause and keeps the last query',
-        () async {
-      repository.publicGroups['owl'] = [public];
-      final cubit = CommunityCubit(
-        challengeGroupsRepository: repository,
-        analytics: analytics,
-        session: FakeSession(buildUser(id: 'user-1')),
-        searchDebounce: const Duration(milliseconds: 30),
-      );
-      addTearDown(cubit.close);
-
-      cubit.discoverQueryChanged('ow');
-      cubit.discoverQueryChanged('owl');
-      expect(cubit.state.discoverStatus, LoadStatus.loading);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-
-      expect(repository.publicQueries, ['owl']);
-      expect(cubit.state.publicGroups, [public]);
-    });
-
-    test('a search failure shows an error', () async {
-      repository.failOn('findPublicGroups');
-      final cubit = build();
-      await cubit.load();
-      expect(cubit.state.discoverStatus, LoadStatus.failure);
-      expect(cubit.state.discoverError, 'Fake failure');
-    });
-
-    test('joining opens the group and refreshes the list', () async {
-      repository.publicGroups[''] = [public];
-      final cubit = build();
-      await cubit.load();
-
-      final pending = cubit.joinPublicGroup(public);
-      expect(cubit.state.statusOf(public), PublicGroupStatus.joining);
-      await pending;
-      await settle();
-
-      expect(repository.joinedCodes, ['PUB234']);
-      expect(cubit.state.openGroupId, 'PUB234');
-      expect(cubit.state.message, 'You joined Night Owls');
-      expect(analytics.names, [AnalyticsEvents.challengeGroupJoinedPublic]);
-      expect(repository.callCount('findPublicGroups'), 2);
-      expect(cubit.state.joiningIds, isEmpty);
-    });
-
-    test('joined and full groups cannot be joined', () async {
-      final cubit = build();
-      final mine = buildGroup(isPublic: true, memberIds: ['user-1']);
-      final full = buildGroup(
-        id: 'FUL234',
-        isPublic: true,
-        memberIds: [for (var i = 0; i < 20; i++) 'm$i'],
-      );
-      expect(cubit.state.statusOf(mine), PublicGroupStatus.joined);
-      expect(cubit.state.statusOf(full), PublicGroupStatus.full);
-      await cubit.joinPublicGroup(mine);
-      await cubit.joinPublicGroup(full);
-      expect(repository.joinedCodes, isEmpty);
-    });
-
-    test('admins can delete a public group; others cannot', () async {
-      repository.publicGroups[''] = [public];
-      final member = build();
-      await member.joinPublicGroup(public);
-      await member.deletePublicGroup(public);
-      expect(repository.deleted, isEmpty);
-
-      final admin = CommunityCubit(
-        challengeGroupsRepository: repository,
-        analytics: analytics,
-        session: FakeSession(buildUser(id: 'admin', isAdmin: true)),
-      );
-      addTearDown(admin.close);
-      await admin.load();
-      await admin.deletePublicGroup(public);
-
-      expect(repository.deleted, ['PUB234']);
-      expect(admin.state.publicGroups, isEmpty);
-      expect(admin.state.message, 'Group deleted');
     });
   });
 }

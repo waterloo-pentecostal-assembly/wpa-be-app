@@ -14,9 +14,6 @@ import '../common/load_status.dart';
 
 enum CommunityMessageKind { info, error }
 
-/// A public group as seen by the user in "Find a group".
-enum PublicGroupStatus { joinable, joining, joined, full }
-
 class CommunityState extends Equatable {
   const CommunityState({
     this.userId = '',
@@ -31,17 +28,12 @@ class CommunityState extends Equatable {
     this.messageId = 0,
     this.openGroupId,
     this.openGroupEffectId = 0,
-    this.discoverQuery = '',
-    this.discoverStatus = LoadStatus.initial,
-    this.publicGroups = const [],
-    this.discoverError,
-    this.joiningIds = const {},
   });
 
   /// The signed-in user.
   final String userId;
 
-  /// Admins can delete public groups (moderation).
+  /// Whether the user is an admin.
   final bool isAdmin;
 
   /// Status of the user's groups (the screen's main content).
@@ -66,26 +58,8 @@ class CommunityState extends Equatable {
   final String? openGroupId;
   final int openGroupEffectId;
 
-  /// "Find a group": the search text, and public groups (newest first, or
-  /// matching [discoverQuery]).
-  final String discoverQuery;
-  final LoadStatus discoverStatus;
-  final List<ChallengeGroup> publicGroups;
-  final String? discoverError;
-
-  /// Public groups being joined.
-  final Set<String> joiningIds;
-
   /// The user's invite to [group].
   GroupInvite? inviteFor(ChallengeGroup group) => group.inviteFor(userId);
-
-  /// How the user relates to a public [group] in "Find a group".
-  PublicGroupStatus statusOf(ChallengeGroup group) {
-    if (group.isMember(userId)) return PublicGroupStatus.joined;
-    if (joiningIds.contains(group.id)) return PublicGroupStatus.joining;
-    if (!group.canJoin(userId)) return PublicGroupStatus.full;
-    return PublicGroupStatus.joinable;
-  }
 
   CommunityState copyWith({
     LoadStatus? status,
@@ -98,11 +72,6 @@ class CommunityState extends Equatable {
     int? messageId,
     String? openGroupId,
     int? openGroupEffectId,
-    String? discoverQuery,
-    LoadStatus? discoverStatus,
-    List<ChallengeGroup>? publicGroups,
-    String? discoverError,
-    Set<String>? joiningIds,
   }) {
     return CommunityState(
       userId: userId,
@@ -117,11 +86,6 @@ class CommunityState extends Equatable {
       messageId: messageId ?? this.messageId,
       openGroupId: openGroupId ?? this.openGroupId,
       openGroupEffectId: openGroupEffectId ?? this.openGroupEffectId,
-      discoverQuery: discoverQuery ?? this.discoverQuery,
-      discoverStatus: discoverStatus ?? this.discoverStatus,
-      publicGroups: publicGroups ?? this.publicGroups,
-      discoverError: discoverError ?? this.discoverError,
-      joiningIds: joiningIds ?? this.joiningIds,
     );
   }
 
@@ -139,22 +103,17 @@ class CommunityState extends Equatable {
         messageId,
         openGroupId,
         openGroupEffectId,
-        discoverQuery,
-        discoverStatus,
-        publicGroups,
-        discoverError,
-        joiningIds,
       ];
 }
 
 /// Community tab: the user's challenge groups and invites; create, join with
-/// a code, accept and decline invites; find and join public groups.
+/// a code, accept and decline invites. Public groups are found on their own
+/// page (`FindGroupsCubit`).
 class CommunityCubit extends Cubit<CommunityState> {
   CommunityCubit({
     required IChallengeGroupsRepository challengeGroupsRepository,
     required IAnalytics analytics,
     required ISession session,
-    this.searchDebounce = const Duration(milliseconds: 300),
   })  : _groups = challengeGroupsRepository,
         _analytics = analytics,
         super(CommunityState(
@@ -165,12 +124,8 @@ class CommunityCubit extends Cubit<CommunityState> {
   final IChallengeGroupsRepository _groups;
   final IAnalytics _analytics;
 
-  /// Pause after the last keystroke before searching public groups.
-  final Duration searchDebounce;
   StreamSubscription<List<ChallengeGroup>>? _groupsSub;
   StreamSubscription<List<ChallengeGroup>>? _invitesSub;
-  Timer? _searchTimer;
-  int _searchToken = 0;
 
   /// Validation message for a group's name (`''` when valid).
   static String groupNameError(String name) => validateGroupName(name);
@@ -225,86 +180,6 @@ class CommunityCubit extends Cubit<CommunityState> {
         errorMessage: userMessageFor(e, stackTrace: stackTrace),
       ));
     }
-    await _findPublicGroups(state.discoverQuery, ++_searchToken);
-  }
-
-  /// "Find a group" search text changed: searches after [searchDebounce].
-  void discoverQueryChanged(String query) {
-    _searchTimer?.cancel();
-    final token = ++_searchToken;
-    _safeEmit(state.copyWith(
-      discoverQuery: query,
-      discoverStatus: LoadStatus.loading,
-    ));
-    _searchTimer = Timer(searchDebounce, () => _findPublicGroups(query, token));
-  }
-
-  /// Reloads "Find a group" for the current search text.
-  Future<void> refreshPublicGroups() =>
-      _findPublicGroups(state.discoverQuery, ++_searchToken);
-
-  Future<void> _findPublicGroups(String query, int token) async {
-    _safeEmit(state.copyWith(discoverStatus: LoadStatus.loading));
-    try {
-      final groups = await _groups.findPublicGroups(query: query);
-      if (token != _searchToken) return; // A newer search is in flight.
-      _safeEmit(state.copyWith(
-        discoverStatus: LoadStatus.success,
-        publicGroups: groups,
-      ));
-    } catch (e, stackTrace) {
-      if (token != _searchToken) return;
-      _safeEmit(state.copyWith(
-        discoverStatus: LoadStatus.failure,
-        discoverError: userMessageFor(e,
-            stackTrace: stackTrace, fallback: 'Unable to load groups'),
-      ));
-    }
-  }
-
-  /// Joins a public group and opens it.
-  Future<void> joinPublicGroup(ChallengeGroup group) async {
-    if (state.statusOf(group) != PublicGroupStatus.joinable) return;
-    _safeEmit(state.copyWith(joiningIds: {...state.joiningIds, group.id}));
-    try {
-      await _groups.joinWithCode(group.id);
-      unawaited(_analytics.log(AnalyticsEvents.challengeGroupJoinedPublic));
-      _message('You joined ${group.name}', CommunityMessageKind.info);
-      _safeEmit(state.copyWith(
-        openGroupId: group.id,
-        openGroupEffectId: nextEffectId(),
-      ));
-      unawaited(refreshPublicGroups());
-    } catch (e, stackTrace) {
-      _message(
-        userMessageFor(e,
-            stackTrace: stackTrace, fallback: 'Unable to join group'),
-        CommunityMessageKind.error,
-      );
-    } finally {
-      _safeEmit(
-          state.copyWith(joiningIds: {...state.joiningIds}..remove(group.id)));
-    }
-  }
-
-  /// Admins: deletes a public group (moderation).
-  Future<void> deletePublicGroup(ChallengeGroup group) async {
-    if (!state.isAdmin) return;
-    try {
-      await _groups.deleteGroup(group.id);
-      unawaited(_analytics.log(AnalyticsEvents.challengeGroupDeletedByAdmin));
-      _safeEmit(state.copyWith(
-        publicGroups:
-            state.publicGroups.where((g) => g.id != group.id).toList(),
-      ));
-      _message('Group deleted', CommunityMessageKind.info);
-    } catch (e, stackTrace) {
-      _message(
-        userMessageFor(e,
-            stackTrace: stackTrace, fallback: 'Unable to delete group'),
-        CommunityMessageKind.error,
-      );
-    }
   }
 
   /// Creates a group and opens it. Returns an error message for the form, or
@@ -328,7 +203,6 @@ class CommunityCubit extends Cubit<CommunityState> {
         AnalyticsEvents.challengeGroupCreated,
         {'is_public': isPublic ? 1 : 0},
       ));
-      if (isPublic) unawaited(refreshPublicGroups());
       _safeEmit(state.copyWith(
         openGroupId: groupId,
         openGroupEffectId: nextEffectId(),
@@ -408,7 +282,6 @@ class CommunityCubit extends Cubit<CommunityState> {
 
   @override
   Future<void> close() async {
-    _searchTimer?.cancel();
     await _groupsSub?.cancel();
     await _invitesSub?.cancel();
     return super.close();

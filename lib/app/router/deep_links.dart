@@ -50,12 +50,18 @@ Uri? locationForNotification(Map<String, dynamic> data) {
       return seriesId == null
           ? Routes.engage.uri
           : BibleSeriesRoute(seriesId: seriesId).uri;
+    // The author's own posts: someone prayed / praised, or an admin approved
+    // or rejected it.
     case 'prayerRequestPrayed':
+    case 'prayerRequestApproved':
+    case 'prayerRequestRejected':
       return const CommunityRoute(
         section: CommunitySection.prayer,
         tab: PostsTab.mine,
       ).uri;
     case 'testimonyPraised':
+    case 'testimonyApproved':
+    case 'testimonyRejected':
       return const CommunityRoute(
         section: CommunitySection.testimonies,
         tab: PostsTab.mine,
@@ -70,9 +76,16 @@ Uri? locationForNotification(Map<String, dynamic> data) {
       return const CommunityRoute(section: CommunitySection.prayer).uri;
     case 'newTestimony':
       return const CommunityRoute(section: CommunitySection.testimonies).uri;
+    // Invites carry a groupId too, but the invitee isn't a member yet: the
+    // invite is accepted from the Community tab.
     case 'challengeGroupInvite':
+    case 'challengeGroupJoinPrompt':
       return Routes.community.uri;
+    // Series reminders carry a groupId only when the member is in exactly one
+    // group.
     case 'challengeGroupNudge':
+    case 'challengeGroupOwnerAdded':
+    case 'challengeGroupSeriesStarted':
       final groupId = str('groupId');
       return groupId == null
           ? Routes.community.uri

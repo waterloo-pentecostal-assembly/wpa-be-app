@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:photo_view/photo_view.dart';
 import 'package:wpa_app/presentation/design_system/components.dart';
 
 const _thumb = 'https://example.com/thumb.jpg';
@@ -209,6 +213,121 @@ void main() {
       );
       await tapAndOpen(tester, find.byKey(const ValueKey('img')));
       expect(tester.getSize(find.byType(ImagePreview)), const Size(800, 1200));
+    });
+  });
+
+  group('full-size photos', () {
+    // Wraps [child] in a FullSizeImageScope that records lookups.
+    Widget scoped(
+      Widget child,
+      List<String> lookups,
+      Future<String?> Function(String) answer,
+    ) =>
+        FullSizeImageScope(
+          resolve: (url) {
+            lookups.add(url);
+            return answer(url);
+          },
+          child: child,
+        );
+
+    String shownUrl(WidgetTester tester) =>
+        tester.widget<PhotoView>(find.byType(PhotoView)).imageProvider
+                is CachedNetworkImageProvider
+            ? (tester.widget<PhotoView>(find.byType(PhotoView)).imageProvider
+                    as CachedNetworkImageProvider)
+                .url
+            : '';
+
+    testWidgets('an avatar shows its thumbnail, then the full-size photo',
+        (tester) async {
+      final lookups = <String>[];
+      final full = Completer<String?>();
+      await pump(
+        tester,
+        scoped(const AppAvatar(imageUrl: _thumb, name: 'Ada'), lookups,
+            (_) => full.future),
+      );
+      await tapAndOpen(tester, find.byType(AppAvatar));
+
+      expect(lookups, [_thumb]);
+      expect(shownUrl(tester), _thumb);
+
+      full.complete(_full);
+      await tester.pump();
+      expect(shownUrl(tester), _full);
+    });
+
+    testWidgets('keeps the thumbnail when there is no full-size photo',
+        (tester) async {
+      final lookups = <String>[];
+      await pump(
+        tester,
+        scoped(const AppAvatar(imageUrl: _thumb, name: 'Ada'), lookups,
+            (_) async => null),
+      );
+      await tapAndOpen(tester, find.byType(AppAvatar));
+      await tester.pump();
+
+      expect(lookups, [_thumb]);
+      expect(shownUrl(tester), _thumb);
+    });
+
+    testWidgets('keeps the thumbnail when the lookup fails', (tester) async {
+      await pump(
+        tester,
+        scoped(const AppAvatar(imageUrl: _thumb, name: 'Ada'), [],
+            (_) => Future.error(StateError('denied'))),
+      );
+      await tapAndOpen(tester, find.byType(AppAvatar));
+      await tester.pump();
+
+      expect(shownUrl(tester), _thumb);
+    });
+
+    testWidgets('an explicit previewUrl is used without a lookup',
+        (tester) async {
+      final lookups = <String>[];
+      await pump(
+        tester,
+        scoped(
+          const AppAvatar(imageUrl: _thumb, previewUrl: _full, name: 'Ada'),
+          lookups,
+          (_) async => 'https://example.com/other.jpg',
+        ),
+      );
+      await tapAndOpen(tester, find.byType(AppAvatar));
+      await tester.pump();
+
+      expect(lookups, isEmpty);
+      expect(shownUrl(tester), _full);
+    });
+
+    testWidgets('plain PreviewableImages are not looked up', (tester) async {
+      final lookups = <String>[];
+      await pump(
+        tester,
+        scoped(
+          const PreviewableImage(
+            url: _thumb,
+            child: SizedBox(key: ValueKey('img'), width: 50, height: 50),
+          ),
+          lookups,
+          (_) async => _full,
+        ),
+      );
+      await tapAndOpen(tester, find.byKey(const ValueKey('img')));
+      await tester.pump();
+
+      expect(lookups, isEmpty);
+      expect(shownUrl(tester), _thumb);
+    });
+
+    testWidgets('without a scope, avatars show the thumbnail', (tester) async {
+      await pump(tester, const AppAvatar(imageUrl: _thumb, name: 'Ada'));
+      await tapAndOpen(tester, find.byType(AppAvatar));
+
+      expect(shownUrl(tester), _thumb);
     });
   });
 }

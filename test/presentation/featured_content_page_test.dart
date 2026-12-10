@@ -7,6 +7,8 @@ import 'package:wpa_app/application/featured_content/featured_content_detail_cub
 import 'package:wpa_app/domain/bible/entities.dart';
 import 'package:wpa_app/presentation/design_system/theme.dart';
 import 'package:wpa_app/presentation/features/featured_content/featured_content_page.dart';
+import 'package:wpa_app/application/appearance/appearance_cubit.dart';
+import 'package:wpa_app/infrastructure/appearance/appearance_settings_store.dart';
 
 import '../helpers/fakes.dart';
 
@@ -61,9 +63,12 @@ void main() {
             events: events,
           ),
         )..load(),
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          home: const FeaturedContentPage(),
+        child: BlocProvider(
+          create: (_) => AppearanceCubit(InMemoryAppearanceSettings()),
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            home: const FeaturedContentPage(),
+          ),
         ),
       ),
     );

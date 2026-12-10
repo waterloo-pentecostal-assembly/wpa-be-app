@@ -12,6 +12,7 @@ import '../../application/bible_series/bible_series_detail_cubit.dart';
 import '../../application/bug_reports/bug_report_cubit.dart';
 import '../../application/challenge_groups/challenge_group_cubit.dart';
 import '../../application/challenge_groups/community_cubit.dart';
+import '../../application/challenge_groups/find_groups_cubit.dart';
 import '../../application/challenge_groups/invite_members_cubit.dart';
 import '../../application/community_posts/post_list_cubit.dart';
 import '../../application/completions/content_detail_cubit.dart';
@@ -42,6 +43,7 @@ import '../../presentation/features/bible_series/bible_series_detail_page.dart';
 import '../../presentation/features/bible_series/content_detail_page.dart';
 import '../../presentation/features/community/challenge_group_page.dart';
 import '../../presentation/features/community/community_page.dart';
+import '../../presentation/features/community/find_groups_page.dart';
 import '../../presentation/features/community/invite_members_page.dart';
 import '../../presentation/features/devotionals/devotional_page.dart';
 import '../../presentation/features/engage/engage_home_page.dart';
@@ -301,6 +303,17 @@ abstract final class ScreenRegistry {
         ),
       );
 
+  /// Public groups anyone can join; loaded each time the page opens.
+  static Widget findGroups() => BlocProvider(
+        create: (_) => FindGroupsCubit(
+          challengeGroupsRepository: getIt(),
+          analytics: getIt(),
+          session: getIt(),
+          events: getIt(),
+        )..load(),
+        child: const FindGroupsPage(),
+      );
+
   static Widget challengeGroup(ChallengeGroupRoute route) => BlocProvider(
         create: (_) => ChallengeGroupCubit(
           groupId: route.groupId,
@@ -309,6 +322,7 @@ abstract final class ScreenRegistry {
           bibleSeriesRepository: getIt(),
           analytics: getIt(),
           session: getIt(),
+          events: getIt(),
         )..load(),
         child: const ChallengeGroupPage(),
       );

@@ -5,6 +5,8 @@ A Flutter app (iOS and Android) for the WPA community: Bible series with daily e
 ## Documentation
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers and dependency rules, DI, state, routing, deep links, testing, and how to add a feature.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each tester build, and the backend changes it relies on.
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): shipping dev and prod builds to testers and the stores (Firebase App Distribution, Google Play, TestFlight, App Store), signing and versioning.
 - [`docs/ui/FEATURES.md`](docs/ui/FEATURES.md): features and business rules.
 - [`docs/ui/SCREENS.md`](docs/ui/SCREENS.md): the UI contract, screen by screen.
 - [`docs/ui/UI_REBUILD_GUIDE.md`](docs/ui/UI_REBUILD_GUIDE.md): what a UI redesign may and may not change.
@@ -157,7 +159,7 @@ flutter test test/presentation/screens_test.dart --dart-define=SCREENSHOTS=true
 
 ## Building for release
 
-Use the `prod` flavor and pass the version:
+Signing, versioning and how to upload each build are covered in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Use the `prod` flavor and pass the version:
 
 ```sh
 # Android

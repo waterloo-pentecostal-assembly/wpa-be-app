@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../bible_series/entities.dart';
+import '../bible_series/progress.dart';
 import 'rules.dart';
 
 /// Validation message for a group name (`''` when valid). Names are trimmed.
@@ -61,9 +62,10 @@ class SeriesTarget {
   final int totalDays;
   final int startedDays;
 
-  /// Percentage (0-100) of the series expected to be done by now.
+  /// Percentage (0-100) of the series expected to be done by now, rounded
+  /// up like members' stored progress ([seriesPercent]).
   double get expectedProgress =>
-      totalDays == 0 ? 0 : startedDays / totalDays * 100;
+      seriesPercent(startedDays, totalDays).toDouble();
 
   @override
   bool operator ==(Object other) =>

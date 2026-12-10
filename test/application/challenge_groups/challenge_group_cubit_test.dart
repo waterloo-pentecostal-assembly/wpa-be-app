@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wpa_app/application/challenge_groups/challenge_group_cubit.dart';
+import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/common/load_status.dart';
 import 'package:wpa_app/domain/achievements/entities.dart';
 import 'package:wpa_app/domain/challenge_groups/exceptions.dart';
@@ -318,6 +319,69 @@ void main() {
       groups.group.add(null);
       await settle();
       expect(cubit.state.status, LoadStatus.success);
+    });
+
+    test('admins can view and delete a public group they are not in', () async {
+      final events = AppEventBus();
+      addTearDown(events.dispose);
+      final deleted = <String>[];
+      events.on<ChallengeGroupDeleted>().listen((e) => deleted.add(e.groupId));
+      final cubit = ChallengeGroupCubit(
+        groupId: 'ABC234',
+        challengeGroupsRepository: groups,
+        achievementsRepository: achievements,
+        bibleSeriesRepository: series,
+        analytics: analytics,
+        session: FakeSession(buildUser(id: 'admin', isAdmin: true)),
+        clock: () => now,
+        events: events,
+      );
+      addTearDown(cubit.close);
+      unawaited(cubit.load());
+      await settle();
+      groups.group.add(buildGroup(memberIds: ['u2', 'u3'], isPublic: true));
+      await settle();
+
+      expect(cubit.state.status, LoadStatus.success);
+      expect(cubit.state.isModerating, isTrue);
+      expect(cubit.state.canDelete, isTrue);
+      expect(cubit.state.canLeave, isFalse);
+      expect(cubit.state.canInvite, isFalse);
+      expect(cubit.state.canEdit, isFalse);
+      expect(cubit.state.rows.every((r) => !r.canNudge), isTrue);
+
+      await cubit.delete();
+      expect(groups.deleted, ['ABC234']);
+      expect(analytics.names, [AnalyticsEvents.challengeGroupDeletedByAdmin]);
+      expect(deleted, ['ABC234']);
+    });
+
+    test('admins cannot open private groups they are not in', () async {
+      final cubit = ChallengeGroupCubit(
+        groupId: 'ABC234',
+        challengeGroupsRepository: groups,
+        achievementsRepository: achievements,
+        bibleSeriesRepository: series,
+        analytics: analytics,
+        session: FakeSession(buildUser(id: 'admin', isAdmin: true)),
+        clock: () => now,
+      );
+      addTearDown(cubit.close);
+      unawaited(cubit.load());
+      await settle();
+      groups.group.add(buildGroup(memberIds: ['u2', 'u3']));
+      await settle();
+      expect(cubit.state.status, LoadStatus.failure);
+      expect(cubit.state.canDelete, isFalse);
+    });
+
+    test('non-admins cannot open public groups they are not in', () async {
+      final cubit = build();
+      unawaited(cubit.load());
+      await settle();
+      groups.group.add(buildGroup(memberIds: ['u2'], isPublic: true));
+      await settle();
+      expect(cubit.state.status, LoadStatus.failure);
     });
 
     test('any owner can delete, members cannot', () async {

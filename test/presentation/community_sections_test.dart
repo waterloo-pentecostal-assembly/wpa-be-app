@@ -229,6 +229,31 @@ void main() {
       expect(find.text('Pending'), findsOneWidget);
     });
 
+    testWidgets(
+        'Mine keeps rejected ones, marked Not approved, without Mark answered',
+        (tester) async {
+      prayers.mine = [
+        buildPrayerRequest('m1',
+            request: 'Turned down',
+            isMine: true,
+            isApproved: false,
+            isRejected: true),
+      ];
+      await pumpCommunity(
+        tester,
+        section: CommunitySection.prayer,
+        tab: PostsTab.mine,
+      );
+      expect(find.text('Turned down'), findsOneWidget);
+      expect(find.text('Not approved'), findsOneWidget);
+      expect(find.text('Pending'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('DELETE'), findsOneWidget);
+      expect(find.text(PostCopy.prayerRequests.closeLabel), findsNothing);
+    });
+
     testWidgets('each tab says when it is empty', (tester) async {
       for (final tab in PostsTab.values) {
         await pumpCommunity(

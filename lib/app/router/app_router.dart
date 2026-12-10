@@ -26,6 +26,7 @@ class RouteScreens {
     this.forum = ScreenRegistry.forum,
     this.threadDetail = ScreenRegistry.threadDetail,
     this.community = ScreenRegistry.community,
+    this.findGroups = ScreenRegistry.findGroups,
     this.challengeGroup = ScreenRegistry.challengeGroup,
     this.inviteMembers = ScreenRegistry.inviteMembers,
     this.devotional = ScreenRegistry.devotional,
@@ -52,6 +53,7 @@ class RouteScreens {
   final Widget Function(ForumRoute) forum;
   final Widget Function(ThreadDetailRoute) threadDetail;
   final Widget Function(CommunityRoute) community;
+  final Widget Function() findGroups;
   final Widget Function(ChallengeGroupRoute) challengeGroup;
   final Widget Function(InviteMembersRoute) inviteMembers;
   final Widget Function(DevotionalRoute) devotional;
@@ -191,6 +193,7 @@ GoRouter buildAppRouter({
                   CommunityRoute.parse(s.uri.queryParameters),
                 ),
                 routes: [
+                  leaf(Paths.findGroups, (_) => screens.findGroups()),
                   leaf(
                     Paths.challengeGroup,
                     (s) => screens.challengeGroup(

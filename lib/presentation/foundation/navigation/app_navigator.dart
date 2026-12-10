@@ -69,6 +69,9 @@ abstract class AppNavigator {
     String? focusCommentId,
   });
 
+  /// "Find a group": public groups anyone can join (Community tab).
+  void openFindGroups();
+
   /// A challenge group (Community tab).
   void openChallengeGroup(String groupId);
 

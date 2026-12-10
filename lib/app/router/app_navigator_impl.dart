@@ -84,6 +84,9 @@ class GoRouterAppNavigator implements AppNavigator {
       ));
 
   @override
+  void openFindGroups() => _push(Routes.findGroups);
+
+  @override
   void openChallengeGroup(String groupId) =>
       _push(ChallengeGroupRoute(groupId: groupId));
 

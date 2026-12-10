@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../application/bible/scripture_cubit.dart';
 import '../../../../domain/bible/entities.dart';
 import '../../../design_system/components.dart';
+import 'reading_settings.dart';
 import 'verse_note_sheet.dart';
 
 /// A loaded passage: its reference, headings and paragraphs. Tapping a verse
 /// selects or deselects it; selected verses are underlined, saved verses
 /// highlighted, and verses with a note show a note icon (tap to open it).
+/// Text size and line spacing follow the reader settings ([ReadingStyles]).
 class PassageView extends StatefulWidget {
   const PassageView({super.key, required this.passage});
 
@@ -67,22 +69,19 @@ class _PassageViewState extends State<PassageView> {
       },
     );
     final passage = widget.passage;
+    final styles = ReadingStyles.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: 6),
-          child: Text(passage.reference, style: context.text.headlineSmall),
+          child: Text(passage.reference, style: styles.reference),
         ),
         for (final block in passage.blocks)
           switch (block) {
             PassageHeading(:final text) => Padding(
                 padding: const EdgeInsets.only(top: 14, bottom: 2),
-                child: Text(
-                  text,
-                  style: context.text.titleSmall
-                      ?.copyWith(color: context.colors.inkSoft),
-                ),
+                child: Text(text, style: styles.heading),
               ),
             PassageParagraph() => Padding(
                 padding: EdgeInsets.only(
@@ -92,8 +91,8 @@ class _PassageViewState extends State<PassageView> {
                 ),
                 child: Text.rich(
                   TextSpan(
-                    style: context.textStyles.reading,
-                    children: _spans(context, block, marks),
+                    style: styles.reading,
+                    children: _spans(block, marks, styles),
                   ),
                 ),
               ),
@@ -104,9 +103,9 @@ class _PassageViewState extends State<PassageView> {
   }
 
   List<InlineSpan> _spans(
-    BuildContext context,
     PassageParagraph paragraph,
     _VerseMarks marks,
+    ReadingStyles styles,
   ) {
     final spans = <InlineSpan>[];
     for (var i = 0; i < paragraph.segments.length; i++) {
@@ -119,14 +118,14 @@ class _PassageViewState extends State<PassageView> {
       if (segment.isVerseNumber) {
         spans.add(TextSpan(
           text: '$text ',
-          style: context.textStyles.verseNumber.merge(style),
+          style: styles.verseNumber.merge(style),
           recognizer: recognizer,
           semanticsLabel: 'Verse $text',
         ));
         if (id != null && marks.noted.contains(id)) {
           spans.add(WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: _NoteMarker(verseId: id),
+            child: _NoteMarker(verseId: id, size: 17 * styles.scale),
           ));
         }
       } else {
@@ -170,9 +169,12 @@ class _VerseMarks {
 
 /// Small note icon after a verse number; opens the verse's note(s).
 class _NoteMarker extends StatelessWidget {
-  const _NoteMarker({required this.verseId});
+  const _NoteMarker({required this.verseId, required this.size});
 
   final String verseId;
+
+  /// Grows with the reader's text size.
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +188,7 @@ class _NoteMarker extends StatelessWidget {
           padding: const EdgeInsets.only(right: 4),
           child: Icon(
             Icons.sticky_note_2_outlined,
-            size: 17,
+            size: size,
             color: context.colors.amber,
           ),
         ),

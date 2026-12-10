@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wpa_app/application/challenge_groups/challenge_group_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/community_cubit.dart';
+import 'package:wpa_app/application/challenge_groups/find_groups_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/invite_members_cubit.dart';
 import 'package:wpa_app/domain/achievements/entities.dart';
 import 'package:wpa_app/domain/challenge_groups/exceptions.dart';
 import 'package:wpa_app/presentation/design_system/theme.dart';
 import 'package:wpa_app/presentation/features/community/challenge_group_page.dart';
 import 'package:wpa_app/presentation/features/community/community_page.dart';
+import 'package:wpa_app/presentation/features/community/find_groups_page.dart';
 import 'package:wpa_app/presentation/features/community/group_widgets.dart';
 import 'package:wpa_app/presentation/features/community/invite_members_page.dart';
 import 'package:wpa_app/presentation/foundation/navigation/app_navigator.dart';
@@ -169,68 +171,21 @@ void main() {
       verify(() => navigator.openChallengeGroup('ABC234')).called(1);
     });
 
-    testWidgets('find a group: browse, search and join', (tester) async {
+    testWidgets('Find a group opens its own page', (tester) async {
       groups.publicGroups[''] = [
-        buildGroup(
-          id: 'MOR234',
-          name: 'Morning Glory',
-          description: 'Before work',
-          isPublic: true,
-          memberIds: ['u2'],
-        ),
-        buildGroup(id: 'MIN234', name: 'Mine', isPublic: true),
-      ];
-      groups.publicGroups['owl'] = [
-        buildGroup(
-          id: 'OWL234',
-          name: 'Night Owls',
-          isPublic: true,
-          memberIds: ['u3'],
-        ),
+        buildGroup(id: 'MOR234', name: 'Morning Glory', isPublic: true),
       ];
       await pumpCommunity(tester);
 
-      expect(find.text('Find a group'), findsOneWidget);
-      expect(find.text('Before work'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Open'), findsOneWidget,
-          reason: 'already a member of Mine');
-
-      await tester.enterText(find.byKey(const Key('find-group-search')), 'owl');
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump();
-      expect(groups.publicQueries.last, 'owl');
-      expect(find.text('Night Owls'), findsOneWidget);
+      // Public groups are no longer listed (or loaded) on the tab.
       expect(find.text('Morning Glory'), findsNothing);
+      expect(groups.callCount('findPublicGroups'), 0);
 
-      final join = find.widgetWithText(FilledButton, 'Join');
-      await tester.ensureVisible(join);
+      final link = find.byKey(const Key('find-group-link'));
+      await tester.ensureVisible(link);
       await tester.pump();
-      await tester.tap(join);
-      await settle(tester);
-      expect(groups.joinedCodes, ['OWL234']);
-      verify(() => navigator.openChallengeGroup('OWL234')).called(1);
-      await tester.pump(const Duration(seconds: 4));
-    });
-
-    testWidgets('admins can delete a public group', (tester) async {
-      session = FakeSession(buildUser(id: 'user-1', isAdmin: true));
-      groups.publicGroups[''] = [
-        buildGroup(
-            id: 'BAD234', name: 'Spam', isPublic: true, memberIds: ['u2']),
-      ];
-      await pumpCommunity(tester);
-
-      final delete = find.byTooltip('Delete group');
-      await tester.ensureVisible(delete);
-      await tester.pump();
-      await tester.tap(delete);
-      await settle(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Yes'));
-      await settle(tester);
-
-      expect(groups.deleted, ['BAD234']);
-      expect(find.text('Spam'), findsNothing);
-      await tester.pump(const Duration(seconds: 4));
+      await tester.tap(link);
+      verify(() => navigator.openFindGroups()).called(1);
     });
 
     testWidgets('accept and decline invites', (tester) async {
@@ -491,6 +446,49 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
+    testWidgets('an admin moderates a public group they are not in',
+        (tester) async {
+      session = FakeSession(buildUser(id: 'user-1', isAdmin: true));
+      await pump(
+        tester,
+        BlocProvider(
+          create: (_) => ChallengeGroupCubit(
+            groupId: 'ABC234',
+            challengeGroupsRepository: groups,
+            achievementsRepository: achievements,
+            bibleSeriesRepository: series,
+            analytics: analytics,
+            session: session,
+          )..load(),
+          child: const ChallengeGroupPage(),
+        ),
+      );
+      groups.group.add(buildGroup(memberIds: ['u2', 'u3'], isPublic: true));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const Key('moderator-note')), findsOneWidget);
+      await tester.tap(find.byTooltip('Group options'));
+      await settle(tester);
+      expect(find.text('Leave group'), findsNothing);
+      expect(find.text('Invite people'), findsNothing);
+      expect(find.text('Edit group'), findsNothing);
+      await tester.tap(find.text('Delete group'));
+      await settle(tester);
+      expect(
+        find.text('Delete Morning Readers for all of its members? 2 members '
+            'will lose access, and pending invites are cancelled. This cannot '
+            'be undone.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await settle(tester);
+
+      expect(groups.deleted, ['ABC234']);
+      expect(find.text('previous screen'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
     testWidgets('members do not see Delete group', (tester) async {
       await pumpGroup(tester);
       groups.group.add(buildGroup(
@@ -547,6 +545,113 @@ void main() {
       expect(groups.invited.single.$2.map((u) => u.id), ['u7']);
       expect(find.text('previous screen'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
+    });
+  });
+
+  group('find groups page', () {
+    Future<void> pumpFindGroups(WidgetTester tester) => pump(
+          tester,
+          BlocProvider(
+            create: (_) => FindGroupsCubit(
+              challengeGroupsRepository: groups,
+              analytics: analytics,
+              session: session,
+            )..load(),
+            child: const FindGroupsPage(),
+          ),
+        );
+
+    testWidgets('browse, search and join', (tester) async {
+      groups.publicGroups[''] = [
+        buildGroup(
+          id: 'MOR234',
+          name: 'Morning Glory',
+          description: 'Before work',
+          isPublic: true,
+          memberIds: ['u2'],
+        ),
+        buildGroup(id: 'MIN234', name: 'Mine', isPublic: true),
+      ];
+      groups.publicGroups['owl'] = [
+        buildGroup(
+          id: 'OWL234',
+          name: 'Night Owls',
+          isPublic: true,
+          memberIds: ['u3'],
+        ),
+      ];
+      await pumpFindGroups(tester);
+
+      expect(find.text('Find a group'), findsOneWidget);
+      expect(find.text('Before work'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Open'), findsOneWidget,
+          reason: 'already a member of Mine');
+
+      await tester.enterText(find.byKey(const Key('find-group-search')), 'owl');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(groups.publicQueries.last, 'owl');
+      expect(find.text('Night Owls'), findsOneWidget);
+      expect(find.text('Morning Glory'), findsNothing);
+
+      final join = find.widgetWithText(FilledButton, 'Join');
+      await tester.ensureVisible(join);
+      await tester.pump();
+      await tester.tap(join);
+      await settle(tester);
+      expect(groups.joinedCodes, ['OWL234']);
+      verify(() => navigator.openChallengeGroup('OWL234')).called(1);
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a search with no results says so', (tester) async {
+      await pumpFindGroups(tester);
+      expect(find.textContaining('No public groups yet'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('find-group-search')), 'zz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('No public groups match your search.'), findsOneWidget);
+    });
+
+    testWidgets('a failure can be retried', (tester) async {
+      groups.failOn('findPublicGroups');
+      await pumpFindGroups(tester);
+      expect(find.text('Fake failure'), findsOneWidget);
+
+      groups
+        ..succeedOn('findPublicGroups')
+        ..publicGroups[''] = [
+          buildGroup(id: 'MOR234', name: 'Morning Glory', isPublic: true),
+        ];
+      await tester.tap(find.text('Retry'));
+      await settle(tester);
+      expect(find.text('Morning Glory'), findsOneWidget);
+    });
+
+    testWidgets('cards have no delete, and members get no View',
+        (tester) async {
+      groups.publicGroups[''] = [
+        buildGroup(
+            id: 'BAD234', name: 'Spam', isPublic: true, memberIds: ['u2']),
+      ];
+      await pumpFindGroups(tester);
+      expect(find.byTooltip('Delete group'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'View'), findsNothing);
+    });
+
+    testWidgets('admins open a group they are not in with View',
+        (tester) async {
+      session = FakeSession(buildUser(id: 'user-1', isAdmin: true));
+      groups.publicGroups[''] = [
+        buildGroup(
+            id: 'BAD234', name: 'Spam', isPublic: true, memberIds: ['u2']),
+      ];
+      await pumpFindGroups(tester);
+      expect(find.byTooltip('Delete group'), findsNothing);
+
+      await tester.tap(find.widgetWithText(TextButton, 'View'));
+      verify(() => navigator.openChallengeGroup('BAD234')).called(1);
     });
   });
 }

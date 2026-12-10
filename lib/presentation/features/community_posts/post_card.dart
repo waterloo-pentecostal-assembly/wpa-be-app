@@ -163,7 +163,7 @@ class _PostMenu extends StatelessWidget {
             'DELETE',
             color: context.colors.error,
           ),
-          if (!post.isClosed)
+          if (!post.isClosed && !post.isRejected)
             _item(
               context,
               PostMenuAction.close,
@@ -221,7 +221,8 @@ class ReactButton extends StatelessWidget {
   }
 }
 
-/// "Prayed by N others" for approved own posts, "Pending" otherwise.
+/// "Prayed by N others" for approved own posts, "Not approved" for posts an
+/// admin rejected, "Pending" otherwise.
 class ReactionIndicator extends StatelessWidget {
   const ReactionIndicator({super.key, required this.post, required this.copy});
 
@@ -230,32 +231,22 @@ class ReactionIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (post.isRejected && !post.isApproved) {
+      return _ModerationPill(
+        key: const ValueKey('post-rejected'),
+        icon: Icons.info_outline_rounded,
+        label: 'Not approved',
+        foreground: context.colors.mistDeep,
+        background: context.colors.mist,
+      );
+    }
     if (!post.isApproved) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: context.colors.amberPale,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.schedule_rounded,
-                size: 14,
-                color: context.colors.amberDeep,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                'Pending',
-                style: context.text.labelMedium
-                    ?.copyWith(color: context.colors.amberDeep),
-              ),
-            ],
-          ),
-        ),
+      return _ModerationPill(
+        key: const ValueKey('post-pending'),
+        icon: Icons.schedule_rounded,
+        label: 'Pending',
+        foreground: context.colors.amberDeep,
+        background: context.colors.amberPale,
       );
     }
     return Row(
@@ -271,6 +262,47 @@ class ReactionIndicator extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Small pill showing a post's moderation state on the author's own card.
+class _ModerationPill extends StatelessWidget {
+  const _ModerationPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.foreground,
+    required this.background,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color foreground;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: foreground),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: context.text.labelMedium?.copyWith(color: foreground),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

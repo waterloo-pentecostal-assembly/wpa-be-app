@@ -140,7 +140,8 @@ class SwitchRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.md),
           Switch.adaptive(
-            value: enabled && value,
+            // The real value even when disabled (e.g. while a form saves).
+            value: value,
             onChanged: enabled ? onChanged : null,
             activeTrackColor: context.colors.sage,
           ),

@@ -30,6 +30,7 @@ PrayerRequest _toPrayerRequest(PostDocument d) => PrayerRequest(
       hasReported: d.hasReported,
       isMine: d.isMine,
       isApproved: d.isApproved,
+      isRejected: d.isRejected,
       date: d.date,
       isAnonymous: d.isAnonymous,
       userSnippet: d.author,

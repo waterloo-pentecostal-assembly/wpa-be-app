@@ -18,6 +18,7 @@ class Testimony extends Equatable implements CommunityPost {
     required this.isAnonymous,
     required this.userSnippet,
     required this.isArchived,
+    this.isRejected = false,
   });
 
   @override
@@ -34,6 +35,8 @@ class Testimony extends Equatable implements CommunityPost {
   final bool isMine;
   @override
   final bool isApproved;
+  @override
+  final bool isRejected;
   @override
   final DateTime date;
   @override
@@ -68,6 +71,7 @@ class Testimony extends Equatable implements CommunityPost {
       hasReported: hasReported,
       isMine: isMine,
       isApproved: isApproved,
+      isRejected: isRejected,
       date: date,
       isAnonymous: isAnonymous,
       userSnippet: userSnippet,
@@ -86,6 +90,7 @@ class Testimony extends Equatable implements CommunityPost {
         hasReported,
         isMine,
         isApproved,
+        isRejected,
         date,
         isAnonymous,
         userSnippet,

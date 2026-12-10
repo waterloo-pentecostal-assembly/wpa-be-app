@@ -36,6 +36,7 @@ abstract final class Paths {
   static const testimonies = 'testimonies';
 
   // Children of [community] (relative).
+  static const findGroups = 'find-group';
   static const challengeGroup = 'groups/:groupId';
   static const inviteMembers = 'groups/:groupId/invite';
   static const devotional = 'devotionals/:devotionalId';
@@ -77,6 +78,7 @@ abstract final class Routes {
   static const engage = _Fixed(Paths.engage);
   static const allSeries = _Fixed('${Paths.engage}/${Paths.allSeries}');
   static const community = _Fixed(Paths.community);
+  static const findGroups = _Fixed('${Paths.community}/${Paths.findGroups}');
   static const profile = _Fixed(Paths.profile);
   static const notificationSettings =
       _Fixed('${Paths.profile}/${Paths.notificationSettings}');

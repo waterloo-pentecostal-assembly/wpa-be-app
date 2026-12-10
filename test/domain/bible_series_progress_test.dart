@@ -77,6 +77,32 @@ void main() {
     expect(expectedProgress(s, now), 50);
   });
 
+  group('seriesPercent rounds like the backend\'s series_progress', () {
+    test('rounds up, so a caught-up member matches the target', () {
+      // 2 of 27 days is 7.4%: stored progress is 8%, so the target is too.
+      expect(seriesPercent(2, 27), 8);
+      expect(seriesPercent(27, 27), 100);
+      expect(seriesPercent(0, 27), 0);
+    });
+
+    test('matches Math.ceil(100 * (done / total)) floating point', () {
+      // 100 * (11 / 20) is 55.00000000000001 in IEEE doubles, so the backend
+      // stores 56; the target must say 56 too.
+      expect(seriesPercent(11, 20), 56);
+      expect(seriesPercent(7, 100), 8);
+    });
+
+    test('an empty series is 0', () => expect(seriesPercent(0, 0), 0));
+  });
+
+  test('expectedProgress rounds up partial percentages', () {
+    final s = series([
+      for (var i = 0; i < 27; i++) day(DateTime(2026, 3, 9 + i)),
+    ]);
+    // Mar 9 and 10 have started by `now` (Mar 10): 2 of 27.
+    expect(expectedProgress(s, now), 8);
+  });
+
   group('applyCompletions', () {
     const read =
         AvailableContentType(seriesContentType: 'READ', contentId: 'r');

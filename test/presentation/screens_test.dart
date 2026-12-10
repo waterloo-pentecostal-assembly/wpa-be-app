@@ -18,6 +18,7 @@ import 'package:wpa_app/application/bible_series/bible_series_detail_cubit.dart'
 import 'package:wpa_app/application/bug_reports/bug_report_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/challenge_group_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/community_cubit.dart';
+import 'package:wpa_app/application/challenge_groups/find_groups_cubit.dart';
 import 'package:wpa_app/application/challenge_groups/invite_members_cubit.dart';
 import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/community_posts/post_list_cubit.dart';
@@ -72,6 +73,7 @@ import 'package:wpa_app/presentation/features/bible_series/bible_series_detail_p
 import 'package:wpa_app/presentation/features/bible_series/content_detail_page.dart';
 import 'package:wpa_app/presentation/features/community/challenge_group_page.dart';
 import 'package:wpa_app/presentation/features/community/community_page.dart';
+import 'package:wpa_app/presentation/features/community/find_groups_page.dart';
 import 'package:wpa_app/presentation/features/community/invite_members_page.dart';
 import 'package:wpa_app/presentation/features/devotionals/devotional_page.dart';
 import 'package:wpa_app/presentation/features/engage/engage_home_page.dart';
@@ -977,18 +979,7 @@ void main() {
         });
 
         testWidgets('community ($w)', (tester) async {
-          final groups = FakeChallengeGroupsRepository()
-            ..publicGroups[''] = [
-              buildGroup(
-                id: 'PUB234',
-                name: 'A public group with a long name that wraps',
-                description: 'We read together every morning before work and '
-                    'share one thing that stood out. Everyone is welcome to '
-                    'join, wherever you are in the series.',
-                isPublic: true,
-                memberIds: ['u2', 'u3', 'u4', 'u5', 'u6'],
-              ),
-            ];
+          final groups = FakeChallengeGroupsRepository();
           await pumpScreen(
             tester,
             BlocProvider(
@@ -1021,6 +1012,38 @@ void main() {
               find.byType(ListView).first, const Offset(0, -2000));
           await tester.pump();
           expect(tester.takeException(), isNull);
+          expect(find.text('Find a group'), findsOneWidget);
+        });
+
+        testWidgets('find a group ($w)', (tester) async {
+          final groups = FakeChallengeGroupsRepository()
+            ..publicGroups[''] = [
+              buildGroup(
+                id: 'PUB234',
+                name: 'A public group with a long name that wraps',
+                description: 'We read together every morning before work and '
+                    'share one thing that stood out. Everyone is welcome to '
+                    'join, wherever you are in the series.',
+                isPublic: true,
+                memberIds: ['u2', 'u3', 'u4', 'u5', 'u6'],
+              ),
+            ];
+          await pumpScreen(
+            tester,
+            BlocProvider(
+              create: (_) => FindGroupsCubit(
+                challengeGroupsRepository: groups,
+                analytics: _NoopAnalytics(),
+                session: AppSession()..update(_user),
+              )..load(),
+              child: const FindGroupsPage(),
+            ),
+            width: width,
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Find a group'), findsOneWidget);
           expect(find.byType(PublicGroupCard), findsOneWidget);
         });
 

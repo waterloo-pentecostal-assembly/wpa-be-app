@@ -207,6 +207,7 @@ PrayerRequest buildPrayerRequest(
   bool isAnswered = false,
   bool hasPrayed = false,
   bool isApproved = true,
+  bool isRejected = false,
   bool isAnonymous = false,
 }) =>
     PrayerRequest(
@@ -219,6 +220,7 @@ PrayerRequest buildPrayerRequest(
       hasReported: false,
       isMine: isMine,
       isApproved: isApproved,
+      isRejected: isRejected,
       date: DateTime(2026, 1, 1),
       isAnonymous: isAnonymous,
       userSnippet: kSnippet,
@@ -232,6 +234,7 @@ Testimony buildTestimony(
   bool isArchived = false,
   bool hasPraised = false,
   bool isApproved = true,
+  bool isRejected = false,
   bool isAnonymous = false,
 }) =>
     Testimony(
@@ -244,6 +247,7 @@ Testimony buildTestimony(
       hasReported: false,
       isMine: isMine,
       isApproved: isApproved,
+      isRejected: isRejected,
       date: DateTime(2026, 1, 1),
       isAnonymous: isAnonymous,
       userSnippet: kSnippet,
@@ -1410,8 +1414,8 @@ class FakeAdminService with FakeCalls implements IAdminService {
       _act('approvePrayerRequest', prayerRequestId);
 
   @override
-  Future<void> deletePrayerRequest({required String prayerRequestId}) =>
-      _act('deletePrayerRequest', prayerRequestId);
+  Future<void> rejectPrayerRequest({required String prayerRequestId}) =>
+      _act('rejectPrayerRequest', prayerRequestId);
 
   @override
   Future<List<PrayerRequest>> getUnapprovedPrayerRequest() async {
@@ -1424,8 +1428,8 @@ class FakeAdminService with FakeCalls implements IAdminService {
       _act('approveTestimony', testimonyId);
 
   @override
-  Future<void> deleteTestimony({required String testimonyId}) =>
-      _act('deleteTestimony', testimonyId);
+  Future<void> rejectTestimony({required String testimonyId}) =>
+      _act('rejectTestimony', testimonyId);
 
   @override
   Future<List<Testimony>> getUnapprovedTestimonies() async {
@@ -1484,6 +1488,15 @@ class FakeUserProfileRepository
   Future<void> updateLastActive(String userId) async {
     record('updateLastActive');
     lastActiveUpdates.add(userId);
+  }
+
+  /// Full-size URL per thumbnail, for [fullSizePhotoUrl] (`null` otherwise).
+  final Map<String, String> fullSizePhotos = {};
+
+  @override
+  Future<String?> fullSizePhotoUrl(String thumbnail) async {
+    record('fullSizePhotoUrl');
+    return fullSizePhotos[thumbnail];
   }
 }
 

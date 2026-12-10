@@ -17,4 +17,10 @@ abstract class IUserProfileRepository {
 
   /// Sets `users/{userId}.last_active` to the server's current time.
   Future<void> updateLastActive(String userId);
+
+  /// Download URL of the full-size profile photo whose thumbnail is
+  /// [thumbnail] (a download URL or `gs://` location), for viewing it full
+  /// screen. Best-effort: `null` when [thumbnail] isn't a profile photo
+  /// thumbnail or the photo can't be read.
+  Future<String?> fullSizePhotoUrl(String thumbnail);
 }

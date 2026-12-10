@@ -54,8 +54,8 @@ class AdminService implements IAdminService {
       _prayerRequests.approve(prayerRequestId);
 
   @override
-  Future<void> deletePrayerRequest({required String prayerRequestId}) async =>
-      _prayerRequests.delete(prayerRequestId);
+  Future<void> rejectPrayerRequest({required String prayerRequestId}) async =>
+      _prayerRequests.reject(prayerRequestId);
 
   @override
   Future<List<Testimony>> getUnapprovedTestimonies() async =>
@@ -66,6 +66,6 @@ class AdminService implements IAdminService {
       _testimonies.approve(testimonyId);
 
   @override
-  Future<void> deleteTestimony({required String testimonyId}) async =>
-      _testimonies.delete(testimonyId);
+  Future<void> rejectTestimony({required String testimonyId}) async =>
+      _testimonies.reject(testimonyId);
 }

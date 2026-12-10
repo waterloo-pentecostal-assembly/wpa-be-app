@@ -108,7 +108,7 @@ class PrayerRequestApprovalCubit extends AdminQueueCubit<PrayerRequest> {
       : super(
           fetch: admin.getUnapprovedPrayerRequest,
           approve: (id) => admin.approvePrayerRequest(prayerRequestId: id),
-          reject: (id) => admin.deletePrayerRequest(prayerRequestId: id),
+          reject: (id) => admin.rejectPrayerRequest(prayerRequestId: id),
           idOf: (p) => p.id,
         );
 }
@@ -118,7 +118,7 @@ class TestimonyApprovalCubit extends AdminQueueCubit<Testimony> {
       : super(
           fetch: admin.getUnapprovedTestimonies,
           approve: (id) => admin.approveTestimony(testimonyId: id),
-          reject: (id) => admin.deleteTestimony(testimonyId: id),
+          reject: (id) => admin.rejectTestimony(testimonyId: id),
           idOf: (t) => t.id,
         );
 }

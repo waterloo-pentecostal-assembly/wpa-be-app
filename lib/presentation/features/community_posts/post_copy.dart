@@ -35,7 +35,7 @@ class PostCopy {
     reactedLabel: 'PRAYED!',
     reactionCountPrefix: 'Prayed by',
     closeLabel: 'PRAYER ANSWERED',
-    submittedMessage: 'Prayer Request Submitted',
+    submittedMessage: 'Prayer request submitted for review',
     loadError: 'Unable to load prayer requests.',
     emptyAll: 'No prayer requests right now. Share what is on your heart '
         'and your church family will pray with you.',
@@ -56,7 +56,7 @@ class PostCopy {
     reactedLabel: 'PRAISED!',
     reactionCountPrefix: 'Praised by',
     closeLabel: 'ARCHIVE',
-    submittedMessage: 'Testimony Submitted',
+    submittedMessage: 'Testimony submitted for review',
     loadError: 'Unable to load Testimonies.',
     emptyAll: 'No testimonies yet. Share where you have seen God at work '
         'and celebrate it together.',

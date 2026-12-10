@@ -130,10 +130,23 @@ void main() {
       expect(post.prayedBy, isEmpty);
       expect(post.reportedBy, isEmpty);
       expect(post.isApproved, isFalse);
+      expect(post.isRejected, isFalse);
       expect(post.isMine, isTrue);
       expect(post.isAnonymous, isTrue);
       expect(post.userSnippet.thumbnail, isNull);
       expect(post.userSnippet.thumbnailUrl, isNull);
+    });
+
+    test('a rejected post stays in my list, marked rejected', () async {
+      await collection().doc('p1').set({
+        ...prayerDoc(day: 1, userId: testUser.id, isApproved: false),
+        'is_rejected': true,
+      });
+
+      final post = (await repository.getMyPrayerRequests()).single;
+
+      expect(post.isRejected, isTrue);
+      expect(post.isApproved, isFalse);
     });
 
     test(

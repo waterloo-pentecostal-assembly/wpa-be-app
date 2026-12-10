@@ -71,6 +71,12 @@ class SavedVerseDeleted extends AppEvent {
   final String id;
 }
 
+/// A challenge group was deleted (by its owner, or by an admin).
+class ChallengeGroupDeleted extends AppEvent {
+  const ChallengeGroupDeleted(this.groupId);
+  final String groupId;
+}
+
 /// App-scoped broadcast bus for [AppEvent]s.
 class AppEventBus {
   final _controller = StreamController<AppEvent>.broadcast(sync: true);

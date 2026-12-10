@@ -8,10 +8,12 @@ import '../../../../domain/bible_series/entities.dart';
 import '../../../design_system/components.dart';
 import '../scripture/bible_version_picker.dart';
 import '../scripture/passage_view.dart';
+import '../scripture/reading_settings.dart';
 
 /// The scripture passages of a [ScriptureBody], loaded from the Bible API
-/// by the [ScriptureCubit] above it: a reader toolbar with the version
-/// button, a hint, the passages and their copyright.
+/// by the [ScriptureCubit] above it: a reader toolbar with the text
+/// settings (Aa) and version buttons, a hint, the passages and their
+/// copyright.
 class ScriptureBodyView extends StatelessWidget {
   const ScriptureBodyView({super.key, required this.body});
 
@@ -32,6 +34,8 @@ class ScriptureBodyView extends StatelessWidget {
             children: [
               Expanded(child: Eyebrow('Bible reader')),
               SizedBox(width: AppSpacing.md),
+              ReadingSettingsButton(),
+              SizedBox(width: AppSpacing.sm),
               BibleVersionButton(),
             ],
           ),

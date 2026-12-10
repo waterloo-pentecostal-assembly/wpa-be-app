@@ -14,6 +14,7 @@ import '../../domain/challenge_groups/interfaces.dart';
 import '../../domain/challenge_groups/policies.dart';
 import '../../domain/common/analytics.dart';
 import '../../domain/common/exceptions.dart';
+import '../common/app_events.dart';
 import '../common/load_status.dart';
 
 enum ChallengeGroupMessageKind { info, error }
@@ -104,6 +105,7 @@ class GroupMemberRow extends Equatable {
 class ChallengeGroupState extends Equatable {
   const ChallengeGroupState({
     this.userId = '',
+    this.isAdmin = false,
     this.status = LoadStatus.initial,
     this.group,
     this.errorMessage,
@@ -122,6 +124,10 @@ class ChallengeGroupState extends Equatable {
   });
 
   final String userId;
+
+  /// Admins can open public groups they aren't in, to moderate them
+  /// ([isModerating]), and delete them.
+  final bool isAdmin;
   final LoadStatus status;
   final ChallengeGroup? group;
   final String? errorMessage;
@@ -175,7 +181,7 @@ class ChallengeGroupState extends Equatable {
             daysBehind: progress == null || target == null
                 ? 0
                 : daysBehind(progress, target),
-            canNudge: !isMe && !nudging && !nudged,
+            canNudge: isMember && !isMe && !nudging && !nudged,
             isNudging: nudging,
             wasNudged: nudged,
             isOwner: group.ownerIds.contains(member.userId),
@@ -203,8 +209,22 @@ class ChallengeGroupState extends Equatable {
   /// Leaving or deleting: the group's actions are disabled.
   bool get isBusy => isLeaving || isDeleting;
 
-  /// Whether the user can delete the group for everyone (an owner).
-  bool get canDelete => group != null && group!.canDelete(userId) && !isBusy;
+  /// Whether the user can delete the group for everyone: an owner, or an
+  /// admin for a public group (moderation).
+  bool get canDelete =>
+      group != null &&
+      !isBusy &&
+      (group!.canDelete(userId) || (isAdmin && group!.isPublic));
+
+  /// Whether the user is a member of the group.
+  bool get isMember => group?.isMember(userId) ?? false;
+
+  /// An admin looking at a public group they aren't in: they can see it and
+  /// delete it, but not act as a member (leave, invite, nudge).
+  bool get isModerating => group != null && !isMember && isAdmin;
+
+  /// Whether the user can leave (a member).
+  bool get canLeave => isMember && !isBusy;
 
   /// Whether the user is an owner.
   bool get isOwner => group?.isOwner(userId) ?? false;
@@ -221,7 +241,8 @@ class ChallengeGroupState extends Equatable {
           a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
 
   /// Whether the user can invite more people.
-  bool get canInvite => group != null && group!.openSeats > 0 && !isBusy;
+  bool get canInvite =>
+      isMember && group != null && group!.openSeats > 0 && !isBusy;
 
   ChallengeGroupState copyWith({
     LoadStatus? status,
@@ -242,6 +263,7 @@ class ChallengeGroupState extends Equatable {
   }) {
     return ChallengeGroupState(
       userId: userId,
+      isAdmin: isAdmin,
       status: status ?? this.status,
       group: group ?? this.group,
       errorMessage: errorMessage ?? this.errorMessage,
@@ -263,6 +285,7 @@ class ChallengeGroupState extends Equatable {
   @override
   List<Object?> get props => [
         userId,
+        isAdmin,
         status,
         group,
         errorMessage,
@@ -292,18 +315,24 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
     required IAnalytics analytics,
     required ISession session,
     DateTime Function()? clock,
+    AppEventBus? events,
   })  : _groups = challengeGroupsRepository,
+        _events = events,
         _achievements = achievementsRepository,
         _bibleSeries = bibleSeriesRepository,
         _analytics = analytics,
         _clock = clock ?? DateTime.now,
-        super(ChallengeGroupState(userId: session.currentUser?.id ?? ''));
+        super(ChallengeGroupState(
+          userId: session.currentUser?.id ?? '',
+          isAdmin: session.currentUser?.isAdmin ?? false,
+        ));
 
   final String groupId;
   final IChallengeGroupsRepository _groups;
   final IAchievementsRepository _achievements;
   final IBibleSeriesRepository _bibleSeries;
   final IAnalytics _analytics;
+  final AppEventBus? _events;
   final DateTime Function() _clock;
   StreamSubscription<ChallengeGroup?>? _groupSub;
   final Map<String, StreamSubscription<Achievements>> _progressSubs = {};
@@ -343,7 +372,10 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
     // Leaving removes us (or deletes the group), as does deleting it; the
     // screen is closing.
     if (_left) return;
-    if (group == null || !group.isMember(state.userId)) {
+    // Admins may look at (and delete) public groups they aren't in.
+    final canView = group != null &&
+        (group.isMember(state.userId) || (state.isAdmin && group.isPublic));
+    if (!canView) {
       _syncProgress(const []);
       _safeEmit(state.copyWith(
         status: LoadStatus.failure,
@@ -521,7 +553,7 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
   /// last owner passes [newOwnerId] (see
   /// [ChallengeGroupState.needsSuccessor]).
   Future<void> leave({String? newOwnerId}) async {
-    if (state.isBusy || state.group == null) return;
+    if (!state.canLeave) return;
     if (state.needsSuccessor &&
         !state.successorCandidates.any((m) => m.userId == newOwnerId)) {
       _message(ChallengeGroupException.successorRequired.message,
@@ -550,17 +582,22 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
     }
   }
 
-  /// Owners: deletes the group for everyone (members, invites); on success
-  /// the screen closes ([ChallengeGroupState.leftEffectId]). Other members'
-  /// screens show the group as not found.
+  /// Owners (or admins, for a public group): deletes the group for everyone
+  /// (members, invites); on success the screen closes
+  /// ([ChallengeGroupState.leftEffectId]). Other members' screens show the
+  /// group as not found.
   Future<void> delete() async {
     if (!state.canDelete) return;
     final name = state.group!.name;
+    final byOwner = state.isOwner;
     _safeEmit(state.copyWith(isDeleting: true));
     _left = true;
     try {
       await _groups.deleteGroup(groupId);
-      unawaited(_analytics.log(AnalyticsEvents.challengeGroupDeletedByOwner));
+      unawaited(_analytics.log(byOwner
+          ? AnalyticsEvents.challengeGroupDeletedByOwner
+          : AnalyticsEvents.challengeGroupDeletedByAdmin));
+      _events?.emit(ChallengeGroupDeleted(groupId));
       _syncProgress(const []);
       _message('Deleted $name', ChallengeGroupMessageKind.info);
       _safeEmit(state.copyWith(leftEffectId: nextEffectId()));

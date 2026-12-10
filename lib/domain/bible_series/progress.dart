@@ -32,12 +32,21 @@ int initialDayIndex(List<SeriesContentSnippet> days, DateTime now) {
   return index < 0 ? 0 : index;
 }
 
-/// Percentage (0-100) of series days that have started by [now].
+/// Percentage (0-100) for [done] of [total] series days, rounded up exactly
+/// the way the backend stores `series_progress` (wpa-be-firebase
+/// updateProgress.js: `Math.ceil(100 * (done / total))`, same operation
+/// order, so the floating-point result matches too). Targets use it so that a
+/// member who is caught up sees the same number for their progress and the
+/// target (2 of 27 days: 8% and 8%, not 8% and 7%).
+int seriesPercent(int done, int total) =>
+    total <= 0 ? 0 : (100 * (done / total)).ceil();
+
+/// Percentage (0-100) of series days that have started by [now], rounded like
+/// [seriesPercent].
 double expectedProgress(BibleSeries series, DateTime now) {
   final days = series.seriesContentSnippet;
-  if (days.isEmpty) return 0;
   final started = days.where((d) => !d.date.isAfter(now)).length;
-  return started / days.length * 100;
+  return seriesPercent(started, days.length).toDouble();
 }
 
 AvailableContentType _applyCompletion(

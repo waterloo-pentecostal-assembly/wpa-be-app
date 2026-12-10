@@ -142,7 +142,8 @@ class _ChallengeGroupsSection extends StatelessWidget {
             const SectionHeader(eyebrow: 'Your groups', title: 'My groups'),
             _myGroups(state),
             const SizedBox(height: AppSpacing.xxl),
-            const _FindGroupSection(),
+            const SectionHeader(eyebrow: 'Discover', title: 'Public groups'),
+            const _FindGroupLink(),
           ],
         );
       },
@@ -439,201 +440,50 @@ class InviteCard extends StatelessWidget {
   }
 }
 
-/// "Find a group": search public groups by name or description and join.
-class _FindGroupSection extends StatelessWidget {
-  const _FindGroupSection();
+/// "Find a group": opens the page of public groups anyone can join.
+class _FindGroupLink extends StatelessWidget {
+  const _FindGroupLink();
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<CommunityCubit>();
-    return BlocBuilder<CommunityCubit, CommunityState>(
-      buildWhen: (a, b) =>
-          a.discoverStatus != b.discoverStatus ||
-          a.publicGroups != b.publicGroups ||
-          a.discoverQuery != b.discoverQuery ||
-          a.joiningIds != b.joiningIds ||
-          a.groups != b.groups,
-      builder: (context, state) {
-        final Widget results;
-        if (state.discoverStatus.isFailure) {
-          results = ErrorState(
-            state.discoverError ?? 'Unable to load groups',
-            centered: false,
-          );
-        } else if (state.discoverStatus.isLoading &&
-            state.publicGroups.isEmpty) {
-          results = const Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        } else if (state.publicGroups.isEmpty) {
-          results = EmptyState(
-            state.discoverQuery.trim().isEmpty
-                ? 'No public groups yet. Create one and make it public.'
-                : 'No public groups match your search.',
-            icon: Icons.travel_explore_rounded,
-          );
-        } else {
-          results = AdaptiveWrapGrid(
-            minItemWidth: _cardMinWidth,
-            maxColumns: 2,
-            children: [
-              for (final group in state.publicGroups)
-                PublicGroupCard(
-                  group: group,
-                  status: state.statusOf(group),
-                  canDelete: state.isAdmin,
-                ),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Semantics(
+      button: true,
+      label: 'Find a group. Browse and join public groups.',
+      excludeSemantics: true,
+      onTap: context.navigator.openFindGroups,
+      child: AppCard(
+        key: const Key('find-group-link'),
+        onTap: context.navigator.openFindGroups,
+        child: Row(
           children: [
-            const SectionHeader(
-              eyebrow: 'Discover',
-              title: 'Find a group',
-              padding: EdgeInsets.only(top: AppSpacing.sm, bottom: 4),
+            IconTile(
+              icon: Icons.travel_explore_rounded,
+              size: 44,
+              color: context.colors.sage,
+              background: context.colors.sagePale,
             ),
-            Text(
-              'Public groups anyone can join.',
-              style: context.textStyles.muted,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              key: const Key('find-group-search'),
-              onChanged: cubit.discoverQueryChanged,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                hintText: 'Search by name or description',
-                prefixIcon: Icon(Icons.search_rounded),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            results,
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// A public group in "Find a group": name, description, member count and
-/// Join (or Joined / Full). Admins can delete it.
-class PublicGroupCard extends StatelessWidget {
-  const PublicGroupCard({
-    super.key,
-    required this.group,
-    required this.status,
-    this.canDelete = false,
-  });
-
-  final ChallengeGroup group;
-  final PublicGroupStatus status;
-  final bool canDelete;
-
-  Future<void> _delete(BuildContext context) async {
-    final cubit = context.read<CommunityCubit>();
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Delete group',
-      message: 'Delete ${group.name} for all of its members? This cannot be '
-          'undone.',
-      destructive: true,
-    );
-    if (confirmed) await cubit.deletePublicGroup(group);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<CommunityCubit>();
-    final count = group.members.length;
-    final Widget action = switch (status) {
-      PublicGroupStatus.joined => TextButton(
-          onPressed: () => context.navigator.openChallengeGroup(group.id),
-          child: const Text('Open'),
-        ),
-      PublicGroupStatus.full =>
-        const FilledButton(onPressed: null, child: Text('Full')),
-      PublicGroupStatus.joining => const FilledButton(
-          onPressed: null,
-          child: SizedBox.square(
-            dimension: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      PublicGroupStatus.joinable => FilledButton.icon(
-          onPressed: () => cubit.joinPublicGroup(group),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Join'),
-        ),
-    };
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.name,
-                      style: context.text.titleLarge,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (group.description.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        group.description,
-                        style: context.text.bodySmall,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (canDelete)
-                IconButton(
-                  tooltip: 'Delete group',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _delete(context),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  color: context.colors.error,
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const Divider(),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              FacePile(
-                people: [
-                  for (final m in group.members) (m.thumbnailUrl, m.fullName),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Find a group', style: context.text.titleLarge),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    'Browse and join public groups anyone can join.',
+                    style: context.text.bodySmall,
+                  ),
                 ],
-                size: AppSizes.avatarSmall,
-                max: 3,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  count == 1 ? '1 member' : '$count members',
-                  style: context.text.labelSmall,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              action,
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 20,
+              color: context.colors.sage,
+            ),
+          ],
+        ),
       ),
     );
   }

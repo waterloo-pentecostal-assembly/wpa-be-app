@@ -3,12 +3,15 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wpa_app/application/appearance/appearance_cubit.dart';
 import 'package:wpa_app/application/bible/scripture_cubit.dart';
 import 'package:wpa_app/application/common/app_events.dart';
 import 'package:wpa_app/application/completions/content_detail_cubit.dart';
+import 'package:wpa_app/domain/appearance/entities.dart';
 import 'package:wpa_app/domain/bible/entities.dart';
 import 'package:wpa_app/domain/bible_series/entities.dart';
-import 'package:wpa_app/presentation/design_system/theme.dart';
+import 'package:wpa_app/presentation/design_system/components.dart';
+import 'package:wpa_app/infrastructure/appearance/appearance_settings_store.dart';
 import 'package:wpa_app/presentation/features/bible_series/content_detail_page.dart';
 
 import '../helpers/fakes.dart';
@@ -33,6 +36,7 @@ void main() {
   late FakeBibleSeriesRepository series;
   late FakeBiblePassageRepository passages;
   late FakeBibleReaderRepository reader;
+  late InMemoryAppearanceSettings appearance;
 
   setUp(() {
     series = FakeBibleSeriesRepository()
@@ -63,6 +67,7 @@ void main() {
         verses: {'JHN.3.16': 'For God loved the world so much'},
       );
     reader = FakeBibleReaderRepository();
+    appearance = InMemoryAppearanceSettings();
   });
 
   Future<void> pump(WidgetTester tester) async {
@@ -73,6 +78,7 @@ void main() {
       theme: buildAppTheme(),
       home: MultiBlocProvider(
         providers: [
+          BlocProvider(create: (_) => AppearanceCubit(appearance)),
           BlocProvider(
             create: (_) => ContentDetailCubit(
               bibleSeriesId: _seriesId,
@@ -361,6 +367,82 @@ void main() {
     await choose('Series version');
     expect(find.textContaining('For God so loved'), findsOneWidget);
     expect(find.byIcon(Icons.sticky_note_2_outlined), findsOneWidget);
+  });
+
+  group('text size and spacing (Aa)', () {
+    /// The verse text style of the paragraph containing [text].
+    TextStyle verseStyle(WidgetTester tester, String text) {
+      final rich = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .firstWhere((r) => r.text.toPlainText().contains(text));
+      final span = (rich.text as TextSpan).children!.first as TextSpan;
+      return span.style!;
+    }
+
+    Future<void> openSettings(WidgetTester tester) async {
+      await tester.tap(find.text('Aa'));
+      await settle(tester);
+    }
+
+    testWidgets('the reader uses the saved size and spacing', (tester) async {
+      appearance
+        ..readingTextScale = 1.3
+        ..readingLineSpacing = ReadingLineSpacing.relaxed;
+      await pump(tester);
+
+      final style = verseStyle(tester, 'sent not his Son');
+      expect(style.fontSize, closeTo(19 * 1.3, 0.001));
+      expect(style.height, ReadingLineSpacing.relaxed.height);
+    });
+
+    testWidgets('A+ / A- and line spacing change the passage and are saved',
+        (tester) async {
+      await pump(tester);
+      expect(verseStyle(tester, 'sent not his Son').fontSize, 19);
+
+      await openSettings(tester);
+      expect(find.text('Default'), findsNWidgets(2)); // size + spacing
+      expect(find.text('Reset'), findsNothing);
+
+      await tester.tap(find.byTooltip('Larger text'));
+      await tester.tap(find.byTooltip('Larger text'));
+      await settle(tester);
+      expect(find.text('130%'), findsOneWidget);
+      expect(appearance.readingTextScale, 1.3);
+      expect(verseStyle(tester, 'sent not his Son').fontSize,
+          closeTo(19 * 1.3, 0.001));
+      expect(verseStyle(tester, 'whosoever believeth').fontSize,
+          closeTo(19 * 1.3, 0.001)); // the sample
+
+      await tester.tap(find.text('Compact'));
+      await settle(tester);
+      expect(appearance.readingLineSpacing, ReadingLineSpacing.compact);
+      expect(verseStyle(tester, 'sent not his Son').height,
+          ReadingLineSpacing.compact.height);
+
+      await tester.tap(find.byTooltip('Smaller text'));
+      await settle(tester);
+      expect(find.text('115%'), findsOneWidget);
+
+      await tester.tap(find.text('Reset'));
+      await settle(tester);
+      expect(appearance.readingTextScale, 1.0);
+      expect(appearance.readingLineSpacing, ReadingLineSpacing.standard);
+      expect(find.text('Reset'), findsNothing);
+    });
+
+    testWidgets('the size buttons stop at the smallest and largest',
+        (tester) async {
+      appearance.readingTextScale = 1.75;
+      await pump(tester);
+      await openSettings(tester);
+
+      final larger = tester.widget<CircleIconButton>(
+        find.widgetWithIcon(CircleIconButton, Icons.text_increase_rounded),
+      );
+      expect(larger.onPressed, isNull);
+      expect(find.text('175%'), findsOneWidget);
+    });
   });
 }
 

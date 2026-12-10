@@ -120,6 +120,10 @@ class ChallengeGroupPage extends StatelessWidget {
         AppSpacing.xxxl,
       ),
       children: [
+        if (state.isModerating) ...[
+          const _ModeratorNote(),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         LayoutBuilder(
           builder: (context, constraints) {
             if (TwoColumn.isWide(constraints.maxWidth)) {
@@ -189,15 +193,20 @@ class _GroupMenu extends StatelessWidget {
   Future<void> _delete(BuildContext context) async {
     final cubit = context.read<ChallengeGroupCubit>();
     final group = state.group!;
-    final others = group.members.length - 1;
+    final others = group.members.length - (state.isMember ? 1 : 0);
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete group',
-      message: others == 0
-          ? 'Delete ${group.name}? This cannot be undone.'
-          : 'Delete ${group.name} for everyone? $others other '
-              '${others == 1 ? 'member' : 'members'} will lose access, and '
-              'pending invites are cancelled. This cannot be undone.',
+      message: state.isModerating
+          ? 'Delete ${group.name} for all of its members? '
+              '${others == 1 ? '1 member' : '$others members'} will lose '
+              'access, and pending invites are cancelled. This cannot be '
+              'undone.'
+          : others == 0
+              ? 'Delete ${group.name}? This cannot be undone.'
+              : 'Delete ${group.name} for everyone? $others other '
+                  '${others == 1 ? 'member' : 'members'} will lose access, and '
+                  'pending invites are cancelled. This cannot be undone.',
       cancelLabel: 'Cancel',
       confirmLabel: 'Delete',
       destructive: true,
@@ -270,7 +279,8 @@ class _GroupMenu extends StatelessWidget {
             'Invite people',
           ),
         _item(_GroupAction.copyCode, Icons.copy_rounded, 'Copy group code'),
-        _item(_GroupAction.leave, Icons.logout_rounded, 'Leave group'),
+        if (state.canLeave)
+          _item(_GroupAction.leave, Icons.logout_rounded, 'Leave group'),
         if (state.canDelete)
           _item(
             _GroupAction.delete,
@@ -279,6 +289,40 @@ class _GroupMenu extends StatelessWidget {
             color: context.colors.error,
           ),
       ],
+    );
+  }
+}
+
+/// Shown to an admin viewing a public group they aren't in.
+class _ModeratorNote extends StatelessWidget {
+  const _ModeratorNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('moderator-note'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: context.colors.amberPale,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.admin_panel_settings_outlined,
+            size: 20,
+            color: context.colors.amberDeep,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              "You're viewing this public group as an admin. You can delete "
+              'it from the ⋯ menu.',
+              style: context.text.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

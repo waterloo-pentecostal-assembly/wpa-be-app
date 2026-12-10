@@ -11,6 +11,9 @@ abstract interface class CommunityPost {
   bool get isMine;
   bool get isApproved;
 
+  /// Turned down by an admin (`is_rejected`); only its author still sees it.
+  bool get isRejected;
+
   /// Answered (prayer request) / archived (testimony).
   bool get isClosed;
 

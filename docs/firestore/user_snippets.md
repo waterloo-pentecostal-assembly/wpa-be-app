@@ -6,14 +6,14 @@ Lists show who wrote each item (a name and an avatar) without reading `users/{ui
 "user_snippet": {
   "first_name": "Ada",
   "last_name": "Lovelace",
-  "thumbnail": "gs://<bucket>/users/<uid>/profile_photo/thumb_image.jpg"
+  "thumbnail": "gs://<bucket>/users/<uid>/profile_photo/thumbs/image_200x200.jpg"
 }
 ```
 
 | Field | Value |
 |---|---|
 | `first_name`, `last_name` *(string)* | Copied from `users/{uid}` |
-| `thumbnail` *(string or null)* | `users/{uid}.thumbnail`: the `gs://` location of the avatar thumbnail. Readers turn it into a download URL (`FirebaseStorageService.tryGetDownloadUrl`, cached per location). `null` when the user has no photo |
+| `thumbnail` *(string or null)* | `users/{uid}.thumbnail`: the `gs://` location of the avatar thumbnail. Readers turn it into a download URL (`FirebaseStorageService.tryGetDownloadUrl`, cached per location). `null` when the user has no photo. The full-size photo (`users/{uid}.profile_photo`) isn't copied: the photo viewer derives it from this path (`profilePhotoLocationForThumbnail`) |
 
 Nothing else goes in the map, and the security rules check it: for every create, the three values must equal the writer's own profile (`isMySnippet` in `firestore.rules`). App code builds the map with `userSnippetDocument(user)` / `snippetDocument(snippet)` and reads it with `parseUserSnippet` (`lib/infrastructure/common/user_snippet.dart`). The domain type is `UserSnippet` (`lib/domain/user_profile/entities.dart`).
 

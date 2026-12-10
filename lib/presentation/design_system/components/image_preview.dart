@@ -4,17 +4,45 @@ import 'package:photo_view/photo_view.dart';
 
 import 'app_button.dart';
 
+/// Looks up a larger version of the image at [url] (e.g. the full-size
+/// profile photo for an avatar thumbnail): `null` when there is none.
+typedef FullSizeImageResolver = Future<String?> Function(String url);
+
+/// Provides the [FullSizeImageResolver] used by [PreviewableImage]s with
+/// `findFullSize`. The app installs one above its router; without one,
+/// previews show the image they were given.
+class FullSizeImageScope extends InheritedWidget {
+  const FullSizeImageScope({
+    super.key,
+    required this.resolve,
+    required super.child,
+  });
+
+  final FullSizeImageResolver resolve;
+
+  static FullSizeImageResolver? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FullSizeImageScope>()?.resolve;
+
+  @override
+  bool updateShouldNotify(FullSizeImageScope oldWidget) =>
+      resolve != oldWidget.resolve;
+}
+
 /// Opens [url] full screen over everything (including the bottom bar):
 /// pinch or double-tap to zoom, close with the button or back.
 ///
 /// [placeholderUrl] is shown while [url] loads, e.g. an already cached
 /// thumbnail while the full-size photo downloads. [title] (e.g. the person's
 /// name) is shown next to the close button.
+///
+/// With [fullSizeUrl], [url] is shown while it resolves and is replaced by
+/// the larger image if it resolves to one.
 Future<void> showImagePreview(
   BuildContext context, {
   required String url,
   String? placeholderUrl,
   String? title,
+  Future<String?>? fullSizeUrl,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -29,6 +57,7 @@ Future<void> showImagePreview(
       url: url,
       placeholderUrl: placeholderUrl,
       title: title,
+      fullSizeUrl: fullSizeUrl,
     ),
   );
 }
@@ -41,19 +70,24 @@ class ImagePreview extends StatelessWidget {
     required this.url,
     this.placeholderUrl,
     this.title,
+    this.fullSizeUrl,
   });
 
   final String url;
   final String? placeholderUrl;
   final String? title;
 
+  /// A larger image shown instead of [url] once it resolves (see
+  /// [showImagePreview]).
+  final Future<String?>? fullSizeUrl;
+
   void _close(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).pop();
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = placeholderUrl;
     final title = this.title;
+    final fullSize = fullSizeUrl;
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -62,34 +96,23 @@ class ImagePreview extends StatelessWidget {
             child: Semantics(
               image: true,
               label: title == null ? 'Photo' : 'Photo of $title',
-              child: PhotoView(
-                backgroundDecoration:
-                    const BoxDecoration(color: Colors.transparent),
-                imageProvider: CachedNetworkImageProvider(url),
-                minScale: PhotoViewComputedScale.contained,
-                maxScale: PhotoViewComputedScale.covered * 3,
-                initialScale: PhotoViewComputedScale.contained,
-                loadingBuilder: (_, __) => placeholder == null ||
-                        placeholder.isEmpty ||
-                        placeholder == url
-                    ? const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      )
-                    : Center(
-                        child: CachedNetworkImage(
-                          imageUrl: placeholder,
-                          fit: BoxFit.contain,
-                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                        ),
-                      ),
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: Colors.white70,
-                    size: 48,
-                  ),
-                ),
-              ),
+              child: fullSize == null
+                  ? _ZoomablePhoto(url: url, placeholderUrl: placeholderUrl)
+                  : FutureBuilder<String?>(
+                      future: fullSize,
+                      builder: (context, snapshot) {
+                        final larger = snapshot.data;
+                        // Still looking, failed or none: keep showing [url].
+                        if (larger == null || larger.isEmpty) {
+                          return _ZoomablePhoto(
+                            url: url,
+                            placeholderUrl: placeholderUrl,
+                          );
+                        }
+                        // The image shown so far stays up while it loads.
+                        return _ZoomablePhoto(url: larger, placeholderUrl: url);
+                      },
+                    ),
             ),
           ),
           SafeArea(
@@ -129,6 +152,57 @@ class ImagePreview extends StatelessWidget {
   }
 }
 
+/// Pinch / double-tap zoomable [url], showing [placeholderUrl] (or a
+/// spinner) while it loads.
+class _ZoomablePhoto extends StatelessWidget {
+  const _ZoomablePhoto({required this.url, this.placeholderUrl});
+
+  final String url;
+  final String? placeholderUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = placeholderUrl;
+    return PhotoView(
+      // A new image starts at the default zoom.
+      key: ValueKey(url),
+      backgroundDecoration: const BoxDecoration(color: Colors.transparent),
+      imageProvider: CachedNetworkImageProvider(url),
+      minScale: PhotoViewComputedScale.contained,
+      maxScale: PhotoViewComputedScale.covered * 3,
+      initialScale: PhotoViewComputedScale.contained,
+      loadingBuilder: (_, __) =>
+          placeholder == null || placeholder.isEmpty || placeholder == url
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                )
+              : Center(
+                  child: CachedNetworkImage(
+                    imageUrl: placeholder,
+                    fit: BoxFit.contain,
+                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+      errorBuilder: (_, __, ___) => const Center(
+        child: Icon(
+          Icons.broken_image_outlined,
+          color: Colors.white70,
+          size: 48,
+        ),
+      ),
+    );
+  }
+}
+
+/// [resolve]s [url], treating any failure as "no larger image".
+Future<String?> _lookUp(FullSizeImageResolver resolve, String url) async {
+  try {
+    return await resolve(url);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Makes [child] open [url] in [showImagePreview] when tapped.
 ///
 /// Wrap any image that should be viewable full screen. Does nothing (returns
@@ -144,6 +218,7 @@ class PreviewableImage extends StatelessWidget {
     this.title,
     this.semanticLabel,
     this.enabled = true,
+    this.findFullSize = false,
   });
 
   /// Image shown in the preview.
@@ -161,15 +236,21 @@ class PreviewableImage extends StatelessWidget {
   final bool enabled;
   final Widget child;
 
+  /// Whether to look up a larger version of [url] with the
+  /// [FullSizeImageScope]'s resolver when opened, and show it once found.
+  final bool findFullSize;
+
   @override
   Widget build(BuildContext context) {
     final url = this.url;
     if (!enabled || url == null || url.isEmpty) return child;
+    final resolve = findFullSize ? FullSizeImageScope.maybeOf(context) : null;
     void open() => showImagePreview(
           context,
           url: url,
           placeholderUrl: placeholderUrl,
           title: title,
+          fullSizeUrl: resolve == null ? null : _lookUp(resolve, url),
         );
     return Semantics(
       button: true,

@@ -30,6 +30,7 @@ Testimony _toTestimony(PostDocument d) => Testimony(
       hasReported: d.hasReported,
       isMine: d.isMine,
       isApproved: d.isApproved,
+      isRejected: d.isRejected,
       date: d.date,
       isAnonymous: d.isAnonymous,
       userSnippet: d.author,

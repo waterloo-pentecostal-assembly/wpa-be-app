@@ -141,6 +141,10 @@ Other rules and limits:
 - I open a content item and read/watch/listen to its typed body blocks: title, text, scripture, question, image upload, audio, video/YouTube, link, divider.
 - I mark an item complete. If it has questions I answer them first. Partly answered work is saved as a draft.
 - I can read scripture in the Bible version I choose, from the reader or from a saved verse in My Notes & Saved Verses. My choice is remembered for every series and my saved verses; "Series version" goes back to each series' own version.
+- I can make the reader's text larger or smaller and change its line spacing (**Aa** in the reader toolbar), with a sample verse showing the result. The passage behind the sheet changes as I tap. My choice applies to every Bible passage on this device and is remembered.
+  - Sizes: 85%, Default (serif 19), 115%, 130%, 150%, 175% (`kReadingTextScales`, `domain/appearance/rules.dart`), on top of the device's own text size. A− / A+ stop at the ends. Verse numbers, section headings, the passage reference and note icons scale with the text.
+  - Line spacing: Compact (1.4), Default (1.62), Relaxed (1.9) (`ReadingLineSpacing`). **Reset** (shown when either is changed) goes back to both defaults.
+  - Stored on the device with the theme (`IAppearanceSettings`, shared preferences keys `reading_text_scale`, `reading_line_spacing`), held by the app-scope `AppearanceCubit`. A failed save keeps the choice for the session.
 - I can tap one or more verses and then save them, write a note on them, compare them with another version, or copy them. A note belongs to a saved verse: writing one on unsaved verses saves them, writing one on saved verses adds it to that saved verse, and deleting it leaves the verses saved. A saved verse belongs to the series day (or [featured content](#6-featured-content)) I saved it on: it is highlighted (with a note icon if it has a note) when I come back there, in whichever version I'm reading, and "Open reading" from my profile takes me back there. The same verse on another day starts unsaved.
 - I can open the series' discussion forum (**Discussion**).
 
@@ -148,7 +152,7 @@ Other rules and limits:
 - **Visibility:** non-admins only see series with `is_visible == true`; admins see all (`BibleSeriesRepository.getBibleSeries`). Series are ordered by `start_date` desc. Malformed series documents are skipped.
 - **Has-active:** `hasActiveBibleSeries()` is true when any *visible* series has `is_active == true` (equality query, no composite index). It used to read only the newest visible series' flag, so a newer upcoming series with `is_active: false` hid the running one. `EngageHomeCubit` treats errors as `false`.
 - **Current series card:** `EngageHomeState.currentSeries`. It is the first of the `isActive: true` series and is shown only when `hasActiveSeries` (fix B7: one cubit, one fetch).
-- **Expected progress ("Target")** = % of `series_content_snippet` days whose date is not after now (`expectedProgress` in `domain/bible_series/progress.dart`). `EngageHomeCubit` computes it when the series loads and exposes it as `EngageHomeState.expectedSeriesProgress`.
+- **Expected progress ("Target")** = % of `series_content_snippet` days whose date is not after now (`expectedProgress` in `domain/bible_series/progress.dart`), rounded **up** with the backend's own formula (`seriesPercent`: `ceil(100 × (started / total))`, the same as `series_progress` in updateProgress.js), so a caught-up member sees the same number for progress and target (2 of 27 days: 8% and 8%; it used to show a 7% target). `EngageHomeCubit` computes it when the series loads and exposes it as `EngageHomeState.expectedSeriesProgress`.
 - **User progress** = `achievements/{uid}.series_progress`, a server-computed int streamed by `AchievementsRepository.watchAchievements()` into `EngageHomeState.seriesProgress`.
 - **Initial day tab:** the day whose local date equals today, otherwise index 0 (`initialDayIndex`) → `BibleSeriesDetailState.initialDayIndex`.
 - **Day status** (`dayStatusFor` → `DayStatus`, exposed by `BibleSeriesDetailCubit.dayStatus`):
@@ -231,10 +235,10 @@ Prayer requests are a section of the Community tab (`/community?section=prayer`;
 
 **Business rules**
 - **All:** `prayer_requests where is_approved==true && is_answered==false orderBy date desc`. It is paged with an opaque cursor that `AllPrayerRequestsCubit` holds; the repository is stateless (fix B5). Page size is 15.
-- **Mine:** `user_id==me && is_answered==false orderBy date desc` (includes unapproved). **Answered:** `user_id==me && is_answered==true orderBy date desc`.
+- **Mine:** `user_id==me && is_answered==false orderBy date desc` (includes unapproved and rejected). Own cards show **Pending** while awaiting review and **Not approved** (muted mist pill) once an admin rejects the post (`is_rejected: true`); a rejected post can be deleted but not marked answered. **Answered:** `user_id==me && is_answered==true orderBy date desc`.
 - **New request** (`FirestorePostStore.create`) writes `{request, user_id, date: Timestamp.now(), is_anonymous, is_approved:false, is_answered:false, user_snippet:{first_name,last_name,thumbnail}}`.
   - The body is validated by `PrayerRequestBody` (trimmed, at most `kMaxPrayerRequestBody`; the field stops at it and shows a counter from 400). POST is enabled only when the body is non-empty and valid.
-  - On success the toast **Prayer Request Submitted** shows, and the post appears at the top of *My Open Requests* via `PostCreated`.
+  - On success the toast **Prayer request submitted for review** shows, and the post appears at the top of *My Open Requests* via `PostCreated`.
   - On failure: `Unable to add prayer request.`
 - **Pray:** a transaction appends my uid to `prayed_by`. While in flight the button shows `...`. Then `hasReacted` → **PRAYED!**. Failure → `Unable to complete request.`
 - **Report:** a transaction appends to `reported_by` and sets `is_approved=false`. The post leaves the All list and the toast `Prayer Request has been reported` shows.
@@ -263,7 +267,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 | `prayed_by`, button **PRAY** / **PRAYED!**, "Prayed by N other(s)" | `praised_by`, button **AMEN** / **PRAISED!**, "Praised by N other(s)" |
 | menu **PRAYER ANSWERED** | menu **ARCHIVE** |
 | tabs All / Mine / Answered (`/community?section=prayer`) | tabs All / Mine / Archived (`/community?section=testimonies`) |
-| hint `Prayer Request`, toast `Prayer Request Submitted` | hint `Testimony`, toast `Testimony Submitted` |
+| hint `Prayer Request`, toast `Prayer request submitted for review` | hint `Testimony`, toast `Testimony submitted for review` |
 | report toast `Prayer Request has been reported` | `Testimony has been reported` |
 | events `prayer_request_*` | `testimony_created`, `amen_testimony`, `testimony_reported`, `testimony_deleted`, `testimony_answered` |
 
@@ -348,7 +352,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 ## 8. Profile
 
 - Shows the profile photo (thumbnail URL or placeholder) with an **EDIT** overlay to pick a new photo from the gallery, and the full name.
-- **User photos everywhere** (post and thread authors, comments, devotional and pastor bylines, group members and invitees, invite search, the admin queue, the profile photo) open full screen when tapped: pinch or double-tap to zoom, the person's name at the top, close with ✕ or back. The profile page and admin queue open the full-size `profile_photo`; elsewhere only the `_200x200` thumbnail is copied onto documents (`user_snippet`), so that is what opens. Initials, the placeholder, anonymous posts and the overlapping member faces on group cards aren't tappable.
+- **User photos everywhere** (post and thread authors, comments, devotional and pastor bylines, group members and invitees, invite search, the admin queue, the profile photo) open full screen when tapped: pinch or double-tap to zoom, the person's name at the top, close with ✕ or back. The profile page and admin queue open the full-size `profile_photo` they already have. Elsewhere documents only carry the `_200x200` thumbnail (`user_snippet`), so the viewer opens on the thumbnail and swaps in the full-size photo once it's found: `profilePhotoLocationForThumbnail` (`domain/user_profile/policies.dart`) undoes `profileThumbnailLocation` (`…/profile_photo/thumbs/image_200x200.jpg` → `…/profile_photo/image.jpg`, the file `users/{uid}.profile_photo` points at), and `IUserProfileRepository.fullSizePhotoUrl` resolves its download URL (cached). If it can't be resolved (not a profile thumbnail, deleted, or not readable), the thumbnail stays. Initials, the placeholder, anonymous posts and the overlapping member faces on group cards aren't tappable.
   - The upload goes to `/users/{uid}/profile_photo/image{ext}` with % progress (`ProfileState.uploadPercent`).
   - Then `users/{uid}` is updated with `{thumbnail, profile_photo}` as `gs://` paths, and the user is reloaded into the session (`refreshCurrentUser`).
   - On failure the toast `Error uploading photo` shows.
@@ -384,8 +388,9 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 - **User Verification:** `users where is_verified==false`.
   - ✓ → update `is_verified: true`.
   - ✕ → hard delete of the `users/{uid}` doc. The Auth account remains.
-- **Prayer Request Approval:** `prayer_requests where is_approved==false`.
-  - ✓ → `is_approved: true`. ✕ → hard delete.
+- **Prayer Request Approval:** `prayer_requests where is_approved==false`, minus posts with `is_rejected: true` (filtered in the app, since older documents have no `is_rejected` field).
+  - The author is notified either way (wpa-be-firebase `prayerRequestModerated` / `testimonyModerated`: "Your prayer request was approved" / "…was not approved", to all their devices whatever their notification settings; opens their *Mine* tab). Re-approving a reported post isn't announced again.
+  - ✓ → `is_approved: true`. ✕ → `{is_approved: false, is_rejected: true}`: the post is kept, leaves the queue, and shows as **Not approved** in its author's *Mine* list. Older app versions hard-deleted it.
   - The queue includes reported requests, because reporting sets `is_approved=false`.
 - **Testimony Approval:** the same, for `testimonies`.
 - Each queue has its own cubit, which loads when the route opens, so deep links show data immediately. Pull-to-refresh reloads the queue's own list (fix B6).
@@ -412,8 +417,8 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 | `newTestimonyForApproval` | Admin → `/admin/testimony-approval` | — | — |
 | `newPrayerRequest` | Community → `/community?section=prayer` (All tab) | — | — |
 | `newTestimony` | Community → `/community?section=testimonies` (All tab) | — | — |
-| `challengeGroupInvite` | Community → `/community` | — | — |
-| `challengeGroupNudge` | Community → `/community/groups/{groupId}` (no id → `/community`) | `groupId` | — |
+| `challengeGroupInvite`, `challengeGroupJoinPrompt` | Community → `/community` (an invite's `groupId` is ignored: the invitee isn't a member yet) | — | — |
+| `challengeGroupNudge`, `challengeGroupOwnerAdded`, `challengeGroupSeriesStarted` | Community → `/community/groups/{groupId}` (no id → `/community`; series reminders include one only when the member is in exactly one group) | `groupId` | — |
 | `newForumThread`, `newForumComment`, `forumCommentReply`, `forumCommentLike` | Engage → `/engage/forums/{forumId}/threads/{threadId}?comment={commentId}` (missing ids → `/engage`) | `forumId`, `threadId`, optional `commentId` | `<notificationType>_notification_clicked` |
 | `link` | external `launchUrl(link)` | `link` | — |
 | anything else | ignored | — | — |
@@ -447,7 +452,7 @@ The **Community** tab (branch `/community`) brings together challenge groups, pr
 - **Invite:** any member can invite. People already in the group or invited are shown checked and disabled and are skipped by the write. An invite stores who sent it (`<name> invited you`).
 - **Accept / decline:** only the invitee can. Accepting makes them a member (`You joined <name>`); declining (after confirmation) removes the invite (`Invite declined`). An invite to a deleted group → `This invite is no longer available`.
 - **Join with code:** the code is upper-cased with spaces and dashes removed; malformed codes are rejected without a request. Unknown code → `No group has that code. Check it and try again.`. Joining clears your pending invite to that group; joining a group you are in does nothing. Then the group opens.
-- **Public groups:** listed in **Find a group** on the Community tab (newest first, 30 at most) and joinable by anyone, through the same checks as joining with a code (20 seats; already a member does nothing). Each card shows the name, description, member count and **Join** (**Open** if you're a member, **Full** when no seat is left). Joining opens the group and shows `You joined <name>`. The switch explains that a public group's members' names and photos are visible to everyone.
+- **Public groups:** listed on the **Find a group** page (Community tab → the *Find a group* card under *Public groups*; `/community/find-group`), newest first, 30 at most, loaded each time the page opens, with pull to refresh and Retry on failure. They are joinable by anyone, through the same checks as joining with a code (20 seats; already a member does nothing). Each card shows the name, description, member count and **Join** (**Open** if you're a member, **Full** when no seat is left). Joining opens the group and shows `You joined <name>`. The switch explains that a public group's members' names and photos are visible to everyone.
 - **Search** (people and groups work the same way, see `docs/firestore/challenge_groups.md` → Search tokens): each query word of 2+ letters must start a word of the group's name or description, any case, any order; e.g. `read lat` finds "Late-night readers". Results are sorted by name. Private groups never appear. The tokens are written by the backend, so a new or renamed public group shows up in search once the backend has processed it (browse shows it immediately).
 - **Roles:** **owners** and **members**. The creator is the first owner; a group can have several. Owners show an `Owner` badge. Everyone can invite, nudge and leave; only owners can:
   - **edit** the name, description and visibility (`Only group owners can do this` otherwise) → `Group updated`;
@@ -456,18 +461,18 @@ The **Community** tab (branch `/community`) brings together challenge groups, pr
   - **remove a member** who isn't an owner (after confirming) → `<first name> was removed`. Owners can't remove each other (`Owners can't be removed`). A removed member's group screen shows `You are not a member of this group` and the group leaves their list.
 - **Owners leaving:** an owner with co-owners just leaves. **The last owner, with others still in the group, must choose the next owner** from the other members (`Choose the next owner` sheet) — that member becomes an owner in the same write. Leaving without one fails with `Choose who will own the group before you leave`. The last member leaving still deletes the group.
 - Groups created before owners existed are owned by their creator.
-- **Moderation:** admins see a delete button on public groups in Find a group (with confirmation, `Group deleted`). Deleting removes the group for all its members.
+- **Moderation:** admins can open any public group from Find a group (**View**), even when they aren't in it. The group page then shows `You're viewing this public group as an admin…` and its ⋯ menu offers only **Copy group code** and **Delete group** (no leave, invite, edit or nudge). Deleting (after confirming) removes the group for all its members, logs `challenge_group_deleted_by_admin`, and the group leaves Find a group (`ChallengeGroupDeleted` event). Private groups stay closed to admins who aren't members. Only owners delete otherwise; there is no delete on the cards.
 - **Leave:** after confirmation. The last member leaving **deletes the group** and its pending invites. The screen closes with `You left <name>`.
-- **Progress:** each member's `achievements/{uid}.series_progress` (server-computed, 0–100) is streamed live. The **target** is the active series' started days (`SeriesTarget`: days whose date is not after now, as in the home card's target). **Pace** (`paceFor`): completed days are recovered from the percentage (`completedDaysFor`, inverse of the server's `ceil(100 × days / total)`); a member is **behind** when they have missed a day before today (`daysBehind = started − completed − 1`, today's reading doesn't count against them), otherwise **on track**. Members are ordered by progress (unknown last), then name. Unreadable progress shows `Progress unavailable`. **When no series is active, no progress is shown at all** (no bars or percentages; members are listed by name) and members' achievements are not read; the screen says so. If the active series can't be loaded, progress shows without a target or pace (`ActiveSeries.unknown`).
+- **Progress:** each member's `achievements/{uid}.series_progress` (server-computed, 0–100) is streamed live. The **target** is the active series' started days (`SeriesTarget`: days whose date is not after now, rounded up like `series_progress`, as in the home card's target). **Pace** (`paceFor`): completed days are recovered from the percentage (`completedDaysFor`, inverse of the server's `ceil(100 × days / total)`); a member is **behind** when they have missed a day before today (`daysBehind = started − completed − 1`, today's reading doesn't count against them), otherwise **on track**. Members are ordered by progress (unknown last), then name. Unreadable progress shows `Progress unavailable`. **When no series is active, no progress is shown at all** (no bars or percentages; members are listed by name) and members' achievements are not read; the screen says so. If the active series can't be loaded, progress shows without a target or pace (`ActiveSeries.unknown`).
 - **Nudge:** any member can nudge any other member, once per visit of the group screen (the button turns into a check). It calls the callable Cloud Function `nudgeChallengeGroupMember({groupId, memberId})`. `resource-exhausted` → `You nudged them recently. Try again later.`; other failures → `Unable to send nudge`. Success → `Nudge sent to <first name>`.
 - **People search** (over `users`): by the `search_tokens` a backend trigger keeps on each `users/{uid}` document from the first and last name (the app never writes them). Each query word of 2+ letters must start a word of the name, any case, any order (`jones mar` finds "Mary Ann Smith-Jones"). Only verified users other than yourself are returned, at most 20, sorted by name. Users without tokens (before the backfill) can't be found; they can still join with the code.
 - Analytics: `challenge_group_created` (`is_public`), `challenge_group_edited` (`is_public`), `challenge_group_member_removed`, `challenge_group_owner_added`, `challenge_group_joined_public`, `challenge_group_deleted_by_admin`, `challenge_group_joined_with_code`, `challenge_group_invite_accepted`, `challenge_group_invite_declined`, `challenge_group_invites_sent` (`count`), `challenge_group_member_nudged`, `challenge_group_left`, `challenge_group_deleted_by_owner`, logged by the cubits after a successful repository call.
 
 **Implemented by**
 - Domain: `domain/challenge_groups/` (`ChallengeGroup`, `GroupMember`, `GroupInvite`, `DirectoryUser`; `IChallengeGroupsRepository`, `IUserDirectoryRepository` (people search); `rules.dart`; `policies.dart`: `validateGroupName`, `normalizeGroupCode`, `isValidGroupCode`, `generateGroupCode`, `SeriesTarget`, `completedDaysFor`, `daysBehind`, `paceFor`; `ChallengeGroupException`). `IAchievementsRepository.watchUserAchievements(uid)`.
-- Application: `CommunityCubit`, `ChallengeGroupCubit` (`GroupMemberRow`), `InviteMembersCubit` (`application/challenge_groups/`).
+- Application: `CommunityCubit`, `FindGroupsCubit` (public groups: search, join, admin delete), `ChallengeGroupCubit` (`GroupMemberRow`), `InviteMembersCubit` (`application/challenge_groups/`).
 - Infrastructure: `ChallengeGroupsRepository` (Firestore transactions + the nudge callable through an injected `CallableFunction`), `UserDirectoryRepository` (people search over `users`), `challenge_group_documents.dart`.
-- Presentation: `features/community/` (`CommunityPage`, `ChallengeGroupPage`, `InviteMembersPage`, `group_forms.dart`, `group_widgets.dart`).
+- Presentation: `features/community/` (`CommunityPage`, `FindGroupsPage`, `ChallengeGroupPage`, `InviteMembersPage`, `group_forms.dart`, `group_widgets.dart`).
 
 ---
 
