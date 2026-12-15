@@ -31,6 +31,19 @@ enum ContentDetailEffect {
   actionError,
 }
 
+/// What leaving a content did (see [ContentDetailCubit.requestExit]).
+enum ContentExit {
+  /// Not left: an image is uploading
+  /// ([ContentDetailEffect.uploadInProgress]).
+  blocked,
+
+  /// Left with nothing to keep (no responses, or already complete).
+  left,
+
+  /// Left, and the responses are being saved as a draft.
+  savingDraft,
+}
+
 class ContentDetailState extends Equatable {
   const ContentDetailState({
     this.status = LoadStatus.initial,
@@ -47,6 +60,7 @@ class ContentDetailState extends Equatable {
     this.actionError,
     this.effect,
     this.effectId = 0,
+    this.isSavingDraft = false,
   });
 
   final LoadStatus status;
@@ -80,7 +94,17 @@ class ContentDetailState extends Equatable {
   final ContentDetailEffect? effect;
   final int effectId;
 
+  /// "Save and finish later" is saving.
+  final bool isSavingDraft;
+
   bool get isUploading => uploads.isNotEmpty;
+
+  /// Whether "Save and finish later" applies: a content with questions, not
+  /// complete, with something entered.
+  bool get canSaveForLater =>
+      content?.isResponsePossible == true &&
+      isComplete == false &&
+      !isResponseEmpty(responses);
 
   ContentDetailState copyWith({
     LoadStatus? status,
@@ -97,6 +121,7 @@ class ContentDetailState extends Equatable {
     String? actionError,
     ContentDetailEffect? effect,
     int? effectId,
+    bool? isSavingDraft,
   }) {
     return ContentDetailState(
       status: status ?? this.status,
@@ -113,6 +138,7 @@ class ContentDetailState extends Equatable {
       actionError: actionError ?? this.actionError,
       effect: effect ?? this.effect,
       effectId: effectId ?? this.effectId,
+      isSavingDraft: isSavingDraft ?? this.isSavingDraft,
     );
   }
 
@@ -132,6 +158,7 @@ class ContentDetailState extends Equatable {
         actionError,
         effect,
         effectId,
+        isSavingDraft,
       ];
 }
 
@@ -213,6 +240,7 @@ class ContentDetailCubit extends Cubit<ContentDetailState> {
         next = await _withLoadedResponses(next, completion.id);
       }
       _safeEmit(next);
+      if (completion != null && completion.isDraft) _markDraftSaved(next);
       if (content.body.any((b) => b is AudioBody)) unawaited(_loadSeries());
     } catch (e, stackTrace) {
       _safeEmit(state.copyWith(
@@ -367,8 +395,25 @@ class ContentDetailCubit extends Cubit<ContentDetailState> {
     }
   }
 
-  Future<void> _saveDraft() async {
-    if (state.isComplete != false) return;
+  /// The draft as last saved (or loaded), to skip saving it unchanged.
+  String? _savedDraftId;
+  Responses? _savedDraftResponses;
+
+  void _markDraftSaved(ContentDetailState s) {
+    _savedDraftId = s.completionId;
+    _savedDraftResponses = s.responses;
+  }
+
+  /// Whether the responses differ from the saved draft (or there is none).
+  bool get _hasUnsavedDraft =>
+      state.completionId.isEmpty ||
+      state.completionId != _savedDraftId ||
+      state.responses != _savedDraftResponses;
+
+  /// Saves the responses as a draft; whether it was saved.
+  Future<bool> _saveDraft() async {
+    if (state.isComplete != false) return false;
+    final saving = state.responses;
     try {
       var id = state.completionId;
       if (id.isEmpty) {
@@ -378,16 +423,21 @@ class ContentDetailCubit extends Cubit<ContentDetailState> {
       }
       final responseId = await _completions.putResponses(
         completionId: id,
-        responses: state.responses,
+        responses: saving,
       );
       _safeEmit(state.copyWith(
         isComplete: false,
         completionId: id,
         responses: state.responses.withId(responseId),
       ));
+      // What was written; anything typed meanwhile is still unsaved.
+      _savedDraftId = id;
+      _savedDraftResponses = saving.withId(responseId);
       _notifyChanged();
+      return true;
     } catch (e, stackTrace) {
       _fail(e, stackTrace);
+      return false;
     }
   }
 
@@ -404,23 +454,42 @@ class ContentDetailCubit extends Cubit<ContentDetailState> {
     }
   }
 
-  /// Back navigation requested. Returns `false` (and shows a dialog) while an
-  /// image upload is in progress; otherwise saves a draft (or removes an
-  /// empty completion) and returns `true`.
-  bool requestExit() {
+  /// Leaving the screen (back button, swipe or system back). Blocked (with
+  /// a dialog) while an image uploads; otherwise saves the responses as a
+  /// draft, or removes an emptied draft, without waiting.
+  ContentExit requestExit() {
+    if (state.isUploading) {
+      _effect(ContentDetailEffect.uploadInProgress);
+      return ContentExit.blocked;
+    }
+    final content = state.content;
+    if (content != null && content.isResponsePossible) {
+      if (state.canSaveForLater) {
+        if (!_hasUnsavedDraft) return ContentExit.left;
+        unawaited(_saveDraft());
+        return ContentExit.savingDraft;
+      }
+      if (isResponseEmpty(state.responses) && state.completionId.isNotEmpty) {
+        unawaited(_markIncomplete(state.completionId));
+      }
+    }
+    return ContentExit.left;
+  }
+
+  /// "Save and finish later": saves the responses as a draft and waits for
+  /// it. Whether it was saved (the screen then closes); on failure the error
+  /// toast shows and the screen stays.
+  Future<bool> saveForLater() async {
+    if (!state.canSaveForLater || state.isSavingDraft) return false;
     if (state.isUploading) {
       _effect(ContentDetailEffect.uploadInProgress);
       return false;
     }
-    final content = state.content;
-    if (content != null && content.isResponsePossible) {
-      if (!isResponseEmpty(state.responses)) {
-        unawaited(_saveDraft());
-      } else if (state.completionId.isNotEmpty) {
-        unawaited(_markIncomplete(state.completionId));
-      }
-    }
-    return true;
+    if (!_hasUnsavedDraft) return true;
+    _safeEmit(state.copyWith(isSavingDraft: true));
+    final saved = await _saveDraft();
+    _safeEmit(state.copyWith(isSavingDraft: false));
+    return saved;
   }
 
   /// Uploads a response image for the image-input body at [bodyIndex].

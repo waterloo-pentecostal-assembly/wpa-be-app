@@ -92,6 +92,52 @@ void main() {
       expect(rows[2].canNudge, isTrue);
     });
 
+    test('progress is loading until the series and everyone\'s is in',
+        () async {
+      final cubit = build();
+      unawaited(cubit.load());
+      expect(cubit.state.isProgressLoading, isTrue);
+      await settle();
+      groups.group.add(threeMembers);
+      await settle();
+      expect(cubit.state.activeSeries, ActiveSeries.active);
+      expect(cubit.state.isProgressLoading, isTrue);
+
+      progress('user-1', 40);
+      progress('u2', 60);
+      await settle();
+      expect(cubit.state.isProgressLoading, isTrue);
+
+      // An unreadable member counts as in (shown as unavailable).
+      achievements.userController('u3').addError(kFakeError);
+      await settle();
+      expect(cubit.state.isProgressLoading, isFalse);
+      expect(cubit.state.progressFailedIds, {'u3'});
+      expect(cubit.state.rows.last.progress, isNull); // "Progress unavailable"
+    });
+
+    test('after the first load, a new member updates in place', () async {
+      final cubit = await loaded();
+      for (final id in ['user-1', 'u2', 'u3']) {
+        progress(id, 10);
+      }
+      await settle();
+      expect(cubit.state.isProgressLoading, isFalse);
+
+      groups.group.add(buildGroup(memberIds: ['user-1', 'u2', 'u3', 'u4']));
+      await settle();
+      expect(cubit.state.isProgressLoading, isFalse);
+      expect(cubit.state.rows.last.member.userId, 'u4');
+      expect(cubit.state.rows.last.progress, isNull);
+    });
+
+    test('without an active series, progress is not loading', () async {
+      series.hasActive = false;
+      final cubit = await loaded();
+      expect(cubit.state.activeSeries, ActiveSeries.none);
+      expect(cubit.state.isProgressLoading, isFalse);
+    });
+
     test('marks members who missed days as behind', () async {
       final cubit = await loaded();
       progress('u2', 20); // 2 of 10 days, 5 started.

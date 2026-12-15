@@ -22,16 +22,30 @@ const Map<NotificationSetting, String> kNotificationSettingFields = {
   NotificationSetting.challengeGroupReminders: 'challenge_group_reminders',
 };
 
+/// Firestore field of [NotificationSettingsEntity.dailyReminderTime]
+/// (`"HH:mm"`; missing or invalid means [ReminderTime.defaultTime]).
+const kDailyReminderTimeField = 'daily_engagement_reminder_time';
+
+/// Firestore field of [NotificationSettingsEntity.timeZone] (IANA name).
+const kTimeZoneField = 'time_zone';
+
 /// Id of the settings document created for a user who has none (sign-up
 /// gives its document a generated id).
 const kDefaultNotificationSettingsId = 'default';
 
 /// Stateless: the settings document id is looked up for each write.
 class NotificationSettingsService implements INotificationSettingsService {
-  NotificationSettingsService(this._firestore, this._session);
+  NotificationSettingsService(
+    this._firestore,
+    this._session, [
+    this._deviceTimeZone,
+  ]);
 
   final FirebaseFirestore _firestore;
   final ISession _session;
+
+  /// Saved with the reminder time; without it only the time is written.
+  final IDeviceTimeZone? _deviceTimeZone;
 
   CollectionReference<Map<String, dynamic>> _settings() => _firestore
       .collection('users')
@@ -88,6 +102,9 @@ class NotificationSettingsService implements INotificationSettingsService {
       challengeGroupReminders:
           flag(NotificationSetting.challengeGroupReminders),
       threadsFollowed: data.stringList('threads_followed'),
+      dailyReminderTime: ReminderTime.tryParse(data[kDailyReminderTimeField]) ??
+          ReminderTime.defaultTime,
+      timeZone: data.nullable<String>(kTimeZoneField),
     );
   }
 
@@ -96,6 +113,26 @@ class NotificationSettingsService implements INotificationSettingsService {
   @override
   Future<void> setSetting(NotificationSetting setting, bool enabled) async =>
       _update({kNotificationSettingFields[setting]!: enabled});
+
+  @override
+  Future<void> setDailyReminderTime(ReminderTime time) async {
+    final timeZone = await _deviceTimeZone?.current();
+    await _update({
+      kDailyReminderTimeField: time.storageValue,
+      if (timeZone != null) kTimeZoneField: timeZone,
+    });
+  }
+
+  /// Reads the document first so an unchanged zone costs no write. Doesn't
+  /// create a missing document: that happens when settings are opened.
+  @override
+  Future<void> syncTimeZone(String timeZone) async {
+    final snapshot = await _settings().limit(1).get();
+    if (snapshot.docs.isEmpty) return;
+    final doc = snapshot.docs.first;
+    if (doc.data()[kTimeZoneField] == timeZone) return;
+    await doc.reference.update({kTimeZoneField: timeZone});
+  }
 
   @override
   Future<void> followThread(String threadId) async => _update({

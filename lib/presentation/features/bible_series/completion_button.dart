@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../application/completions/content_detail_cubit.dart';
 import '../../design_system/components.dart';
+import '../../foundation/feedback/toast.dart';
 
 /// The "when you're ready" section at the end of a content: a sage button to
 /// complete, or a completed card that undoes it. Nothing until the
-/// completion is known.
+/// completion is known. Contents with questions also get "Save and finish
+/// later" while incomplete.
 class CompletionButton extends StatelessWidget {
   const CompletionButton({super.key});
 
@@ -31,21 +33,64 @@ class CompletionButton extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 420),
               child: isComplete
                   ? _Completed(onTap: cubit.undoComplete)
-                  : Semantics(
-                      button: true,
-                      label: 'Mark as complete',
-                      excludeSemantics: true,
-                      child: PrimaryButton(
-                        label: 'Mark as complete',
-                        icon: Icons.check_circle,
-                        onPressed: cubit.complete,
-                      ),
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Mark as complete',
+                          excludeSemantics: true,
+                          child: PrimaryButton(
+                            label: 'Mark as complete',
+                            icon: Icons.check_circle,
+                            onPressed: cubit.complete,
+                          ),
+                        ),
+                        const _SaveForLater(),
+                      ],
                     ),
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// "Save and finish later" on contents with questions: saves a draft and
+/// closes the screen. Disabled until something is entered.
+class _SaveForLater extends StatelessWidget {
+  const _SaveForLater();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasQuestions = context.select(
+        (ContentDetailCubit c) => c.state.content?.isResponsePossible == true);
+    if (!hasQuestions) return const SizedBox.shrink();
+    final canSave =
+        context.select((ContentDetailCubit c) => c.state.canSaveForLater);
+    final saving =
+        context.select((ContentDetailCubit c) => c.state.isSavingDraft);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: PrimaryButton(
+        key: const Key('save-for-later'),
+        label: 'Save and finish later',
+        icon: Icons.bookmark_border_rounded,
+        tone: PrimaryButtonTone.light,
+        busy: saving,
+        onPressed: canSave ? () => _save(context) : null,
+      ),
+    );
+  }
+
+  Future<void> _save(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    if (!await context.read<ContentDetailCubit>().saveForLater()) return;
+    if (!context.mounted) return;
+    AppToast.info(context, 'Saved. You can finish it later.');
+    // The draft is saved already; skip the exit save.
+    navigator.pop();
   }
 }
 

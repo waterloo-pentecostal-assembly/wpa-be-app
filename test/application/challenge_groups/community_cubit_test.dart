@@ -49,6 +49,31 @@ void main() {
       expect(cubit.state.inviteFor(invited)?.invitedByName, 'Jane Doe');
     });
 
+    test('stays loading until both lists are in', () async {
+      final cubit = build();
+      unawaited(cubit.load());
+      await settle();
+
+      repository.myGroups.add([buildGroup()]);
+      await settle();
+      expect(cubit.state.status, LoadStatus.loading);
+
+      repository.myInvites.add([]);
+      await settle();
+      expect(cubit.state.status, LoadStatus.success);
+    });
+
+    test('an invites error does not hold the groups back', () async {
+      final cubit = build();
+      unawaited(cubit.load());
+      await settle();
+      repository.myGroups.add([buildGroup()]);
+      repository.myInvites.addError(kFakeError);
+      await settle();
+      expect(cubit.state.status, LoadStatus.success);
+      expect(cubit.state.groups, hasLength(1));
+    });
+
     test('a groups error fails the screen; an invites error does not',
         () async {
       final cubit = build();

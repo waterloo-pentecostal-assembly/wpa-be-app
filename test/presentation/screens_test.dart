@@ -1078,6 +1078,9 @@ void main() {
           achievements
               .userController('u2')
               .add(const Achievements(seriesProgress: 0));
+          // u3's progress can't be read: shown as unavailable.
+          achievements.userController('u3').addError(Exception('denied'));
+          await tester.pump();
           await tester.pump();
           expect(tester.takeException(), isNull);
           expect(find.text('ABC234'), findsOneWidget);

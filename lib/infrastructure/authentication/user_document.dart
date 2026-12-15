@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/authentication/entities.dart';
+import '../../domain/notification_settings/entities.dart';
 import '../../services/firebase_storage_service.dart';
 import '../common/firestore_data.dart';
 
@@ -50,6 +51,7 @@ Map<String, dynamic> newUserDocument({
 /// Default notification settings written at registration.
 Map<String, dynamic> defaultNotificationSettings() => {
       'daily_engagement_reminder': true,
+      'daily_engagement_reminder_time': ReminderTime.defaultTime.storageValue,
       'testimonies': true,
       'prayers': true,
       'new_prayer_request': true,

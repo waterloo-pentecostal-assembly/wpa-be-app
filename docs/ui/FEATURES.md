@@ -139,7 +139,7 @@ Other rules and limits:
 - I can browse all series (most recent 20).
 - In a series I see one tab per day (month, day number, a dot for today, completion colour), and for each day the list of content items (e.g. `DEVOTIONAL`, `PRAYER`).
 - I open a content item and read/watch/listen to its typed body blocks: title, text, scripture, question, image upload, audio, video/YouTube, link, divider.
-- I mark an item complete. If it has questions I answer them first. Partly answered work is saved as a draft.
+- I mark an item complete. If it has questions I answer them first. Partly answered work is saved as a draft, and I can tap **Save and finish later** to keep my answers and come back.
 - I can read scripture in the Bible version I choose, from the reader or from a saved verse in My Notes & Saved Verses. My choice is remembered for every series and my saved verses; "Series version" goes back to each series' own version.
 - I can make the reader's text larger or smaller and change its line spacing (**Aa** in the reader toolbar), with a sample verse showing the result. The passage behind the sheet changes as I tap. My choice applies to every Bible passage on this device and is remembered.
   - Sizes: 85%, Default (serif 19), 115%, 130%, 150%, 175% (`kReadingTextScales`, `domain/appearance/rules.dart`), on top of the device's own text size. A− / A+ stop at the ends. Verse numbers, section headings, the passage reference and note icons scale with the text.
@@ -179,9 +179,10 @@ Other rules and limits:
     3. write the responses doc `completions/{id}/responses/{id}` = `{user_id, responses}`. As before the refactor, this is written on every completion.
   - Tapping the green check (`undoComplete`) deletes the completion, and the user's responses if any.
 - Editing any answer of a completed item marks it incomplete first (`questionChanged` → `_markIncomplete`).
-- **Leaving content detail** (`requestExit`): the on-screen back arrow and system back (`PopScope`) behave the same.
-  - An image upload is in progress → dialog **Uploading Image in Progress**, and the user stays on the page.
-  - Otherwise, for question content: non-empty responses → save draft. Empty responses with an existing completion → mark incomplete.
+- **Save and finish later** (`saveForLater`, question content that isn't complete, once something is entered): saves the draft, waits for it, shows `Saved. You can finish it later.` and closes. On failure the error toast shows and the page stays.
+- **Leaving content detail** (`requestExit`): the on-screen back arrow, system back and the iOS edge swipe behave the same.
+  - An image upload is in progress → dialog **Uploading Image in Progress**, and the user stays on the page (the swipe is off meanwhile).
+  - Otherwise, for question content: responses changed since the draft was last saved or loaded → save draft and toast `Draft saved`. Unchanged → nothing written. Empty responses with an existing completion → mark incomplete.
 - **Image input:**
   - Pick from the gallery (`ImageData` bytes) → upload with `putData` to Storage `/responses/{uid}/{DateTime.now()}{ext}` with `contentType` `image/*`. Upload progress is shown as a %.
   - The response is stored as `{type:'image', response:'gs://...'}`. One image per image-input body.
@@ -373,14 +374,18 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
   - General: Daily Engagement Reminder, Prayers, New Prayer Requests, Testimonies, New Testimonies
   - Challenge Groups: Nudges, Group Updates, Group Reminders
   - Discussion Forum: New Threads, Replies, Thread Comments, Comment Likes
-- Stored in the first doc of `users/{uid}/notification_settings`. When the user has none (an account made outside the app's sign-up, or a sign-up that stopped after the user document), the first read or write creates `users/{uid}/notification_settings/default` with the sign-up defaults (all twelve flags `true`), in a transaction so it is created once.
-  - Fields: `daily_engagement_reminder, prayers, new_prayer_request, testimonies, new_testimony, new_forum_thread, forum_comment_replies, forum_thread_comments, forum_comment_likes, challenge_group_nudges, challenge_group_updates, challenge_group_reminders, threads_followed[]` (`kNotificationSettingFields`).
+- **Daily reminder time.** While Daily Engagement Reminder is on, **Remind me at** shows the time and opens a picker of half-hour times (`NotificationSettingsCubit.setDailyReminderTime`, optimistic, reverts with `Unable to change the reminder time`). Times are in the device's time zone. Default 10:00 AM, the old fixed time.
+  - **Time zone.** The device's IANA zone (`America/Halifax`, from `flutter_timezone` via `IDeviceTimeZone`) is saved as `time_zone`: with the time when it's saved, and by `TimeZoneRecorder` when a session starts and when the app returns to the foreground, if it changed (`syncTimeZone`: reads the settings doc and writes only a different zone; never creates the doc). So the reminder follows a user who travels. Without a saved zone (older builds) the backend uses America/Toronto.
+  - Stored as `daily_engagement_reminder_time`, `"HH:mm"` 24-hour (`"07:30"`). Missing or invalid reads as 10:00, on the server too, so older builds and older documents get the 10:00 reminder (`ReminderTime`, `kDailyReminderTimeField`).
+  - The backend (wpa-be-firebase `dailyEngagementReminder`) runs every half hour and sends to the users whose chosen time it is in their zone, on days the active series has an engagement on their "today" (worked out in their zone, the way the app picks today's day), **unless they've already done that day's engagement**: a finished (non-draft) completion for any of today's contents. Catching up on an earlier day doesn't count. It sends to the user's devices directly, not through an FCM topic.
+- Stored in the first doc of `users/{uid}/notification_settings`. When the user has none (an account made outside the app's sign-up, or a sign-up that stopped after the user document), the first read or write creates `users/{uid}/notification_settings/default` with the sign-up defaults (all twelve flags `true`, reminder time `10:00`), in a transaction so it is created once.
+  - Fields: `daily_engagement_reminder, prayers, new_prayer_request, testimonies, new_testimony, new_forum_thread, forum_comment_replies, forum_thread_comments, forum_comment_likes, challenge_group_nudges, challenge_group_updates, challenge_group_reminders, threads_followed[]` (`kNotificationSettingFields`), plus `daily_engagement_reminder_time` and `time_zone`.
   - A missing flag reads as off, as on the server. Documents written before the challenge group flags existed show them off until the user turns them on.
   - Writes are single-field `update()`s (no transaction; they queue offline).
   - FCM topic subscription is done by Cloud Functions, not the app.
-- Errors: `Error loading notification settings`, `Unable to subscribe`, `Unable to unsubscribe`. The follow errors are in §5.
+- Errors: `Error loading notification settings`, `Unable to subscribe`, `Unable to unsubscribe`, `Unable to change the reminder time`. The follow errors are in §5.
 - Until settings load, every switch is disabled and off (`isEnabled == false`).
-- **Implemented by**: `domain/notification_settings/*` (`NotificationSetting`, `NotificationSettingsEntity`), `NotificationSettingsCubit`, `NotificationSettingsService`.
+- **Implemented by**: `domain/notification_settings/*` (`NotificationSetting`, `NotificationSettingsEntity`, `ReminderTime`, `IDeviceTimeZone`), `NotificationSettingsCubit`, `TimeZoneRecorder` (started in `App`), `DeviceTimeZone`, `NotificationSettingsService`.
 
 ## 10. Admin (admins only, `LocalUser.isAdmin`)
 

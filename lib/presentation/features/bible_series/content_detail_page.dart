@@ -30,18 +30,6 @@ class ContentDetailPage extends StatelessWidget {
 
   final String contentType;
 
-  void _back(BuildContext context) {
-    // Back first clears a verse selection.
-    final scripture = context.read<ScriptureCubit>();
-    if (scripture.state.selectedVerseIds.isNotEmpty) {
-      scripture.clearSelection();
-      return;
-    }
-    if (context.read<ContentDetailCubit>().requestExit()) {
-      Navigator.of(context).pop();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return MultiBlocListener(
@@ -63,11 +51,7 @@ class ContentDetailPage extends StatelessWidget {
               : AppToast.info(context, state.message!),
         ),
       ],
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _back(context);
-        },
+      child: _ExitScope(
         child: Scaffold(
           bottomNavigationBar: const VerseActionBar(),
           body: SafeArea(
@@ -82,7 +66,7 @@ class ContentDetailPage extends StatelessWidget {
                       title: _displayType(content?.contentType ?? contentType),
                       eyebrow: content == null ? null : _eyebrow(state),
                       small: true,
-                      onBack: () => _back(context),
+                      onBack: () => Navigator.maybePop(context),
                     ),
                     if (state.status.isFailure)
                       Padding(
@@ -154,6 +138,41 @@ class ContentDetailPage extends StatelessWidget {
       case ContentDetailEffect.actionError:
         AppToast.error(context, state.actionError ?? '');
     }
+  }
+}
+
+/// Leaving the screen. Back (header, system, or the iOS edge swipe) closes
+/// it, except that it first clears a verse selection and is blocked while an
+/// image uploads. On the way out the responses are saved as a draft.
+class _ExitScope extends StatelessWidget {
+  const _ExitScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final selecting = context
+        .select((ScriptureCubit c) => c.state.selectedVerseIds.isNotEmpty);
+    final uploading =
+        context.select((ContentDetailCubit c) => c.state.isUploading);
+    return PopScope(
+      // Blocking pops also turns off the iOS swipe, so only when needed.
+      canPop: !selecting && !uploading,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          final exit = context.read<ContentDetailCubit>().requestExit();
+          if (exit == ContentExit.savingDraft) {
+            AppToast.info(context, 'Draft saved');
+          }
+        } else if (selecting) {
+          context.read<ScriptureCubit>().clearSelection();
+        } else {
+          // Shows why (the upload dialog).
+          context.read<ContentDetailCubit>().requestExit();
+        }
+      },
+      child: child,
+    );
   }
 }
 

@@ -58,6 +58,29 @@ class NotificationSettingsCubit extends Cubit<NotificationSettingsState> {
     }
   }
 
+  /// Optimistically sets the daily reminder time, reverting on failure.
+  Future<void> setDailyReminderTime(ReminderTime time) async {
+    final previous = state.settings;
+    if (previous == null || previous.dailyReminderTime == time) return;
+    emit(NotificationSettingsState(
+      status: LoadStatus.success,
+      settings: previous.copyWith(dailyReminderTime: time),
+    ));
+    try {
+      await _service.setDailyReminderTime(time);
+    } catch (e, stackTrace) {
+      reportError(e, stackTrace);
+      if (!isClosed) {
+        emit(NotificationSettingsState(
+          status: LoadStatus.success,
+          settings: previous,
+          errorMessage: 'Unable to change the reminder time',
+          errorId: state.errorId + 1,
+        ));
+      }
+    }
+  }
+
   /// Optimistically toggles [setting], reverting on failure.
   Future<void> toggle(NotificationSetting setting, bool enabled) async {
     final previous = state.settings;

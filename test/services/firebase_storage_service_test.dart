@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wpa_app/domain/common/error_reporting.dart';
 import 'package:wpa_app/domain/common/exceptions.dart';
 import 'package:wpa_app/services/firebase_storage_service.dart';
 
@@ -58,5 +59,34 @@ void main() {
     expect(await service.tryGetDownloadUrl(null), isNull);
     expect(await service.tryGetDownloadUrl(''), isNull);
     verify(() => storage.refFromURL(any())).called(1);
+  });
+
+  group('tryGetDownloadUrl reporting', () {
+    late List<Object> recorded;
+
+    setUp(() {
+      recorded = [];
+      ErrorHooks.install(record: (e, _) => recorded.add(e));
+    });
+
+    tearDown(ErrorHooks.reset);
+
+    test('a missing file is not reported', () async {
+      when(() => ref.getDownloadURL()).thenThrow(
+          FirebaseException(plugin: 'storage', code: 'object-not-found'));
+      expect(await service.tryGetDownloadUrl('gs://b/gone.jpg'), isNull);
+      expect(recorded, isEmpty);
+    });
+
+    test('other failures are', () async {
+      when(() => ref.getDownloadURL()).thenThrow(
+          FirebaseException(plugin: 'storage', code: 'unauthorized'));
+      expect(await service.tryGetDownloadUrl('gs://b/private.jpg'), isNull);
+      expect(recorded, hasLength(1));
+      expect(
+          recorded.single,
+          isA<StorageException>().having(
+              (e) => e.code, 'code', StorageExceptionCode.unauthorized));
+    });
   });
 }

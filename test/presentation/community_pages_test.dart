@@ -98,8 +98,14 @@ void main() {
 
     testWidgets('empty state, then groups that open on tap', (tester) async {
       await pumpCommunity(tester);
+      // Placeholders until both the groups and the invites are in.
+      expect(find.byKey(const Key('groups-skeleton')), findsOneWidget);
       groups.myGroups.add([]);
       await tester.pump();
+      expect(find.byKey(const Key('groups-skeleton')), findsOneWidget);
+      groups.myInvites.add([]);
+      await tester.pump();
+      expect(find.byKey(const Key('groups-skeleton')), findsNothing);
       expect(find.textContaining("You're not in a challenge group yet"),
           findsOneWidget);
 
@@ -257,11 +263,20 @@ void main() {
 
     testWidgets('shows progress and nudges a member', (tester) async {
       await pumpGroup(tester);
+      // Placeholders until everyone's progress is in.
+      expect(find.byKey(const Key('leaderboard-skeleton')), findsOneWidget);
       achievements.userController('u2').add(
             const Achievements(seriesProgress: 30),
           );
       await tester.pump();
       await tester.pump();
+      expect(find.byKey(const Key('leaderboard-skeleton')), findsOneWidget);
+      achievements.userController('user-1').add(
+            const Achievements(seriesProgress: 10),
+          );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('leaderboard-skeleton')), findsNothing);
 
       expect(find.text('user-1 Member (You)'), findsOneWidget);
       expect(find.textContaining('30% complete'), findsOneWidget);
@@ -374,6 +389,12 @@ void main() {
         (tester) async {
       await pumpGroup(tester);
       groups.group.add(buildGroup(memberIds: ['user-1', 'u2', 'u3']));
+      await tester.pump();
+      for (final id in ['user-1', 'u2', 'u3']) {
+        achievements
+            .userController(id)
+            .add(const Achievements(seriesProgress: 0));
+      }
       await tester.pump();
       await tester.pump();
       expect(find.text('Owner'), findsOneWidget);

@@ -373,7 +373,8 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
     - `actionError`
     - `effect`: `ContentDetailEffect {noResponses, savedAsDraft, uploadInProgress, actionError}`
     - `effectId`
-    - getter `isUploading`
+    - `isSavingDraft`: **Save and finish later** is saving
+    - getters `isUploading`, `canSaveForLater` (question content, not complete, something entered)
   - Fixed (B11): existing responses and image URLs are loaded inside `load()`, not from `build()`.
   - `ScriptureCubit` (route scope) holds the [scripture reader](#scripture-reader) state of the scripture bodies.
   - Audio bodies use the app-scope `AudioPlayerCubit`.
@@ -385,6 +386,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
     - `isComplete == null` → nothing
     - `false` → grey `check_circle` (60, black87@50%, `lightGreenAccent` splash), semantics `Mark as complete`
     - `true` → green `check_circle` (`context.colors.success@80%`), semantics `Mark as incomplete`
+    - below **Mark as complete**, on question content only: **Save and finish later** (light `PrimaryButton`, `bookmark_border_rounded`, key `save-for-later`), disabled until something is entered, spinner while saving
 - **User actions → methods:**
   - grey check → `complete()`:
     - for content with at least one question body (`SeriesContent.isResponsePossible`):
@@ -395,11 +397,12 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - green check → `undoComplete()`
   - typing an answer → `questionChanged(bodyIndex, questionIndex, value)`. A completed item becomes incomplete.
   - image body: pick → `uploadImage(bodyIndex, ImageData)`; ✕ → `deleteImage(bodyIndex)`
-  - back arrow **and** system back both go through `PopScope(canPop: false)`. With verses selected they only clear the selection (`ScriptureCubit.clearSelection`); otherwise → `requestExit()`:
-    - while uploading → effect `uploadInProgress`, and the page stays open
-    - otherwise, for question content: non-empty responses → save a draft; empty responses with an existing completion → mark incomplete
-    - then `Navigator.pop`
-    - Fixed: system back now follows the same rules as the back arrow. It used to always save a draft.
+  - **Save and finish later** → `saveForLater()`: saves the draft and waits for it, then the toast `Saved. You can finish it later.` and pop. If saving fails, the error toast shows and the page stays open.
+  - back arrow (`Navigator.maybePop`), system back and the iOS edge swipe all go through `PopScope`. It only blocks pops (which also turns off the iOS swipe) while verses are selected or an image uploads:
+    - verses selected → back only clears the selection (`ScriptureCubit.clearSelection`)
+    - uploading → `requestExit()` shows effect `uploadInProgress`, and the page stays open
+    - otherwise the page closes and `requestExit()` runs on the way out. For question content: responses changed since the draft was last saved (or loaded) → save a draft without waiting, and the toast `Draft saved`; unchanged → nothing is written; empty responses with an existing completion → mark incomplete.
+    - Changed (Dec 2026): pops used to be always blocked (`canPop: false`), which disabled the iOS swipe; leaving saved the draft every time and said nothing.
 - **Permissions/visibility:** `isOnTime(contentDate, now)` (`domain/completions/policies.dart`): a completion is on time if made on the content's UTC day or earlier.
 - **Validation & messages** (effects → `showMessageDialog`):
   - **No responses found** / `Please fill out responses before completing` / `OK`
@@ -429,7 +432,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
     - a **featured verse**: `AppHeader(eyebrow: 'A moment to pause', title: 'Featured verse', small)`; the passage in the Bible reader (`ScriptureBodyView`: BIBLE READER toolbar with the version pill, the tap hint, the passage with verse numbers, highlights and note icons, copyright); then the note, if any, in a `sagePale` card under the eyebrow `Note` (selectable text)
     - a **pastor's encouragement**: `AppHeader(eyebrow: "Pastor's encouragement", title: <title>, small)`; the pastor's avatar (44) and name, if known; the full message (serif 19, selectable); then the passage in the Bible reader
     - `VerseActionBar` at the bottom while verses are selected (Note, Save/Unsave, Compare, Copy)
-- **User actions:** as in the reader of [Series content detail](#series-content-detail): tap verses to select, version pill → picker, Note / Save / Compare / Copy, tap a note icon to open the note. Back (header or system) first clears a selection, then pops.
+- **User actions:** as in the reader of [Series content detail](#series-content-detail): tap verses to select, version pill → picker, Note / Save / Compare / Copy, tap a note icon to open the note. Back (header, system or the iOS edge swipe) first clears a selection, then pops; the `PopScope` only blocks pops while verses are selected.
 - **Side effects:** reader toasts (`Saved <reference>`, `Note saved`, …). Saves here and on the home card update each other (`SavedVerseChanged` / `SavedVerseDeleted`).
 - **Responsive notes:** the same centred reading column on every width.
 
@@ -612,7 +615,7 @@ All routes below are children of `/community` in branch 1. The tab brings togeth
 - **States → what is shown (Groups):** the **Challenge Groups** section:
   - title, the muted line `Go through the series together. See how your group is doing and nudge anyone who could use encouragement.`, and the buttons `Create group` (`Icons.add`) and `Join with code` (`Icons.vpn_key_outlined`).
   - **Invites** (only when `invites` is non-empty): one `InviteCard` per group: name, `<invitedByName> invited you · N member(s)`, `Decline` and `Accept` (both disabled while that invite is in `pendingInviteIds`).
-  - **My groups:** loading → spinner; failure → `ErrorState(errorMessage)`; empty → `You're not in a challenge group yet. Create one and invite others, or join with a code.`; otherwise a `GroupCard` per group (name, `N member(s)` and `· Public` for public groups, up to 4 overlapping avatars, chevron).
+  - **My groups:** loading → two `GroupCardSkeleton` placeholders (key `groups-skeleton`) until both the groups and the invites have arrived (an invites error counts as arrived), so the Invites section never pushes the groups down; failure → `ErrorState(errorMessage)`; empty → `You're not in a challenge group yet. Create one and invite others, or join with a code.`; otherwise a `GroupCard` per group (name, `N member(s)` and `· Public` for public groups, up to 4 overlapping avatars, chevron).
   - **Public groups:** a tappable card (`find-group-link`): travel_explore icon tile, `Find a group`, `Browse and join public groups anyone can join.`, arrow → `openFindGroups()` ([Find a group](#find-a-group)).
 - **User actions → methods:**
   - `Create group` → [Create group sheet](#create-group--join-with-code-sheets) → `createGroup(name:, description:, isPublic:)`.
@@ -746,12 +749,13 @@ A section of the [Community](#community) tab: reflections written by people in t
 ### Challenge group
 - **Route:** `/community/groups/:groupId` (`ChallengeGroupRoute(groupId:)`) → `ScreenRegistry.challengeGroup(r)` → `ChallengeGroupPage`.
 - **Entry points:** `GroupCard`; Find a group `Open` / `View` (admins, public groups they aren't in: moderator view with an amber note, ⋯ menu limited to Copy group code and Delete group); after creating or joining; notifications `challengeGroupNudge`, `challengeGroupOwnerAdded` and `challengeGroupSeriesStarted`.
-- **State holder:** `ChallengeGroupCubit` (route scope). `ChallengeGroupState{userId, status, group, errorMessage, progress (uid → 0-100), activeSeries: ActiveSeries{loading, active, none, unknown}, target: SeriesTarget?, nudgingIds, nudgedIds, updatingIds, isLeaving, message, messageKind, messageId, leftEffectId}`; derived `isOwner`, `needsSuccessor`, `successorCandidates`, `rows: List<GroupMemberRow{member, isMe, progress?, pace?, daysBehind, canNudge, isNudging, wasNudged, isOwner, canRemove, canMakeOwner, isUpdating}>` (progress desc, unknown last, then name), `showsProgress` (`active` or `unknown`; not while loading or when no series is active) and `canInvite` (open seats, not leaving).
+- **State holder:** `ChallengeGroupCubit` (route scope). `ChallengeGroupState{userId, status, group, errorMessage, progress (uid → 0-100), progressFailedIds, progressSettled, activeSeries: ActiveSeries{loading, active, none, unknown}, target: SeriesTarget?, nudgingIds, nudgedIds, updatingIds, isLeaving, message, messageKind, messageId, leftEffectId}`; derived `isOwner`, `needsSuccessor`, `successorCandidates`, `rows: List<GroupMemberRow{member, isMe, progress?, pace?, daysBehind, canNudge, isNudging, wasNudged, isOwner, canRemove, canMakeOwner, isUpdating}>` (progress desc, unknown last, then name), `showsProgress` (`active` or `unknown`; not while loading or when no series is active) and `canInvite` (open seats, not leaving).
 - **States → what is shown:** `AppHeader(group name, trailing: ⋮ menu)`:
-  - loading → spinner; failure → `ErrorState`: `This group no longer exists`, `You are not a member of this group`, or the load error.
+  - loading → a skeleton of the screen (key `group-skeleton`: hero placeholders and three member rows); failure → `ErrorState`: `This group no longer exists`, `You are not a member of this group`, or the load error.
   - **About:** the description (if any), then `Public: anyone can find and join this group` (`Icons.public`) or `Private: join by invite or group code` (`Icons.lock_outline`).
   - **Code card:** `Group code`, the code (selectable, spaced), `Share it so others can join.`, copy button (`Group code copied` toast).
-  - **Series:** the active series title and `Today's target: X% (day N of M)`; without an active series (`ActiveSeries.none`): `No Bible series is running right now. Progress shows here once the next series starts.`; nothing while loading or if the series couldn't be loaded.
+  - **Series:** the active series title and `Today's target: X% (day N of M)`; without an active series (`ActiveSeries.none`): `No Bible series is running right now. Progress shows here once the next series starts.`; while the series loads, placeholders for the title, the target line and the `Target` stat; `Better together.` if the series couldn't be loaded.
+  - **First load** (`isProgressLoading`, Dec 2026): until the series and every member's progress have arrived (a member whose progress can't be read counts as arrived), the leaderboard shows one placeholder row per member (key `leaderboard-skeleton`) and the nudge note is hidden, so the ranking appears once instead of reshuffling. After that (`progressSettled`) changes such as a member joining update the list in place.
   - **Members (n/20)** with `Invite` (when `canInvite`), then a `MemberProgressTile` per row: avatar, name (`(You)` for me), a progress bar (amber when behind, blue otherwise) with a target marker, and `X% complete · On track` / `X% complete · N day(s) behind` (`Progress unavailable` when the member's progress can't be read). The progress bar and status line are only shown when `showsProgress`; otherwise the tile shows just the avatar and name. Owners have an `Owner` badge after their name. Every other member has a nudge button (`Icons.waving_hand_outlined`, tooltip `Nudge <first name>`); spinner while sending; a green check once nudged.
   - **Invited** (pending invites): avatar, name, `Invited by <name>`.
 - **User actions → methods:**
@@ -850,7 +854,8 @@ A section of the [Community](#community) tab: reflections written by people in t
 - **State holder(s):** `NotificationSettingsCubit`. `NotificationSettingsState` has `status`, `settings` (`NotificationSettingsEntity?`), `errorMessage`, `errorId`, and getters `isEnabled` (`settings != null`) and `valueOf(NotificationSetting)`.
 - **States → what is shown:** `AppHeader` `Notification Settings`, then a `ListView` (max 720) with these sections and rows (title / subtitle):
   - `GENERAL`:
-    - `Daily Engagement Reminder` (no subtitle)
+    - `Daily Engagement Reminder` / `Skipped on days you've already engaged`
+    - `Remind me at` / the reminder time (`7:30 AM`, or `07:30` on a 24-hour device), only while the reminder is on. Shown as part of the daily reminder switch: inside the same cell (no divider), as an indented sage-tinted pill with a clock icon, the time in sage and a chevron. Tapping it opens the **Reminder time** sheet
     - `Prayers` / `Notify me when someone prays for my request`
     - `New Prayer Requests` / `Notify me when someone adds a new prayer request`
     - `Testimonies` / `Notify me when someone reacts to my testimony`
@@ -866,10 +871,12 @@ A section of the [Community](#community) tab: reflections written by people in t
     - `Comment Likes` / `Notify me when someone likes my comment`
 
   Each row is a `SwitchRow`: title `bodyMedium`, subtitle `labelSmall` grey, and `Switch.adaptive` (Cupertino on iOS; selected track `wpaBlue@60%`). Switches are off and disabled until settings load. There is no spinner.
-- **User actions → methods:** each switch → `toggle(NotificationSetting, value)`. The setting enum values in row order: `dailyEngagementReminder`, `prayers`, `newPrayerRequest`, `testimonies`, `newTestimony`, `challengeGroupNudges`, `challengeGroupUpdates`, `challengeGroupReminders`, `newForumThread`, `forumCommentReplies`, `forumThreadComments`, `forumCommentLikes`.
+- **Reminder time sheet** (`showReminderTimeSheet`, `features/profile/reminder_time_sheet.dart`): title `Reminder time`, the note `We'll remind you at this time on days with an engagement, unless you've already done that day's.`, a wheel of the 48 half-hour times (midnight to 11:30 PM) with the current one highlighted, and a `Save` button. Save returns the time; dismissing returns nothing and changes nothing.
+- **User actions → methods:** each switch → `toggle(NotificationSetting, value)`. Save in the reminder time sheet → `setDailyReminderTime(ReminderTime)` (optimistic; picking the current time writes nothing; the device's time zone is saved with it). The setting enum values in row order: `dailyEngagementReminder`, `prayers`, `newPrayerRequest`, `testimonies`, `newTestimony`, `challengeGroupNudges`, `challengeGroupUpdates`, `challengeGroupReminders`, `newForumThread`, `forumCommentReplies`, `forumThreadComments`, `forumCommentLikes`.
 - **Validation & messages:** error toasts:
   - `Error loading notification settings` (load failure; switches stay disabled)
   - `Unable to subscribe` / `Unable to unsubscribe` (toggle failure; the optimistic value is reverted)
+  - `Unable to change the reminder time` (the previous time is restored)
 - **Navigation out:** back.
 - **Side effects:** topic subscriptions and the settings document (see FEATURES.md → Notification settings).
 - **Responsive notes:** the detail pane for Profile. From 760 px of content width, General on the left and Challenge Groups above Discussion Forum on the right.

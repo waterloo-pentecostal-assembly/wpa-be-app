@@ -259,6 +259,7 @@ void main() {
           .get();
       expect(settings.docs.single.data(), {
         'daily_engagement_reminder': true,
+        'daily_engagement_reminder_time': '10:00',
         'testimonies': true,
         'prayers': true,
         'new_prayer_request': true,

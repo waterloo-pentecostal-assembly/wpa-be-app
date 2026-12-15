@@ -158,9 +158,11 @@ class _ChallengeGroupsSection extends StatelessWidget {
       );
     }
     if (state.status.isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.xl),
-        child: Center(child: CircularProgressIndicator()),
+      return const AdaptiveWrapGrid(
+        key: Key('groups-skeleton'),
+        minItemWidth: _cardMinWidth,
+        maxColumns: 2,
+        children: [GroupCardSkeleton(), GroupCardSkeleton()],
       );
     }
     if (state.groups.isEmpty) {
@@ -347,6 +349,61 @@ class GroupCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Placeholder shaped like a [GroupCard], while the groups load.
+class GroupCardSkeleton extends StatelessWidget {
+  const GroupCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.white.withValues(alpha: 0.14);
+    return AppCard(
+      color: context.colors.sageDark,
+      borderColor: context.colors.sageDark,
+      radius: AppRadii.xl,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: SkeletonPulse(
+        child: Row(
+          children: [
+            SkeletonBox(
+              width: 44,
+              height: 44,
+              radius: AppRadii.md,
+              color: color,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 90, height: 10, color: color),
+                  const SizedBox(height: AppSpacing.sm),
+                  SkeletonBox(width: 160, height: 20, color: color),
+                  const SizedBox(height: AppSpacing.sm),
+                  SkeletonBox(width: 110, height: 12, color: color),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: SkeletonBox(
+                            height: 26,
+                            circle: true,
+                            color: color,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

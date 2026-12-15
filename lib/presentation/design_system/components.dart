@@ -13,6 +13,7 @@ export 'components/input_counter.dart';
 export 'components/layout.dart';
 export 'components/overlay_form_card.dart';
 export 'components/rows.dart';
+export 'components/skeleton.dart';
 export 'components/states.dart';
 export 'components/tabs.dart';
 export 'theme.dart';

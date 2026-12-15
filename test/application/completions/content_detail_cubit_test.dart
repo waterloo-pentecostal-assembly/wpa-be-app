@@ -341,7 +341,7 @@ void main() {
       await pumpEventQueue();
       expect(cubit.state.isUploading, isTrue);
 
-      expect(cubit.requestExit(), isFalse);
+      expect(cubit.requestExit(), ContentExit.blocked);
       expect(cubit.state.effect, ContentDetailEffect.uploadInProgress);
       expect(completions.calls, isNot(contains('markAsComplete')));
 
@@ -354,7 +354,7 @@ void main() {
       final cubit = await loaded();
       await answer(cubit, all: false);
 
-      expect(cubit.requestExit(), isTrue);
+      expect(cubit.requestExit(), ContentExit.savingDraft);
       await pumpEventQueue();
 
       final stored = completions.completions[_contentId]!;
@@ -372,7 +372,7 @@ void main() {
       });
       final cubit = await loaded();
 
-      expect(cubit.requestExit(), isTrue);
+      expect(cubit.requestExit(), ContentExit.left);
       await pumpEventQueue();
       expect(completions.calls, isEmpty);
       expect(completions.completions[_contentId]!.isDraft, isFalse);
@@ -388,7 +388,7 @@ void main() {
       final cubit = await loaded();
       cubit.questionChanged(1, 0, '');
 
-      expect(cubit.requestExit(), isTrue);
+      expect(cubit.requestExit(), ContentExit.left);
       await pumpEventQueue();
       expect(completions.incompleted.single.completionId, 'draft-1');
       expect(completions.completions, isEmpty);
@@ -397,10 +397,103 @@ void main() {
 
     test('with nothing entered writes nothing', () async {
       final cubit = await loaded();
-      expect(cubit.requestExit(), isTrue);
+      expect(cubit.requestExit(), ContentExit.left);
       await pumpEventQueue();
       expect(completions.calls, isEmpty);
       await cubit.close();
+    });
+
+    test('of an unchanged draft writes nothing', () async {
+      completions.completions[_contentId] =
+          buildCompletion(_contentId, id: 'draft-1', isDraft: true);
+      completions.responses['draft-1'] = Responses(id: 'r', responses: {
+        '1': {'0': _text('A1')},
+      });
+      final cubit = await loaded();
+
+      expect(cubit.requestExit(), ContentExit.left);
+      await pumpEventQueue();
+      expect(completions.calls, isEmpty);
+      await cubit.close();
+    });
+
+    test('of a changed draft saves it again', () async {
+      completions.completions[_contentId] =
+          buildCompletion(_contentId, id: 'draft-1', isDraft: true);
+      completions.responses['draft-1'] = Responses(id: 'r', responses: {
+        '1': {'0': _text('A1')},
+      });
+      final cubit = await loaded();
+      cubit.questionChanged(1, 0, 'A1 edited');
+
+      expect(cubit.requestExit(), ContentExit.savingDraft);
+      await pumpEventQueue();
+      expect(completions.responses['draft-1']?.at(1, 0)?.response, 'A1 edited');
+      await cubit.close();
+    });
+  });
+
+  group('saveForLater', () {
+    test('saves a draft, waits for it and reports success', () async {
+      final cubit = await loaded();
+      await answer(cubit, all: false);
+      expect(cubit.state.canSaveForLater, isTrue);
+
+      final saving = cubit.saveForLater();
+      expect(cubit.state.isSavingDraft, isTrue);
+      expect(await saving, isTrue);
+
+      expect(cubit.state.isSavingDraft, isFalse);
+      final stored = completions.completions[_contentId]!;
+      expect(stored.isDraft, isTrue);
+      expect(completions.responses[stored.id]?.at(1, 0)?.response, 'Answer 1');
+      expect(changes, hasLength(1));
+      await cubit.close();
+    });
+
+    test('leaving afterwards does not save again', () async {
+      final cubit = await loaded();
+      await answer(cubit, all: false);
+      await cubit.saveForLater();
+      completions.calls.clear();
+
+      expect(cubit.requestExit(), ContentExit.left);
+      await pumpEventQueue();
+      expect(completions.calls, isEmpty);
+      await cubit.close();
+    });
+
+    test('a failed save reports failure with an error', () async {
+      final cubit = await loaded();
+      await answer(cubit, all: false);
+      completions.failOn('markAsComplete');
+
+      expect(await cubit.saveForLater(), isFalse);
+      expect(cubit.state.isSavingDraft, isFalse);
+      expect(cubit.state.effect, ContentDetailEffect.actionError);
+      await cubit.close();
+    });
+
+    test('does not apply with nothing entered, when complete or read-only',
+        () async {
+      final empty = await loaded();
+      expect(empty.state.canSaveForLater, isFalse);
+      expect(await empty.saveForLater(), isFalse);
+      await empty.close();
+
+      completions.completions[_contentId] =
+          buildCompletion(_contentId, id: 'comp-1');
+      completions.responses['comp-1'] = Responses(id: 'r', responses: {
+        '1': {'0': _text('A1'), '1': _text('A2')},
+      });
+      final complete = await loaded();
+      expect(complete.state.canSaveForLater, isFalse);
+      await complete.close();
+
+      final readOnly = await loaded(contentId: 'read-only');
+      expect(readOnly.state.canSaveForLater, isFalse);
+      await readOnly.close();
+      expect(completions.calls, isEmpty);
     });
   });
 

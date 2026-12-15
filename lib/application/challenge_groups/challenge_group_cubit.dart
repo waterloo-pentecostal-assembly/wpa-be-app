@@ -110,6 +110,8 @@ class ChallengeGroupState extends Equatable {
     this.group,
     this.errorMessage,
     this.progress = const {},
+    this.progressFailedIds = const {},
+    this.progressSettled = false,
     this.activeSeries = ActiveSeries.loading,
     this.target,
     this.nudgingIds = const {},
@@ -135,6 +137,14 @@ class ChallengeGroupState extends Equatable {
   /// Known series progress (0-100) by member id.
   final Map<String, int> progress;
 
+  /// Members whose progress couldn't be read (shown as unavailable rather
+  /// than loading).
+  final Set<String> progressFailedIds;
+
+  /// The first full load of the series and progress is done. Later changes
+  /// (someone joining) update the ranking in place.
+  final bool progressSettled;
+
   final ActiveSeries activeSeries;
 
   /// The active series' target; `null` unless [activeSeries] is `active`.
@@ -157,6 +167,21 @@ class ChallengeGroupState extends Equatable {
 
   /// Whether members' progress is shown: not while no series is active.
   bool get showsProgress => activeSeries.showsProgress;
+
+  /// Whether the first load of the series and everyone's progress is still
+  /// on its way. The screen shows placeholders meanwhile, so the hero and the
+  /// ranking don't change under the user as each piece arrives.
+  bool get isProgressLoading => !progressSettled && isWaitingForProgress;
+
+  /// Whether the series or a member's progress hasn't arrived yet.
+  bool get isWaitingForProgress {
+    if (activeSeries == ActiveSeries.loading) return true;
+    final group = this.group;
+    if (group == null || !showsProgress) return false;
+    return group.members.any((m) =>
+        !progress.containsKey(m.userId) &&
+        !progressFailedIds.contains(m.userId));
+  }
 
   /// Members ordered by progress (unknown last), then name.
   List<GroupMemberRow> get rows {
@@ -249,6 +274,8 @@ class ChallengeGroupState extends Equatable {
     ChallengeGroup? group,
     String? errorMessage,
     Map<String, int>? progress,
+    Set<String>? progressFailedIds,
+    bool? progressSettled,
     ActiveSeries? activeSeries,
     SeriesTarget? target,
     Set<String>? nudgingIds,
@@ -268,6 +295,8 @@ class ChallengeGroupState extends Equatable {
       group: group ?? this.group,
       errorMessage: errorMessage ?? this.errorMessage,
       progress: progress ?? this.progress,
+      progressFailedIds: progressFailedIds ?? this.progressFailedIds,
+      progressSettled: progressSettled ?? this.progressSettled,
       activeSeries: activeSeries ?? this.activeSeries,
       target: target ?? this.target,
       nudgingIds: nudgingIds ?? this.nudgingIds,
@@ -290,6 +319,8 @@ class ChallengeGroupState extends Equatable {
         group,
         errorMessage,
         progress,
+        progressFailedIds,
+        progressSettled,
         activeSeries,
         target,
         nudgingIds,
@@ -341,7 +372,11 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
   bool _left = false;
 
   void _safeEmit(ChallengeGroupState s) {
-    if (!isClosed) emit(s);
+    if (isClosed) return;
+    if (!s.progressSettled && s.group != null && !s.isWaitingForProgress) {
+      s = s.copyWith(progressSettled: true);
+    }
+    emit(s);
   }
 
   void _message(String text, ChallengeGroupMessageKind kind) => _safeEmit(state
@@ -405,21 +440,32 @@ class ChallengeGroupCubit extends Cubit<ChallengeGroupState> {
     }
     final progress = {...state.progress}
       ..removeWhere((id, _) => !ids.contains(id));
-    if (progress.length != state.progress.length) {
-      _safeEmit(state.copyWith(progress: progress));
+    final failedIds = state.progressFailedIds.where(ids.contains).toSet();
+    if (progress.length != state.progress.length ||
+        failedIds.length != state.progressFailedIds.length) {
+      _safeEmit(
+          state.copyWith(progress: progress, progressFailedIds: failedIds));
     }
     for (final id in ids) {
       if (_progressSubs.containsKey(id)) continue;
+      void failed(Object e, StackTrace stackTrace) {
+        // Progress stays unknown (e.g. not readable).
+        reportError(e, stackTrace);
+        _safeEmit(state.copyWith(
+          progressFailedIds: {...state.progressFailedIds, id},
+        ));
+      }
+
       try {
         _progressSubs[id] = _achievements.watchUserAchievements(id).listen(
               (a) => _safeEmit(state.copyWith(
                 progress: {...state.progress, id: a.seriesProgress},
+                progressFailedIds: {...state.progressFailedIds}..remove(id),
               )),
-              // Progress stays unknown (e.g. not readable).
-              onError: reportError,
+              onError: failed,
             );
       } catch (e, stackTrace) {
-        reportError(e, stackTrace);
+        failed(e, stackTrace);
       }
     }
   }

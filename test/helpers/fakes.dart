@@ -350,6 +350,7 @@ Comment buildComment(
 NotificationSettingsEntity buildNotificationSettings({
   bool enabled = true,
   List<String> threadsFollowed = const [],
+  ReminderTime dailyReminderTime = ReminderTime.defaultTime,
 }) =>
     NotificationSettingsEntity(
       id: 'settings-1',
@@ -366,6 +367,7 @@ NotificationSettingsEntity buildNotificationSettings({
       challengeGroupUpdates: enabled,
       challengeGroupReminders: enabled,
       threadsFollowed: threadsFollowed,
+      dailyReminderTime: dailyReminderTime,
     );
 
 // ---------------------------------------------------------------------------
@@ -1341,6 +1343,19 @@ class FakeForumRepository with FakeCalls implements IForumRepository {
   }
 }
 
+/// Device time zone the test controls ([zone]; null = unknown).
+class FakeDeviceTimeZone with FakeCalls implements IDeviceTimeZone {
+  FakeDeviceTimeZone([this.zone = 'America/Toronto']);
+
+  String? zone;
+
+  @override
+  Future<String?> current() async {
+    record('current');
+    return zone;
+  }
+}
+
 class FakeNotificationSettingsService
     with FakeCalls
     implements INotificationSettingsService {
@@ -1363,6 +1378,22 @@ class FakeNotificationSettingsService
     setCalls.add((setting: setting, enabled: enabled));
     record('setSetting');
     settings = settings.withSetting(setting, enabled);
+  }
+
+  @override
+  Future<void> setDailyReminderTime(ReminderTime time) async {
+    record('setDailyReminderTime');
+    settings = settings.copyWith(dailyReminderTime: time);
+  }
+
+  /// Zones passed to [syncTimeZone], in order.
+  final List<String> syncedTimeZones = [];
+
+  @override
+  Future<void> syncTimeZone(String timeZone) async {
+    record('syncTimeZone');
+    syncedTimeZones.add(timeZone);
+    settings = settings.copyWith(timeZone: timeZone);
   }
 
   @override

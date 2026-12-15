@@ -56,11 +56,18 @@ class FirebaseStorageService {
 
   /// Best-effort lookup for decorative images (avatars, thumbnails): `null`
   /// when there is no location or it cannot be resolved (e.g. the file was
-  /// deleted), so one missing image never fails a whole list.
+  /// deleted), so one missing image never fails a whole list. A missing file
+  /// is expected (a deleted photo, a thumbnail not generated yet) and isn't
+  /// reported; other failures are.
   Future<String?> tryGetDownloadUrl(String? gsUrl) async {
     if (gsUrl == null || gsUrl.isEmpty) return null;
     try {
       return await getDownloadUrl(gsUrl);
+    } on StorageException catch (e, stackTrace) {
+      if (e.code != StorageExceptionCode.objectNotFound) {
+        reportError(e, stackTrace);
+      }
+      return null;
     } catch (e, stackTrace) {
       reportError(e, stackTrace);
       return null;

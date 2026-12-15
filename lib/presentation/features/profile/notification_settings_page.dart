@@ -5,6 +5,7 @@ import '../../../application/notification_settings/notification_settings_cubit.d
 import '../../../domain/notification_settings/entities.dart';
 import '../../design_system/components.dart';
 import '../../foundation/feedback/toast.dart';
+import 'reminder_time_sheet.dart';
 
 typedef _SettingCopy = (NotificationSetting, String, String?);
 
@@ -12,7 +13,7 @@ const _general = <_SettingCopy>[
   (
     NotificationSetting.dailyEngagementReminder,
     'Daily Engagement Reminder',
-    null
+    "Skipped on days you've already engaged"
   ),
   (
     NotificationSetting.prayers,
@@ -112,12 +113,30 @@ class NotificationSettingsPage extends StatelessWidget {
                             RowGroup(
                               children: [
                                 for (final copy in rows)
-                                  SwitchRow(
-                                    title: copy.$2,
-                                    subtitle: copy.$3,
-                                    value: state.valueOf(copy.$1),
-                                    enabled: state.isEnabled,
-                                    onChanged: (v) => cubit.toggle(copy.$1, v),
+                                  // The reminder time belongs to its switch:
+                                  // same cell, no hairline between them.
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      SwitchRow(
+                                        title: copy.$2,
+                                        subtitle: copy.$3,
+                                        value: state.valueOf(copy.$1),
+                                        enabled: state.isEnabled,
+                                        onChanged: (v) =>
+                                            cubit.toggle(copy.$1, v),
+                                      ),
+                                      if (copy.$1 ==
+                                              NotificationSetting
+                                                  .dailyEngagementReminder &&
+                                          state.valueOf(copy.$1))
+                                        _ReminderTimeRow(
+                                          time:
+                                              state.settings!.dailyReminderTime,
+                                          onChanged: cubit.setDailyReminderTime,
+                                        ),
+                                    ],
                                   ),
                               ],
                             ),
@@ -144,6 +163,63 @@ class NotificationSettingsPage extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Remind me at 10:00 AM" inside the daily reminder switch's cell: an
+/// indented tinted pill, so it reads as an option of that switch rather
+/// than a setting of its own. Opens the time picker.
+class _ReminderTimeRow extends StatelessWidget {
+  const _ReminderTimeRow({required this.time, required this.onChanged});
+
+  final ReminderTime time;
+  final ValueChanged<ReminderTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadii.sm);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Material(
+        color: context.colors.sagePale,
+        borderRadius: radius,
+        child: InkWell(
+          key: const Key('reminder-time-row'),
+          borderRadius: radius,
+          onTap: () async {
+            final picked = await showReminderTimeSheet(context, initial: time);
+            if (picked != null) onChanged(picked);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 18,
+                  color: context.colors.sage,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text('Remind me at', style: context.text.bodyMedium),
+                ),
+                Text(
+                  formatReminderTime(context, time),
+                  style: context.text.titleSmall
+                      ?.copyWith(color: context.colors.sage),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: context.colors.inkFaint,
+                ),
+              ],
+            ),
           ),
         ),
       ),

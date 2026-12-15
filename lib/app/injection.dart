@@ -50,6 +50,7 @@ import '../infrastructure/feature_flags/feature_flags_repository.dart';
 import '../infrastructure/featured_content/featured_content_repository.dart';
 import '../infrastructure/forum/forum_repository.dart';
 import '../infrastructure/links/links_repository.dart';
+import '../infrastructure/notification_settings/device_time_zone.dart';
 import '../infrastructure/notification_settings/notification_settings_service.dart';
 import '../infrastructure/prayer_requests/prayer_requests_repository.dart';
 import '../infrastructure/session/app_session.dart';
@@ -163,8 +164,9 @@ void configureDependencies(
         () => DevotionalsRepository(getIt(), getIt()))
     ..registerLazySingleton<ITestimoniesRepository>(
         () => TestimoniesRepository(getIt(), getIt(), getIt()))
+    ..registerLazySingleton<IDeviceTimeZone>(() => const DeviceTimeZone())
     ..registerLazySingleton<INotificationSettingsService>(
-        () => NotificationSettingsService(getIt(), getIt()))
+        () => NotificationSettingsService(getIt(), getIt(), getIt()))
     ..registerLazySingleton<IUserProfileRepository>(
         () => UserProfileRepository(getIt(), getIt(), getIt(), getIt()))
     ..registerLazySingleton<IAdminService>(

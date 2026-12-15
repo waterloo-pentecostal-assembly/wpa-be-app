@@ -70,7 +70,7 @@ class ChallengeGroupPage extends StatelessWidget {
     }
     final group = state.group;
     if (state.status.isLoading || group == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const _GroupSkeleton();
     }
     final hero = _GroupHero(state: state, group: group);
     final code = _CodeCard(code: group.code);
@@ -92,7 +92,9 @@ class ChallengeGroupPage extends StatelessWidget {
               : null,
         ),
         _Leaderboard(state: state),
-        if (state.showsProgress && state.rows.any((r) => r.canNudge)) ...[
+        if (state.showsProgress &&
+            !state.isProgressLoading &&
+            state.rows.any((r) => r.canNudge)) ...[
           const SizedBox(height: AppSpacing.md),
           const _NudgeNote(),
         ],
@@ -346,7 +348,9 @@ class _GroupHero extends StatelessWidget {
         children: [
           const GroupBadge(),
           const SizedBox(height: AppSpacing.md),
-          if (target != null) ...[
+          if (state.activeSeries == ActiveSeries.loading)
+            const _HeroSeriesSkeleton()
+          else if (target != null) ...[
             Eyebrow('This series', color: context.colors.onHeroSoft),
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -430,6 +434,7 @@ class _GroupHero extends StatelessWidget {
                       : '${target.expectedProgress.toInt()}%',
                   label: 'Target',
                   divider: true,
+                  loading: state.activeSeries == ActiveSeries.loading,
                 ),
               ],
             ),
@@ -440,12 +445,42 @@ class _GroupHero extends StatelessWidget {
   }
 }
 
+/// Placeholder for the series title and today's target in the hero.
+class _HeroSeriesSkeleton extends StatelessWidget {
+  const _HeroSeriesSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.white.withValues(alpha: 0.16);
+    return SkeletonPulse(
+      child: Column(
+        children: [
+          SkeletonBox(width: 90, height: 10, color: color),
+          const SizedBox(height: AppSpacing.sm),
+          SkeletonBox(
+              width: 210, height: 28, radius: AppRadii.sm, color: color),
+          const SizedBox(height: AppSpacing.sm),
+          SkeletonBox(width: 230, height: 14, color: color),
+        ],
+      ),
+    );
+  }
+}
+
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.divider = false});
+  const _Stat({
+    required this.value,
+    required this.label,
+    this.divider = false,
+    this.loading = false,
+  });
 
   final String value;
   final String label;
   final bool divider;
+
+  /// Shows a placeholder instead of [value].
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -460,13 +495,25 @@ class _Stat extends StatelessWidget {
             : null,
         child: Column(
           children: [
-            Text(
-              value,
-              style: context.textStyles.stat.copyWith(
-                color: Colors.white,
-                fontSize: 22,
+            if (loading)
+              SkeletonPulse(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: SkeletonBox(
+                    width: 40,
+                    height: 20,
+                    color: Colors.white.withValues(alpha: 0.16),
+                  ),
+                ),
+              )
+            else
+              Text(
+                value,
+                style: context.textStyles.stat.copyWith(
+                  color: Colors.white,
+                  fontSize: 22,
+                ),
               ),
-            ),
             const SizedBox(height: 2),
             Eyebrow(
               label,
@@ -528,6 +575,11 @@ class _Leaderboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Placeholders until everyone's progress is in, so the ranking appears
+    // once instead of reshuffling as each member's arrives.
+    if (state.isProgressLoading) {
+      return _LeaderboardSkeleton(count: state.group?.members.length ?? 3);
+    }
     final rows = state.rows;
     return AppCard(
       padding: EdgeInsets.zero,
@@ -545,6 +597,91 @@ class _Leaderboard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// [count] placeholder member rows, shaped like [MemberProgressTile].
+class _LeaderboardSkeleton extends StatelessWidget {
+  const _LeaderboardSkeleton({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      key: const Key('leaderboard-skeleton'),
+      padding: EdgeInsets.zero,
+      child: SkeletonPulse(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(12, 14, 12, 14),
+                child: Row(
+                  children: [
+                    SizedBox(width: 22 + AppSpacing.xs),
+                    SkeletonBox(height: 38, circle: true),
+                    SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SkeletonBox(width: 140, height: 14),
+                          SizedBox(height: AppSpacing.sm),
+                          SkeletonBox(width: 220, height: 6),
+                          SizedBox(height: AppSpacing.xs),
+                          SkeletonBox(width: 110, height: 10),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole screen while the group loads: the hero and a few member rows.
+class _GroupSkeleton extends StatelessWidget {
+  const _GroupSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Colors.white.withValues(alpha: 0.16);
+    return PageScrollView(
+      key: const Key('group-skeleton'),
+      safeTop: false,
+      padding: EdgeInsets.fromLTRB(
+        context.pageGutter,
+        AppSpacing.xl,
+        context.pageGutter,
+        AppSpacing.xxxl,
+      ),
+      children: [
+        HeroCard(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+          child: Column(
+            children: [
+              const GroupBadge(),
+              const SizedBox(height: AppSpacing.md),
+              const _HeroSeriesSkeleton(),
+              const SizedBox(height: AppSpacing.xl),
+              SkeletonPulse(
+                child: SkeletonBox(width: 180, height: 12, color: color),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const _LeaderboardSkeleton(count: 3),
+      ],
     );
   }
 }

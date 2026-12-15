@@ -16,6 +16,7 @@ import '../application/links/links_cubit.dart';
 import '../application/notifications/notifications_cubit.dart';
 import '../application/prayer_requests/prayer_requests_cubits.dart';
 import '../application/testimonies/testimonies_cubits.dart';
+import '../application/notification_settings/time_zone_recorder.dart';
 import '../application/user_activity/last_active_recorder.dart';
 import '../domain/appearance/entities.dart';
 import '../domain/notifications/entities.dart';
@@ -112,6 +113,7 @@ class _AppState extends State<App> {
   );
   StreamSubscription<RemoteMessage>? _openedSub;
   late final LastActiveRecorder _lastActive;
+  late final TimeZoneRecorder _timeZone;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -119,8 +121,12 @@ class _AppState extends State<App> {
     super.initState();
     // Created before authentication resolves so the first session is seen.
     _lastActive = LastActiveRecorder(getIt(), getIt());
+    _timeZone = TimeZoneRecorder(getIt(), getIt(), getIt());
     // onShow: back from the background, not e.g. the notification shade.
-    _lifecycle = AppLifecycleListener(onShow: _lastActive.appShown);
+    _lifecycle = AppLifecycleListener(onShow: () {
+      _lastActive.appShown();
+      _timeZone.appShown();
+    });
     // Every location shown, for bug reports and crash reports.
     _router.routerDelegate.addListener(_recordScreen);
     // Notification tapped while the app was in the background.
@@ -150,6 +156,7 @@ class _AppState extends State<App> {
     _openedSub?.cancel();
     _lifecycle.dispose();
     _lastActive.close();
+    _timeZone.close();
     _router.dispose();
     _auth.close();
     _audio.close();

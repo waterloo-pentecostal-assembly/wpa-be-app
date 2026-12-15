@@ -5,6 +5,66 @@ what changed in the app and the backend changes it relies on (wpa-be-firebase,
 wpa-be-admin). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for how to build
 and release.
 
+## Unreleased
+
+### New
+
+- **Choose when the daily engagement reminder comes.** Profile →
+  Notification Settings → **Remind me at** picks any half hour. Default
+  10:00 AM, as before.
+- **It follows your time zone.** Times are in your phone's time zone, and
+  the app updates it when you travel (for example, 8:00 AM stays 8:00 AM in
+  Halifax).
+- **No reminder once you've engaged.** The reminder is skipped on days you've
+  already done that day's engagement. Catching up on an earlier day doesn't
+  count.
+- **Save and finish later.** Engagements with questions have a **Save and
+  finish later** button under **Mark as complete**: it keeps your answers as
+  a draft and closes the engagement.
+
+### Fixed
+
+- **Swipe back works on engagements.** On iPhone and iPad, swiping from the
+  left edge now goes back from an engagement and from featured content (it
+  did nothing before). It's only blocked while verses are selected (back
+  clears them first) or a photo is uploading.
+- **Leaving an engagement says it saved your answers.** Going back still
+  saves your answers as a draft, and now shows "Draft saved". Leaving
+  without changing anything no longer re-saves the draft.
+- **Groups load without jumping.** The group screen shows placeholders until
+  the series and everyone's progress are in, instead of showing "Progress
+  unavailable" and reshuffling the ranking as each member's progress
+  arrives. My groups on the Community page shows placeholder cards instead
+  of a spinner, and the invites no longer push the groups down after they
+  appear.
+
+### Changed
+
+- New dependency `flutter_timezone` (the device's time zone name).
+- A missing profile photo or thumbnail is no longer logged as an error (it
+  was showing up several times in every bug report).
+
+### Backend changes this relies on
+
+**wpa-be-firebase**
+
+| Change | Dev | Prod |
+|---|---|---|
+| `dailyEngagementReminder` runs every half hour, sends to each user at their time in their time zone and skips users who've done today's engagement (direct to devices, no longer the `daily_engagement_reminder` topic) | Deployed (Dec 14) | Not deployed |
+| Index for it: the collection-group field index on `notification_settings.daily_engagement_reminder` | Deployed (Dec 14) | Not deployed |
+
+Deploy the index first and wait for it to finish building, then the
+function. Older app builds keep working: their users get the 10:00 reminder
+in Toronto time, now also skipped once they've engaged. Prod must have both
+before this build is released, or the reminder time picker does nothing.
+
+**wpa-be-admin**
+
+- CLI "Reset every user's notification settings to all on" now merges: it
+  keeps followed threads, the reminder time and the time zone (it used to
+  erase them), and also turns on the challenge group notifications. No
+  deploy needed (CLI).
+
 ## 4.0.0 (7) - December 10, 2026
 
 Dev build for testers (Android: Firebase App Distribution, iOS: TestFlight

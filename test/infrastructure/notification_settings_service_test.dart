@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wpa_app/application/common/load_status.dart';
 import 'package:wpa_app/application/notification_settings/notification_settings_cubit.dart';
 import 'package:wpa_app/domain/notification_settings/entities.dart';
+import 'package:wpa_app/domain/notification_settings/interfaces.dart';
 import 'package:wpa_app/infrastructure/authentication/user_document.dart';
 import 'package:wpa_app/infrastructure/notification_settings/notification_settings_service.dart';
 
@@ -25,6 +26,13 @@ const settingFields = {
   NotificationSetting.challengeGroupUpdates: 'challenge_group_updates',
   NotificationSetting.challengeGroupReminders: 'challenge_group_reminders',
 };
+
+class _DeviceTimeZone implements IDeviceTimeZone {
+  _DeviceTimeZone(this.zone);
+  final String? zone;
+  @override
+  Future<String?> current() async => zone;
+}
 
 void main() {
   late FakeFirebaseFirestore firestore;
@@ -89,6 +97,105 @@ void main() {
     // Documents from before the challenge group settings.
     expect(settings.challengeGroupNudges, isFalse);
     expect(settings.threadsFollowed, isEmpty);
+  });
+
+  group('daily reminder time', () {
+    test('sign-up defaults to 10:00', () {
+      expect(defaultNotificationSettings()[kDailyReminderTimeField], '10:00');
+    });
+
+    test('reads the stored time', () async {
+      await settingsDoc().set({
+        ...defaultNotificationSettings(),
+        kDailyReminderTimeField: '19:30',
+      });
+
+      expect((await service.getNotificationSettings()).dailyReminderTime,
+          const ReminderTime(19, 30));
+    });
+
+    test('a missing or invalid time reads as 10:00 (older documents)',
+        () async {
+      for (final value in [null, '7:00', '07:15', 730, '24:00']) {
+        await settingsDoc().set({
+          'daily_engagement_reminder': true,
+          if (value != null) kDailyReminderTimeField: value,
+        });
+        expect((await service.getNotificationSettings()).dailyReminderTime,
+            ReminderTime.defaultTime,
+            reason: '$value');
+      }
+    });
+
+    test('setDailyReminderTime saves the device time zone with the time',
+        () async {
+      await settingsDoc().set(defaultNotificationSettings());
+      service = NotificationSettingsService(
+          firestore, sessionWith(), _DeviceTimeZone('America/Halifax'));
+
+      await service.setDailyReminderTime(const ReminderTime(8, 0));
+
+      expect((await settingsDoc().get()).data(), {
+        ...defaultNotificationSettings(),
+        kDailyReminderTimeField: '08:00',
+        kTimeZoneField: 'America/Halifax',
+      });
+      expect((await service.getNotificationSettings()).timeZone,
+          'America/Halifax');
+    });
+
+    test('setDailyReminderTime saves only the time if the zone is unknown',
+        () async {
+      await settingsDoc().set(defaultNotificationSettings());
+      service = NotificationSettingsService(
+          firestore, sessionWith(), _DeviceTimeZone(null));
+
+      await service.setDailyReminderTime(const ReminderTime(8, 0));
+
+      expect((await settingsDoc().get()).data(), {
+        ...defaultNotificationSettings(),
+        kDailyReminderTimeField: '08:00',
+      });
+    });
+
+    test('a document without a time zone reads as null', () async {
+      await settingsDoc().set(defaultNotificationSettings());
+      expect((await service.getNotificationSettings()).timeZone, isNull);
+    });
+
+    test('syncTimeZone saves a new zone', () async {
+      await settingsDoc().set(defaultNotificationSettings());
+
+      await service.syncTimeZone('America/Halifax');
+      expect((await settingsDoc().get()).data()![kTimeZoneField],
+          'America/Halifax');
+
+      await service.syncTimeZone('America/Toronto');
+      expect((await settingsDoc().get()).data()![kTimeZoneField],
+          'America/Toronto');
+    });
+
+    test('syncTimeZone does not create a settings document', () async {
+      await service.syncTimeZone('America/Halifax');
+
+      final docs = await firestore
+          .collection('users')
+          .doc(testUser.id)
+          .collection('notification_settings')
+          .get();
+      expect(docs.docs, isEmpty);
+    });
+
+    test('setDailyReminderTime writes only the time', () async {
+      await settingsDoc().set(defaultNotificationSettings());
+
+      await service.setDailyReminderTime(const ReminderTime(6, 30));
+
+      expect((await settingsDoc().get()).data(), {
+        ...defaultNotificationSettings(),
+        kDailyReminderTimeField: '06:30',
+      });
+    });
   });
 
   group('without a settings document (made outside sign-up)', () {

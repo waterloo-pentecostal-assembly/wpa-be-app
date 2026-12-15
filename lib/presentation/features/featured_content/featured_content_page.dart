@@ -67,16 +67,6 @@ class _Loaded extends StatelessWidget {
 
   final FeaturedContent content;
 
-  void _back(BuildContext context) {
-    // Back first clears a verse selection.
-    final scripture = context.read<ScriptureCubit>();
-    if (scripture.state.selectedVerseIds.isNotEmpty) {
-      scripture.clearSelection();
-      return;
-    }
-    Navigator.of(context).pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final gutter = context.pageGutter;
@@ -125,10 +115,13 @@ class _Loaded extends StatelessWidget {
       listener: (context, state) => state.messageIsError
           ? AppToast.error(context, state.message!)
           : AppToast.info(context, state.message!),
+      // Back first clears a verse selection. Pops are only blocked while
+      // verses are selected, which keeps the iOS edge swipe working.
       child: PopScope(
-        canPop: false,
+        canPop: context
+            .select((ScriptureCubit c) => c.state.selectedVerseIds.isEmpty),
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _back(context);
+          if (!didPop) context.read<ScriptureCubit>().clearSelection();
         },
         child: Scaffold(
           bottomNavigationBar: const VerseActionBar(),
@@ -140,7 +133,7 @@ class _Loaded extends StatelessWidget {
                   title: title,
                   eyebrow: eyebrow,
                   small: true,
-                  onBack: () => _back(context),
+                  onBack: () => Navigator.maybePop(context),
                 ),
                 Expanded(
                   child: PageScrollView(

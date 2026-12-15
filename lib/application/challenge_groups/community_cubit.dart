@@ -155,25 +155,43 @@ class CommunityCubit extends Cubit<CommunityState> {
   void _message(String text, CommunityMessageKind kind) => _safeEmit(state
       .copyWith(message: text, messageKind: kind, messageId: nextEffectId()));
 
+  // Loaded once both lists have answered, so the invites don't push the
+  // groups down after they appear.
+  bool _groupsArrived = false;
+  bool _invitesArrived = false;
+
+  LoadStatus get _loadedStatus =>
+      _groupsArrived && _invitesArrived ? LoadStatus.success : state.status;
+
   Future<void> load() async {
     _safeEmit(state.copyWith(status: LoadStatus.loading));
     await _groupsSub?.cancel();
     await _invitesSub?.cancel();
+    _groupsArrived = false;
+    _invitesArrived = false;
     try {
       _groupsSub = _groups.watchMyGroups().listen(
-            (groups) => _safeEmit(
-                state.copyWith(status: LoadStatus.success, groups: groups)),
-            onError: (Object e, StackTrace stackTrace) =>
-                _safeEmit(state.copyWith(
-              status: LoadStatus.failure,
-              errorMessage: userMessageFor(e, stackTrace: stackTrace),
-            )),
-          );
+        (groups) {
+          _groupsArrived = true;
+          _safeEmit(state.copyWith(status: _loadedStatus, groups: groups));
+        },
+        onError: (Object e, StackTrace stackTrace) => _safeEmit(state.copyWith(
+          status: LoadStatus.failure,
+          errorMessage: userMessageFor(e, stackTrace: stackTrace),
+        )),
+      );
       _invitesSub = _groups.watchMyInvites().listen(
-            (invites) => _safeEmit(state.copyWith(invites: invites)),
-            // Invites are secondary; the groups list still works.
-            onError: reportError,
-          );
+        (invites) {
+          _invitesArrived = true;
+          _safeEmit(state.copyWith(status: _loadedStatus, invites: invites));
+        },
+        // Invites are secondary; the groups list still works.
+        onError: (Object e, StackTrace stackTrace) {
+          reportError(e, stackTrace);
+          _invitesArrived = true;
+          _safeEmit(state.copyWith(status: _loadedStatus));
+        },
+      );
     } catch (e, stackTrace) {
       _safeEmit(state.copyWith(
         status: LoadStatus.failure,
