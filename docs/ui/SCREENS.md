@@ -10,7 +10,7 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 
 ## Contents
 - [How screens are wired](#how-screens-are-wired-read-first)
-- Root: [Splash](#splash) · [Sign in](#sign-in) · [Sign up](#sign-up) · [Password reset](#password-reset) · [Main shell](#main-shell-tabs)
+- Root: [Splash](#splash) · [Sign in](#sign-in-continue-with-email) · [Pending](#pending-not-in-the-app-yet) · [Change email](#change-email) · [Main shell](#main-shell-tabs)
 - Engage branch: [Engage home](#engage-home) · [All Bible series](#all-bible-series) · [Bible series detail](#bible-series-detail) · [Series content detail](#series-content-detail) · [Featured content](#featured-content) · [New prayer request / New testimony form](#new-prayer-request--new-testimony-form-overlay) · [Forum](#forum-thread-list) · [Thread form](#thread-form-overlay) · [Thread detail](#thread-detail)
 - Community branch: [Community](#community) · [Find a group](#find-a-group) · [Prayer requests](#prayer-requests) · [Testimonies](#testimonies) · [Devotionals](#devotionals) · [Devotional](#devotional) · [Create / Edit group and Join with code sheets](#create-group--join-with-code-sheets) · [Challenge group](#challenge-group) · [Invite people](#invite-people)
 - Profile branch: [Profile](#profile) · [Notes & saved verses](#notes--saved-verses) · [Notification settings](#notification-settings) · [Report a problem](#report-a-problem) · [Terms of use](#terms-of-use-external-link-only) · [Notifications tab](#notifications-tab-planned-not-implemented)
@@ -23,7 +23,7 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 ## How screens are wired (read first)
 
 - **Router:** `buildAppRouter()` in `lib/app/router/app_router.dart` builds a `GoRouter`. It starts at `/splash`. Its `redirect` is `RedirectPolicy.redirect()` (`redirect_policy.dart`), and it refreshes on every `AuthenticationCubit` state change.
-  - **Root routes:** `/splash`, `/sign-in`, `/sign-up`, `/password-reset`.
+  - **Root routes:** `/splash`, `/sign-in`, `/pending`, `/change-email`.
   - **Shell:** one `StatefulShellRoute.indexedStack` with three branches: **0 Engage** (`/engage/**`), **1 Profile** (`/profile/**`), **2 Admin** (`/admin/**`).
   - `RouteScreens` lets tests replace each screen with a stub.
   - An unknown location is sent to `/engage` by the router's `onException` handler (the redirect policy still applies).
@@ -66,98 +66,56 @@ Business rules referenced here are described in [`FEATURES.md`](FEATURES.md).
 - **Entry points:** app launch. While `AuthStatus.unknown`, `RedirectPolicy` sends every location here and remembers non-auth locations as *pending*.
 - **Inputs:** none.
 - **State holder(s):** `AuthenticationCubit` (app scope). `AuthenticationState` has:
-  - `status`: `AuthStatus {unknown, authenticated, unauthenticated}`
-  - `user`: `LocalUser?`
+  - `status`: `AuthStatus {unknown, unauthenticated, needsProfile, awaitingApproval, notApproved, authenticated}`
+  - `user`: `LocalUser?` (approved), `pending`: `PendingAccount?` (waiting), `email` (no profile)
   - `errorMessage`, `errorId`
-  - getter `isAdmin`
+  - getters `isAdmin`, `isWaiting`, `signedInEmail`
+  - Driven by `IAuthenticationFacade.accountChanges` (sign-in, finishing a profile, email change, `loadAccount`) and the `ISession`. While `awaitingApproval` it watches `users/{uid}` (`watchAccount`): approval → `authenticated`; profile deleted → `notApproved`.
 - **States → what is shown:** always `Scaffold(body: LoadingState())`.
 - **User actions:** none.
 - **Navigation out:** decided by the router redirect, not the widget:
   - `authenticated` → the pending location if any, otherwise `/engage`. Admin paths go to `/engage` for non-admins.
   - `unauthenticated` → `/sign-in`.
+  - `needsProfile` / `awaitingApproval` / `notApproved` → `/pending` (and `/change-email` is allowed).
 - **Side effects:** none.
 - **Responsive notes:** n/a.
 
-### Sign in
-- **Route:** `/sign-in` (`Routes.signIn`). Root route. `ScreenRegistry.signIn()` → `BlocProvider(SignInCubit)` + `SignInPage`.
-- **Entry points:**
-  - Redirect when unauthenticated: launch, `Logout`, account deletion.
-  - `goToSignIn()` from the sign-up and password-reset success dialogs.
+### Sign in (Continue with email)
+- **Route:** `/sign-in` (`Routes.signIn`). Root route. `ScreenRegistry.signIn()` → `BlocProvider(EmailSignInCubit)` + `SignInPage`. One screen for signing in and signing up: there are no passwords.
+- **Entry points:** redirect when unauthenticated (launch, sign out, account deletion).
 - **Inputs:** none.
-- **State holder(s):** `SignInCubit` (route scope). `SignInState` has:
-  - `emailAddress`, `emailAddressError`, `password`, `passwordError`
-  - `status` (`FormStatus`)
-  - `errorMessage` (`''` = none)
-  - getters `isSubmitting`, `isValid` (no field errors and both fields non-empty)
-- **States → what is shown:**
-  - `isSubmitting` → `Scaffold(LoadingState)`. The whole form is replaced.
-  - otherwise `AuthLayout`: a white scrollable page, content centred with max width 520:
-    - logo (`AppAssets.logo`, height 200, 60 px vertical padding)
-    - `errorMessage` in `context.colors.error` (an empty string leaves a blank line)
-    - a fields card with `Email Address` (email keyboard) and `Password` (obscured). Each field shows its cubit error as `errorText`.
-    - right-aligned `Forgot Password?` (muted style)
-    - full-width gradient button `LOGIN`: `wpaBlue` → `wpaBlue@70%`, `grey.shade400` when disabled
-    - footer `Don't have an account?` + link `Sign Up`
-- **User actions → methods:**
-  - typing → `emailChanged(v)` / `passwordChanged(v)`. Each change is validated, so errors appear as soon as the user types.
-  - `LOGIN` (enabled iff `isValid`) → `submit()`
-  - `Forgot Password?` → `openPasswordReset()`, which pushes `/password-reset`
-  - `Sign Up` → `openSignUp()`, which pushes `/sign-up`
-- **Permissions/visibility:** —
-- **Validation & messages:**
-  - Field errors come from the domain validators: `Invalid email address.` (`kEmailRegex`, on the trimmed value) and `Password must be at least 8 characters.` (`kMinPasswordLength`).
-  - Server errors (shown as `errorMessage`, from `userMessageFor`):
-    - `Invalid Email or Password`
-    - `User disabled`
-    - `User not found`
-    - `User not verified`
-    - `Email not verified. See verification email sent to <email>`
-    - `User details not found`
-    - `You do not have permission to execute this operation`
-    - `An unknown error occurred`
-  - After a failure the cubit also signs out.
-- **Navigation out:** on success the facade updates the `ISession`. `AuthenticationCubit` then emits `authenticated` and the router redirects to the pending location or `/engage`. The widget makes no navigation call. See the [Open issues](#open-issues-summary) note on pending locations after logout.
-- **Side effects:** saves this device's push token if it isn't stored yet (`deviceTokenExists` / `addDeviceToken`).
-- **Responsive notes:** single column with max width 520 (`ContentConstraintBox`) and 30 px side padding.
+- **State holder(s):** `EmailSignInCubit` (route scope). `EmailSignInState` has:
+  - `step` (`EmailSignInStep.email` / `code`)
+  - `email`, `emailError`, `code`
+  - `status` (`FormStatus`), `errorMessage` (`''` = none)
+  - `codeSentAt`, and getters `resendAvailableAt` (+60 s), `canSubmitEmail`, `canSubmitCode` (six digits), `isSubmitting`
+- **States → what is shown:** `AuthLayout` (form card on paper; sage brand panel beside it at ≥ 900 px). The button shows a spinner while submitting, and the form stays on screen.
+  - **Email step:** `Welcome.` / `Sign in or create your account with your email. We'll send you a code, so there's no password to remember.`; field `Email address` (email keyboard, email autofill, Go submits); button `Continue` (enabled once the email is valid); footer `New here? A pastor approves new accounts, usually within a day or two.`
+  - **Code step:** `Check your email` / `Enter the 6-digit code we sent to <email>.`; `AuthCodeField` (digits only, one-time-code autofill, submits by itself at six digits); button `Continue`; footer `Resend code in <n>s` → `Resend code`, `Use a different email`, `Can't find it? Check your spam or junk folder.`
+  - Errors show in a red banner above the fields. Field errors (`Enter a valid email address.`) appear only after leaving the field.
+- **User actions → methods:** `emailChanged`, `submitEmail` (`sendSignInCode`), `codeChanged`, `submitCode` (`verifySignInCode`), `resendCode`, `useDifferentEmail`.
+- **Messages (from the server):** `That code isn't right. <n> tries left.` (the field clears), `This code has expired. Request a new one.`, `Too many codes requested. Try again later.`, `We couldn't send the email. Please try again in a few minutes.`, `This account is disabled. Please contact the church office.`, `Please update the app and try again.` (prod App Check).
+- **Navigation out:** a correct code signs in to Firebase with a custom token. `AuthenticationCubit` follows the account: approved → the pending location or `/engage`; new account or waiting for approval → `/pending`.
+- **Side effects:** saves this device's push token for any signed-in account, approved or not (the approval notification goes to it).
+- **Responsive notes:** card max width 440, page gutter padding.
 
-### Sign up
-- **Route:** `/sign-up` (`Routes.signUp`). Root route, pushed over sign-in. `ScreenRegistry.signUp()` → `BlocProvider(SignUpCubit)` + `SignUpPage`.
-- **Entry points:** Sign in → `Sign Up`.
-- **Inputs:** none.
-- **State holder(s):** `SignUpCubit` (route scope). `SignUpState` has:
-  - `firstName`, `lastName`, `emailAddress`, `password`, each with a `*Error`
-  - `status`, `errorMessage`
-  - getters `isSubmitting`, `isValid` (no errors and all four fields non-empty)
-- **States → what is shown:**
-  - `isSubmitting` → `LoadingState`.
-  - otherwise `AuthLayout`: logo height 100, red `errorMessage`, fields `First Name`, `Last Name`, `Email Address`, `Password` (obscured), and the gradient button `SIGN UP`.
-  - There is no back button or "already have an account" link; the system back gesture pops to sign-in.
-- **User actions → methods:**
-  - typing → `firstNameChanged`, `lastNameChanged`, `emailChanged`, `passwordChanged`
-  - `SIGN UP` (enabled iff `isValid`) → `submit()`
-- **Validation & messages:**
-  - `Name must be at least one letter.` (first and last name, not trimmed)
-  - `Invalid email address.`
-  - `Password must be at least 8 characters.`
-  - Server errors: `A user with this email already exists. Please try signing in`, `You do not have permission to execute this operation`, `An unknown error occurred`.
-- **Navigation out / side effects:** on `FormStatus.success` → dialog **Registration Successful!** / `Once your account is validated, a confirmation email will be sent to <email>` / `OK` → `goToSignIn()`, which replaces the stack. Fixed: it used to push `/sign_in` on top of the dialog and the stack. The new user is not signed in; an admin must verify them.
-- **Responsive notes:** as Sign in.
+### Pending (not in the app yet)
+- **Route:** `/pending` (`Routes.pending`). Root route. `ScreenRegistry.pending()` → `BlocProvider(FinishSignUpCubit)` + `PendingPage`. The router sends every location here while `AuthStatus` is `needsProfile`, `awaitingApproval` or `notApproved`, and remembers app locations (e.g. a notification) for after approval.
+- **State holder(s):** `AuthenticationCubit` (app scope: `status`, `pending` (`PendingAccount`), `email`); `FinishSignUpCubit` (first/last name, errors, `status`, `errorMessage`).
+- **States → what is shown (`AuthLayout`):**
+  - `needsProfile` (a new account): `What's your name?` / `Welcome! This is how people at church will see you in the app.`; fields `First name`, `Last name` (name autofill, words capitalization); button `Continue` → `FinishSignUpCubit.submit` (`completeProfile`: writes `users/{uid}` unapproved + notification settings) → `awaitingApproval`.
+  - `awaitingApproval`: `Almost there, <first name>.` / `Thanks for signing up! Someone from the church team will approve your account, usually within a day or two.`; checklist ✓ `Account created`, ⏳ `Waiting for approval` / `We'll send you a notification, and the app will open by itself.`; no button. The cubit watches `users/{uid}`: approval → authenticated → the app opens.
+  - `notApproved` (the profile was deleted while waiting): `Your sign-up wasn't approved` / `If you think this is a mistake, please contact the church office.`; button `Contact the church office` (mailto `links.helpEmail`, only when set).
+  - Footer on all three: `Signed in as <email>`, `Change email` (waiting only, → `/change-email`), `Sign out`.
 
-### Password reset
-- **Route:** `/password-reset` (`Routes.passwordReset`). Root route, pushed over sign-in. `ScreenRegistry.passwordReset()` → `BlocProvider(PasswordResetCubit)` + `PasswordResetPage`.
-- **Entry points:** Sign in → `Forgot Password?`.
-- **Inputs:** none.
-- **State holder(s):** `PasswordResetCubit` (route scope). `PasswordResetState` has `emailAddress`, `emailAddressError`, `status`, `errorMessage`, and getters `isSubmitting`, `isValid`.
-- **States → what is shown:**
-  - `isSubmitting` → `LoadingState`.
-  - otherwise `AuthLayout`: logo height 100, red error text, the `Email Address` field, and the gradient button `RESET PASSWORD`.
-- **User actions → methods:** typing → `emailChanged`; the button (enabled iff `isValid`) → `submit()`.
-- **Validation & messages:**
-  - `Invalid email address.`
-  - Server errors: `User not found, please verify email and try again`, `An unknown error occurred`.
-  - Other Firebase auth errors are treated as success, as before the refactor.
-- **Navigation out / side effects:** on success → Material dialog **Password Reset Successful!** / `Please follow instructions in email to reset password.` / `OK` → `goToSignIn()`. This used to be an rflutter_alert `Alert` that pushed `/sign_in`.
-- **Responsive notes:** as Sign in.
+### Change email
+- **Route:** `/change-email` (`Routes.changeEmail`). Root route, pushed (`openChangeEmail`) from Profile → `Change Email` or the waiting screen. `ScreenRegistry.changeEmail()` → `BlocProvider(ChangeEmailCubit)` + `ChangeEmailPage`.
+- **State holder(s):** `ChangeEmailCubit` (same shape as `EmailSignInState`; `email` is the new address).
+- **States → what is shown (`AuthLayout`, back button):**
+  - `Change your email` / `You sign in with <current>. We'll send a code to your new email to confirm it.`; field `New email address`; button `Send code` (`sendEmailChangeCode`).
+  - `Check your new email` / `Enter the 6-digit code we sent to <new email>.`; code field; button `Confirm` (`confirmEmailChange`); the same footer as sign-in.
+- **Messages:** `Another account uses this email.`, `That's already your email.`, plus the code messages above.
+- **Navigation out:** success → toast `Your email is now <email>` and back. The function changed the Firebase account's email and `users/{uid}.email`; the app reloads the account (the profile shows the new email).
 
 ### Main shell (tabs)
 - **Route:** the `StatefulShellRoute.indexedStack` in `app_router.dart`, built by `RouteScreens._defaultShell` → `AppShell`. The shell is wrapped in a `BlocBuilder<AuthenticationCubit>` that rebuilds only when `isAdmin` changes. Every Engage, Community, Profile and Admin route renders inside it, so the navigation stays visible on sub-pages.
@@ -255,7 +213,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
   - several: a horizontal **carousel** that snaps card by card. Phones show one card with the next peeking in (28 px); from 640 px of width two cards sit side by side. Every card is as tall as the tallest, with the reference and Save at its foot. Below, a dot per position (the current one a longer sage pill); no dots when every card fits.
 - **Featured verse card** (`FeaturedVerseCard`): a `sagePale` card with a `sageLine` border (no shadow):
   - a large pale `“` in the top-right corner (decorative)
-  - the passage's verses as one text without verse numbers (serif 22, at most 4 lines, ellipsis), in the version the reader resolves (preferred, else the running series', else KJV); two placeholder bars while it loads; nothing if it fails
+  - the passage's verses as one text without verse numbers (serif 22, at most 4 lines, ellipsis), in the version the reader resolves (preferred, else the running series', else NIV); two placeholder bars while it loads; nothing if it fails
   - the note (`bodyMedium`, `inkSoft`, at most 2 lines), if any
 - **Pastor's encouragement card** (`PastorsEncouragementCard`): an `amberPale` card with an `amberLine` border (no shadow):
   - `PastorByline`: the pastor's avatar (photo or initials, `amberLine` ring) beside `PASTOR'S ENCOURAGEMENT` (amber eyebrow) over their name; just the eyebrow when the pastor is unknown
@@ -423,7 +381,7 @@ All routes below are children of `/engage` in branch 0. Each builds its own cubi
 - **Entry points:** a card of the home [Featured section](#featured-section); **Open reading** on a verse saved from featured content (My Notes). Works for items no longer featured.
 - **Inputs:** `featuredId` (path).
 - **State holder(s):** `FeaturedContentDetailCubit` (`FeaturedContentDetailState{status, content: FeaturedContent?, errorMessage}`), and its `ScriptureCubit` (source `FeaturedContentScripture(featuredContentId:)`), provided to the page once the item loads. The reader works exactly as on a series day, except:
-  - the version without a preference is the running series' `scripture_bible_id`, else KJV (`kFallbackBibleId`); the version picker's "Series version" row appears only when a series is running;
+  - the version without a preference is the running series' `scripture_bible_id`, else NIV (`kFallbackBibleId`); the version picker's "Series version" row appears only when a series is running;
   - saved verses are this item's (`featured_content_id`), and new ones are saved to it.
 - **States → what is shown:**
   - loading → `AppHeader('Featured')` + `LoadingState`
@@ -804,7 +762,7 @@ A section of the [Community](#community) tab: reflections written by people in t
   - full name (`titleSmall`)
   - `Logout` (red `bodyMedium` text button)
   - `BIBLE` + divider, then the `My Notes & Saved Verses` row (chevron)
-  - `SETTINGS` + divider, then the `Notification Settings` row (chevron) and the `Appearance` row (`Light, dark, or match your device`) with a `SegmentedTabs` of `System` / `Light` / `Dark`
+  - `SETTINGS` + divider, then the `Notification Settings` row (chevron), the `Change Email` row (`The email you sign in with`, → `/change-email`) and the `Appearance` row (`Light, dark, or match your device`) with a `SegmentedTabs` of `System` / `Light` / `Dark`
   - `OTHER` + divider, then rows: `Privacy Policy`, `Terms of Use`, `Help`, `Report a Problem` (chevron), `Delete my Account` (`Icons.delete` instead of a chevron)
   - `Version <AppInfo.version>` (`bodyMedium`)
   - Change: the Other section is now **always** shown. It used to wait for links to load. A links load error (`LinksState.errorMessage`, fallback copy `An unknown error occured`) is not displayed.
@@ -998,8 +956,6 @@ All dialogs are Material `AlertDialog`s from `design_system/components/app_dialo
 
 | Title | Body | Buttons | Where |
 |---|---|---|---|
-| `Registration Successful!` | `Once your account is validated, a confirmation email will be sent to <email>` | `OK` → `goToSignIn()` | Sign up (`showMessageDialog`) |
-| `Password Reset Successful!` | `Please follow instructions in email to reset password.` | `OK` → `goToSignIn()` | Password reset (`showMessageDialog`) |
 | `Uploading Image in Progress` | `Must wait for image to uplaod before exiting this page` | `OK` | Content detail exit during upload |
 | `No responses found` | `Please fill out responses before completing` | `OK` | Content detail complete |
 | `Response(s) Saved as Draft` | `You can now exit this page and work on it later` | `OK` | Content detail complete (partial answers) |
@@ -1009,7 +965,7 @@ All dialogs are Material `AlertDialog`s from `design_system/components/app_dialo
 Part of [Series content detail](#series-content-detail): the scripture bodies, `features/bible_series/scripture/`, state in `ScriptureCubit` (`application/bible/scripture_cubit.dart`).
 - **State (`ScriptureState`):** `passageIds`; `seriesBibleId` (the series' `scripture_bible_id`); `preferredBibleId` (the user's choice, `null` = series version); getter `bibleId` = preferred ?? series; `versionsStatus` + `versions` (sorted by language, then name); `passages` (passage id → `PassageLoad` in `bibleId`); `selectedVerseIds`; `savedVerses` (the user's `SavedVerse`s of this series day, each with an optional note; one `content_id` query started with the passages); `comparison` (`VerseComparison{bibleId, status, verses}` while the compare sheet is open); toast `message` / `messageIsError` / `messageId`. Getters: `selection` (reading order), `selectionReference` (e.g. `John 3:16-18, 20; Psalms 23:1`), `selectionText`, `savedVerseIds`, `notedVerseIds`, `notesFor(verseId)`, `isSelectionSaved`, `selectionSavedVerses` (what Unsave removes), `noteTarget` (the smallest saved verse of this day containing every selected verse), `defaultCompareBibleId` (another version in the same language, else any other).
 - **Verses:** tap a verse (number or text) → `toggleVerse(verseId)`. Selected verses: dotted blue underline on a light blue background. Saved verses (of this series day, saved in the version being read): amber highlight. Switching versions hides the others until switching back. Verses with a note: `sticky_note_2_outlined` (16, blue) after the verse number; tap → that saved verse's note editor (or, when several saved verses with notes cover the verse, a `Notes` list sheet).
-- **Version picker** (modal sheet, 85 % height): title `Bible version`, search field (`Search versions`, matches name, abbreviation or language), then `Series version` (series' version; checked when no choice is saved) and every version grouped by language (abbreviation, name, description; check on the selected one). Loading → `LoadingState`; failure → `Unable to load Bible versions` + **Retry** (`retryVersions`). Choosing → `selectBible(id | null)`: saved to `users/{uid}.preferred_bible_id` and used in every series; the selection is cleared and the passages reload in the new version. Save failure → error toast `Unable to save your Bible version` (the version still changes for this session).
+- **Version picker** (modal sheet, 85 % height): title `Bible version`, search field (`Search versions`, matches name, abbreviation or language), then `Series version` (series' version; checked when no choice is saved) and every version the Bible proxy allows (NIV, NLT and CSB for now, `ALLOWED_BIBLE_IDS`) grouped by language (abbreviation, name, description; check on the selected one). Loading → `LoadingState`; failure → `Unable to load Bible versions` + **Retry** (`retryVersions`). Choosing → `selectBible(id | null)`: saved to `users/{uid}.preferred_bible_id` and used in every series; the selection is cleared and the passages reload in the new version. Save failure → error toast `Unable to save your Bible version` (the version still changes for this session).
 - **`VerseActionBar`** (bottom bar while verses are selected): selection reference (`titleMedium`) + ✕ (tooltip `Clear selection` → `clearSelection`), then four equal actions:
   - **Note** (`edit_note`) → note editor sheet for `noteTarget` if there is one (its reference and current note), otherwise for the selection: `<reference> (<version>)`, the verses' text in the version being read, from the loaded passages (muted, 4 lines max), multiline field (hint `Write a note`), **Cancel**, **Save** (enabled when not blank) → `saveNote(text)`: sets the note on `noteTarget`, or saves the selection as a new saved verse with the note. When the target already has a note, a delete icon (tooltip `Delete note`) → confirm `Delete note` / `Delete this note? The verses stay saved.` → `setNote(id, null)`. From a verse's note icon the editor works on that saved verse (`setNote`). Toasts `Note saved` / `Note deleted`; errors `Unable to save note` / `Unable to delete note`.
   - **Save** (`bookmark_border`) → `toggleSaveSelection()` saves the selection with no note (toast `Saved <reference>`). When every selected verse is already saved it shows **Unsave** (`bookmark`) and removes the saved verses that include any selected verse (`selectionSavedVerses`, toast `Removed from saved`); if any of them has a note, it first confirms `Remove saved verses` / `Your note on <reference> will be deleted too.`. Errors `Unable to save verses` / `Unable to remove saved verses`. The selection is cleared on success.
@@ -1029,7 +985,7 @@ Sources: `lib/domain/bible_series/entities.dart` (sealed `SeriesContentBody`, `S
 |---|---|---|---|---|
 | `title` | `TitleBody` | `text`* | `TitleBodyView` | centred `headlineSmall` (24/700), 8 px vertical padding |
 | `text` | `TextBody` | `paragraphs`* (list) | `TextBodyView` | each paragraph as `SelectableText` `bodyLarge` (16/400), 8 px vertical padding |
-| `scripture` | `ScriptureBody` | `passage_ids`* | `ScriptureBodyView` | top right: `ReadingSettingsButton` (**Aa** pill → `showReadingSettings`: Size A− / A+ with the size (`Default` / `130%`) and a dot per size, Line spacing `SegmentedTabs` Compact / Default / Relaxed, a John 3:16 KJV sample in the chosen style, **Reset** when not default; changes apply at once through `AppearanceCubit`), then `BibleVersionButton` (`menu_book` icon + current version abbreviation, e.g. `KJV ▾`; `Version ▾` until the list loads; hidden until the version is known) → version picker. Per passage id, the passage loaded by `ScriptureCubit` (`ScriptureState.passages`): while loading, `LoadingState`; if the version doesn't contain the passage (API 404, `PassageLoad.notFound`), `This scripture doesn't exist in this Bible version` with no Retry; on any other failure, "Unable to load scripture" + **Retry** (`retryPassage`); on success, `PassageView` (all sizes below multiplied by the reading text size, and the paragraph line height set by the reading line spacing, via `ReadingStyles`): `BiblePassage.reference` (e.g. `John 3:16-18`) in `titleLarge`, section headings in `titleSmall`, each paragraph as rich text (`bodyLarge`, line height 1.6; poetry indented 16) with verse numbers in `verseNumber` (12/bold). Verses are tappable; see [scripture reader](#scripture-reader). Footer: each distinct API `copyright` of the loaded passages, once (`bodySmall`). |
+| `scripture` | `ScriptureBody` | `passage_ids`* | `ScriptureBodyView` | top right: `ReadingSettingsButton` (**Aa** pill → `showReadingSettings`: Size A− / A+ with the size (`Default` / `130%`) and a dot per size, Line spacing `SegmentedTabs` Compact / Default / Relaxed, a John 3:16 KJV sample in the chosen style, **Reset** when not default; changes apply at once through `AppearanceCubit`), then `BibleVersionButton` (`menu_book` icon + current version abbreviation, e.g. `NIV ▾`; `Version ▾` until the list loads; hidden until the version is known) → version picker. Per passage id, the passage loaded by `ScriptureCubit` (`ScriptureState.passages`): while loading, `LoadingState`; if the version doesn't contain the passage (API 404, `PassageLoad.notFound`), `This scripture doesn't exist in this Bible version` with no Retry; on any other failure, "Unable to load scripture" + **Retry** (`retryPassage`); on success, `PassageView` (all sizes below multiplied by the reading text size, and the paragraph line height set by the reading line spacing, via `ReadingStyles`): `BiblePassage.reference` (e.g. `John 3:16-18`) in `titleLarge`, section headings in `titleSmall`, each paragraph as rich text (`bodyLarge`, line height 1.6; poetry indented 16) with verse numbers in `verseNumber` (12/bold). Verses are tappable; see [scripture reader](#scripture-reader). Footer: each distinct API `copyright` of the loaded passages, once (`bodySmall`). |
 | `question` | `QuestionBody` | `questions`* (list of strings) → `Question{question, location: [bodyIndex, qIndex]}` | `QuestionBodyView` | per question: `<n>.` + question text (input style 14/500). Below it a multiline collapsed field with an underline, hint `Share your thoughts ...`, initial value from `responses.at(bodyIndex, qIndex)`. Typing → `questionChanged(bodyIndex, qIndex, value)`. No length limit. Makes the content "response possible". |
 | `image_input` | `ImageInputBody` | (none) | `ImageInputBodyView` | no image → `Icons.add_a_photo` (50, tooltip `Upload Photo`) + `Upload Photo!`; uploading → `<n>%` from the upload progress stream; uploaded → ✕ (tooltip `Remove photo`) above the preview at 0.8 width (server thumbnail, or the in-memory picked image right after upload, or the full URL). Tap the preview → [photo viewer](#photo-viewer). Pick from the **gallery** (`pickImageFromGallery`, bytes) → `uploadImage`; ✕ → `deleteImage`. Response stored at `responses[bodyIndex]['0']`, type `image`. |
 | `audio` | `AudioBody` | `audio_file_url`*, `title`('') | `AudioBodyView` → `AudioPlayerCard` (`features/audio/`) | The track comes from `ContentDetailCubit.audioTrackFor(bodyIndex, body)`: id `<contentId>/<bodyIndex>`, title = body title (or the content title, or `Audio`), subtitle = content title and series title joined by ` · `, artwork = series image, origin = this content. A grey rounded card: title (`titleMedium`), subtitle (muted), `AudioSeekBar` (buffered progress, elapsed `m:ss`/`h:mm:ss` and remaining `-m:ss`, `--:--` until the duration is known; dragging previews and seeks **on release**), then back 10 s (`Icons.replay_10`), play/pause (64, spinner while loading/buffering), forward 30 s (`Icons.forward_30`), and a speed button (`1x` → `1.25x` → `1.5x` → `2x` → `0.75x`). Until this track is the current one only play is enabled. On failure: error icon + `This audio couldn't be played. Check your connection and try again.` + `Retry`. Actions → `AudioPlayerCubit.toggle/seek/skipBackward/skipForward/cycleSpeed/play`. Playback is app-wide and continues off the page and in the background (lock screen / notification controls). |
@@ -1051,9 +1007,9 @@ Every path is in `Paths`/`Routes` and the typed helpers in `lib/app/router/route
 | Path | Helper | Branch | `ScreenRegistry` → widget | Cubit(s) (route scope) | Params |
 |---|---|---|---|---|---|
 | `/splash` | `Routes.splash` | root | `splash()` → `SplashPage` | — (app `AuthenticationCubit`) | — |
-| `/sign-in` | `Routes.signIn` | root | `signIn()` → `SignInPage` | `SignInCubit` | — |
-| `/sign-up` | `Routes.signUp` | root | `signUp()` → `SignUpPage` | `SignUpCubit` | — |
-| `/password-reset` | `Routes.passwordReset` | root | `passwordReset()` → `PasswordResetPage` | `PasswordResetCubit` | — |
+| `/sign-in` | `Routes.signIn` | root | `signIn()` → `SignInPage` | `EmailSignInCubit` | — |
+| `/pending` | `Routes.pending` | root | `pending()` → `PendingPage` | `FinishSignUpCubit` (+ app `AuthenticationCubit`) | — |
+| `/change-email` | `Routes.changeEmail` | root | `changeEmail()` → `ChangeEmailPage` | `ChangeEmailCubit` | — |
 | `/engage` | `Routes.engage` | 0 Engage | `engageHome()` → `EngageHomePage` | `EngageHomeCubit` | — |
 | `/engage/series` | `Routes.allSeries` | 0 | `allBibleSeries()` → `AllBibleSeriesPage` | `AllBibleSeriesCubit` | — |
 | `/engage/series/:seriesId` | `BibleSeriesRoute(seriesId:)` | 0 | `bibleSeriesDetail(r)` → `BibleSeriesDetailPage` | `BibleSeriesDetailCubit` | path `seriesId` |

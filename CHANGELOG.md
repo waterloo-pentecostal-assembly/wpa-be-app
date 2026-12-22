@@ -9,6 +9,15 @@ and release.
 
 ### New
 
+- **Sign in with a code, no passwords.** One screen, **Continue with email**:
+  enter your email, then the 6-digit code we email you. New people give
+  their name and see an **Almost there** screen explaining that a pastor
+  approves new accounts (usually within a day or two). They get a "You're
+  in!" notification when approved, and the app opens by itself. No more
+  verification links or password reset emails. *Backend: sign-in code
+  functions; see below.*
+- **Change your email** (Profile → Change Email, or from the waiting
+  screen), confirmed with a code sent to the new address.
 - **Choose when the daily engagement reminder comes.** Profile →
   Notification Settings → **Remind me at** picks any half hour. Default
   10:00 AM, as before.
@@ -40,6 +49,16 @@ and release.
 
 ### Changed
 
+- **Sign up and Forgot password are gone** (codes replace both). Accounts
+  created with a code have no password, so they can't sign in on 3.0.1.
+- **People waiting for approval don't get community notifications** (new
+  prayer requests, testimonies, threads) until they're approved.
+- **Admins' sign-up notification names the person** ("Jane Doe signed up").
+- **Bible versions limited to NIV, NLT and CSB.** The version picker only
+  lists these. Someone who chose another version reads each series in its own
+  version again (their choice is kept in case it comes back). Featured
+  content with no series running is read in NIV instead of KJV.
+  *Backend: Bible proxy `ALLOWED_BIBLE_IDS`.*
 - New dependency `flutter_timezone` (the device's time zone name).
 - A missing profile photo or thumbnail is no longer logged as an error (it
   was showing up several times in every bug report).
@@ -58,8 +77,38 @@ function. Older app builds keep working: their users get the 10:00 reminder
 in Toronto time, now also skipped once they've engaged. Prod must have both
 before this build is released, or the reminder time picker does nothing.
 
+**wpa-be-firebase: sign-in**
+
+| Change | Dev | Prod |
+|---|---|---|
+| Functions `sendSignInCode`, `verifySignInCode`, `sendEmailChangeCode`, `confirmEmailChange` (codes hashed in `sign_in_codes`; email via `MAIL_TRANSPORT`: `log` in dev, `gmail-api` as noreply@wpa.church in prod) | Deployed (Dec 22) | Not deployed |
+| `userApproved` (approval push + topic subscriptions), `newDeviceEngagementSub` (no topics before approval), `newUserNotification` (names the person) | Deployed (Dec 22) | Not deployed |
+| TTL policy on `sign_in_codes.expire_at` (`firestore.indexes.json`) | Deployed (Dec 22) | Not deployed |
+| `sendAdminSignInCode`, `verifyAdminSignInCode` (code sign-in for the admin portal and the Bible proxy console; admins only) | Not deployed | Not deployed |
+
+Prod needs noreply@wpa.church first (`docs/noreply-email-setup.md`) and
+`MAIL_TRANSPORT=gmail-api` in `functions-v2/.env.wpa-be-app`; `log` is
+refused in prod. The functions' runtime service account needs **Service
+Account Token Creator** on `mailer@wpa-be-app.iam.gserviceaccount.com`.
+
+**wpa-be-bible-proxy**
+
+- `/debug` console: sign in with a code emailed to admins (password still
+  available for now).
+
+| Change | Status |
+|---|---|
+| `ALLOWED_BIBLE_IDS` (NIV 2011, NLT, CSB): `/v1/bibles` lists only these and any other version gets 404, `/admin/v1` included | Not deployed |
+
+NKJV, NASB and ESV need a higher API.Bible plan; add their IDs to
+`ALLOWED_BIBLE_IDS` once licensed. Older app builds don't use the proxy.
+
 **wpa-be-admin**
 
+- **Sign in with a code** emailed to admins, the same way as the app ("Use a
+  password instead" stays until codes can be emailed in prod).
+- User manager: **Active** now means approved and not deactivated (it
+  meant "clicked the email verification link").
 - CLI "Reset every user's notification settings to all on" now merges: it
   keeps followed threads, the reminder time and the time zone (it used to
   erase them), and also turns on the challenge group notifications. No

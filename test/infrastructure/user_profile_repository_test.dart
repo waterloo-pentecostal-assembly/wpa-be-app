@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:wpa_app/domain/authentication/entities.dart';
+import 'package:wpa_app/domain/authentication/exceptions.dart';
 import 'package:wpa_app/domain/common/media_upload.dart';
 import 'package:wpa_app/domain/user_profile/exceptions.dart';
 import 'package:wpa_app/infrastructure/user_profile/user_profile_repository.dart';
@@ -104,9 +106,16 @@ void main() {
   });
 
   test('refreshCurrentUser delegates to the facade', () async {
-    when(() => facade.getSignedInUser()).thenAnswer((_) async => testUser);
+    when(() => facade.loadAccount())
+        .thenAnswer((_) async => const Approved(testUser));
 
     expect(await repository.refreshCurrentUser(), testUser);
-    verify(() => facade.getSignedInUser()).called(1);
+    verify(() => facade.loadAccount()).called(1);
+  });
+
+  test('refreshCurrentUser throws for an account not approved', () async {
+    when(() => facade.loadAccount()).thenAnswer((_) async => const SignedOut());
+    await expectLater(repository.refreshCurrentUser(),
+        throwsA(isA<AuthenticationException>()));
   });
 }

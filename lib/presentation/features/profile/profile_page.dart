@@ -68,6 +68,13 @@ class ProfilePage extends StatelessWidget {
                         onTap: () =>
                             context.navigator.openNotificationSettings(),
                       ),
+                      SettingsRow(
+                        key: const Key('change-email-row'),
+                        label: 'Change Email',
+                        subtitle: 'The email you sign in with',
+                        leadingIcon: Icons.alternate_email_rounded,
+                        onTap: () => context.navigator.openChangeEmail(),
+                      ),
                       const AppearanceRow(),
                     ],
                   ),

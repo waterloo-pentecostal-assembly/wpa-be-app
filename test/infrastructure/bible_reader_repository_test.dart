@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wpa_app/domain/bible/entities.dart';
+import 'package:wpa_app/domain/bible/interfaces.dart';
 import 'package:wpa_app/infrastructure/bible/bible_reader_repository.dart';
 
 import '_support/fakes.dart';
@@ -54,6 +55,38 @@ void main() {
     test('reads a stored value', () async {
       await user().update({'preferred_bible_id': 'rvr'});
       expect(await repository.getPreferredBibleId(), 'rvr');
+    });
+
+    group('with the offered versions', () {
+      late _Versions versions;
+      setUp(() async {
+        versions = _Versions(['niv', 'nlt']);
+        repository = BibleReaderRepository(firestore, sessionWith(),
+            versions: versions, clock: () => now);
+      });
+
+      test('returns an offered version', () async {
+        await user().update({'preferred_bible_id': 'nlt'});
+        expect(await repository.getPreferredBibleId(), 'nlt');
+      });
+
+      test('ignores a version no longer offered, but keeps it stored',
+          () async {
+        await user().update({'preferred_bible_id': 'kjv'});
+        expect(await repository.getPreferredBibleId(), isNull);
+        expect((await user().get()).data()?['preferred_bible_id'], 'kjv');
+      });
+
+      test('tries the stored version if the versions fail to load', () async {
+        await user().update({'preferred_bible_id': 'kjv'});
+        versions.fail = true;
+        expect(await repository.getPreferredBibleId(), 'kjv');
+      });
+
+      test('needs no versions when nothing is stored', () async {
+        versions.fail = true;
+        expect(await repository.getPreferredBibleId(), isNull);
+      });
     });
   });
 
@@ -225,4 +258,19 @@ void main() {
       expect((await savedVerses().doc(added.id).get()).exists, isFalse);
     });
   });
+}
+
+class _Versions implements IBibleVersionRepository {
+  _Versions(this.ids);
+
+  final List<String> ids;
+  bool fail = false;
+
+  @override
+  Future<List<BibleVersion>> getBibles() async {
+    if (fail) throw Exception('offline');
+    return [
+      for (final id in ids) BibleVersion(id: id, name: id, abbreviation: id)
+    ];
+  }
 }

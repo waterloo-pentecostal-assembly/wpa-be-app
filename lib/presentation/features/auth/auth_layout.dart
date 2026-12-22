@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/components.dart';
@@ -6,9 +7,9 @@ import '../../foundation/layout/window_size.dart';
 /// Width at which the auth screens show the brand panel beside the form.
 const _wideBreakpoint = 900.0;
 
-/// Shared layout of the sign-in, sign-up and password reset screens: a
-/// rounded form card on paper (centred on tablets), with a sage brand panel
-/// beside it on wide windows.
+/// Shared layout of the sign-in, waiting and change-email screens: a rounded
+/// card on paper (centred on tablets), with a sage brand panel beside it on
+/// wide windows.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
@@ -17,6 +18,7 @@ class AuthLayout extends StatelessWidget {
     required this.fields,
     required this.buttonLabel,
     required this.onSubmit,
+    this.busy = false,
     this.beforeButton = const SizedBox(height: AppSpacing.xl),
     this.footer,
     this.title = 'Welcome back.',
@@ -28,10 +30,15 @@ class AuthLayout extends StatelessWidget {
   final double logoHeight;
   final String errorMessage;
   final List<Widget> fields;
-  final String buttonLabel;
+
+  /// `null` shows no button.
+  final String? buttonLabel;
 
   /// `null` disables the button.
   final VoidCallback? onSubmit;
+
+  /// Shows the button's progress spinner (and disables it).
+  final bool busy;
   final Widget beforeButton;
   final Widget? footer;
 
@@ -69,6 +76,7 @@ class AuthLayout extends StatelessWidget {
                     beforeButton: beforeButton,
                     buttonLabel: buttonLabel,
                     onSubmit: onSubmit,
+                    busy: busy,
                     footer: footer,
                   ),
                 ),
@@ -177,6 +185,7 @@ class _AuthCard extends StatelessWidget {
     required this.beforeButton,
     required this.buttonLabel,
     required this.onSubmit,
+    required this.busy,
     required this.footer,
   });
 
@@ -186,12 +195,14 @@ class _AuthCard extends StatelessWidget {
   final String errorMessage;
   final List<Widget> fields;
   final Widget beforeButton;
-  final String buttonLabel;
+  final String? buttonLabel;
   final VoidCallback? onSubmit;
+  final bool busy;
   final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
+    final label = buttonLabel;
     final compact = context.windowSize.isCompact;
     return Container(
       padding: EdgeInsets.all(compact ? 22 : 32),
@@ -225,8 +236,15 @@ class _AuthCard extends StatelessWidget {
             if (i > 0) const SizedBox(height: 14),
             fields[i],
           ],
-          beforeButton,
-          PrimaryButton(label: buttonLabel, onPressed: onSubmit),
+          if (label != null) ...[
+            beforeButton,
+            PrimaryButton(
+              key: const Key('auth-submit'),
+              label: label,
+              busy: busy,
+              onPressed: busy ? null : onSubmit,
+            ),
+          ],
           if (footer != null) ...[
             const SizedBox(height: 20),
             footer!,
@@ -309,52 +327,156 @@ class _BrandPanel extends StatelessWidget {
   }
 }
 
-/// Labelled text field showing the cubit's validation error.
-class AuthTextField extends StatelessWidget {
+/// Labelled text field showing the cubit's validation error once the
+/// person has left the field (not while they're still typing).
+class AuthTextField extends StatefulWidget {
   const AuthTextField({
     super.key,
     required this.hint,
     required this.initialValue,
     required this.error,
     required this.onChanged,
-    this.obscure = false,
     this.keyboardType,
     this.placeholder,
     this.autofillHints,
+    this.textInputAction,
+    this.onSubmitted,
+    this.textCapitalization = TextCapitalization.none,
+    this.autofocus = false,
   });
 
-  /// The field's label ("Email Address").
+  /// The field's label ("Email address").
   final String hint;
   final String initialValue;
   final String error;
   final ValueChanged<String> onChanged;
-  final bool obscure;
   final TextInputType? keyboardType;
 
   /// Light example text inside the empty field.
   final String? placeholder;
   final Iterable<String>? autofillHints;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final TextCapitalization textCapitalization;
+  final bool autofocus;
+
+  @override
+  State<AuthTextField> createState() => _AuthTextFieldState();
+}
+
+class _AuthTextFieldState extends State<AuthTextField> {
+  final _focus = FocusNode();
+  bool _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && !_left) setState(() => _left = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showError = _left && widget.error.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.hint, style: context.text.labelMedium),
+        const SizedBox(height: 6),
+        TextFormField(
+          initialValue: widget.initialValue,
+          focusNode: _focus,
+          style: context.textStyles.input,
+          onChanged: widget.onChanged,
+          onFieldSubmitted: widget.onSubmitted,
+          autocorrect: false,
+          autofocus: widget.autofocus,
+          keyboardType: widget.keyboardType,
+          textInputAction: widget.textInputAction,
+          textCapitalization: widget.textCapitalization,
+          autofillHints: widget.autofillHints,
+          decoration: InputDecoration(
+            hintText: widget.placeholder,
+            errorText: showError ? widget.error : null,
+            errorMaxLines: 3,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The 6-digit code field: digits only, one-time-code autofill, and
+/// [onCompleted] once all six are in. Follows [code], so clearing it in the
+/// cubit (after a wrong code) clears the field.
+class AuthCodeField extends StatefulWidget {
+  const AuthCodeField({
+    super.key,
+    required this.code,
+    required this.onChanged,
+    required this.onCompleted,
+  });
+
+  final String code;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onCompleted;
+
+  @override
+  State<AuthCodeField> createState() => _AuthCodeFieldState();
+}
+
+class _AuthCodeFieldState extends State<AuthCodeField> {
+  late final _controller = TextEditingController(text: widget.code);
+
+  @override
+  void didUpdateWidget(AuthCodeField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.code != _controller.text) _controller.text = widget.code;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(hint, style: context.text.labelMedium),
+        Text('Code', style: context.text.labelMedium),
         const SizedBox(height: 6),
-        TextFormField(
-          initialValue: initialValue,
-          style: context.textStyles.input,
-          onChanged: onChanged,
-          obscureText: obscure,
-          autocorrect: false,
-          keyboardType: keyboardType,
-          autofillHints: autofillHints,
-          decoration: InputDecoration(
-            hintText: placeholder,
-            errorText: error.isEmpty ? null : error,
-            errorMaxLines: 3,
+        TextField(
+          key: const Key('code-field'),
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
+          textAlign: TextAlign.center,
+          style: context.textStyles.input.copyWith(
+            fontSize: 26,
+            letterSpacing: 10,
+            fontWeight: FontWeight.w600,
           ),
+          decoration: const InputDecoration(hintText: '••••••'),
+          onChanged: (value) {
+            widget.onChanged(value);
+            if (value.length == 6) widget.onCompleted();
+          },
+          onSubmitted: (_) => widget.onCompleted(),
         ),
       ],
     );

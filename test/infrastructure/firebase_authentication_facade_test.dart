@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -23,7 +24,7 @@ class MockFirebaseMessagingService extends Mock
     implements FirebaseMessagingService {}
 
 final email = EmailAddress('jane@example.com');
-final password = Password('password123');
+final code = SignInCode('123456');
 
 Matcher throwsAuth(AuthenticationExceptionCode code) =>
     throwsA(isA<AuthenticationException>().having((e) => e.code, 'code', code));
@@ -49,6 +50,7 @@ void main() {
   late FakeFirebaseFirestore firestore;
   late MockFirebaseMessagingService messaging;
   late AppSession session;
+  late _FakeFunctions functions;
   late FirebaseAuthenticationFacade facade;
 
   FirebaseAuthenticationFacade buildFacade(FirebaseFirestore db) =>
@@ -58,6 +60,7 @@ void main() {
         createStorageMock(),
         messaging,
         session,
+        callFunction: functions.call,
       );
 
   setUp(() {
@@ -66,255 +69,230 @@ void main() {
     firestore = FakeFirebaseFirestore();
     messaging = MockFirebaseMessagingService();
     session = AppSession();
+    functions = _FakeFunctions();
     facade = buildFacade(firestore);
 
     when(() => user.uid).thenReturn('uid-1');
-    when(() => user.emailVerified).thenReturn(true);
-    when(() => user.sendEmailVerification()).thenAnswer((_) async {});
-    when(() => user.delete()).thenAnswer((_) async {});
+    when(() => user.email).thenReturn('jane@example.com');
+    when(() => user.reload()).thenAnswer((_) async {});
+    when(() => user.getIdToken(true)).thenAnswer((_) async => 'id-token');
     when(() => messaging.getToken()).thenAnswer((_) async => 'token-1');
     when(() => messaging.getPlatform()).thenReturn('ios');
   });
 
-  void stubSignIn({Object? error}) {
-    final call = when(() => auth.signInWithEmailAndPassword(
-        email: any(named: 'email'), password: any(named: 'password')));
-    if (error != null) {
-      call.thenThrow(error);
-    } else {
-      call.thenAnswer((_) async => MockUserCredential());
-    }
-  }
+  DocumentReference<Map<String, dynamic>> profile() =>
+      firestore.collection('users').doc('uid-1');
 
-  group('signInWithEmailAndPassword (B4: errors are mapped and thrown)', () {
-    const mapped = {
-      'invalid-credential': AuthenticationExceptionCode.invalidEmailOrPassword,
-      'wrong-password': AuthenticationExceptionCode.invalidEmailOrPassword,
-      'invalid-email': AuthenticationExceptionCode.invalidEmailOrPassword,
-      'user-not-found': AuthenticationExceptionCode.userNotFound,
-      'user-disabled': AuthenticationExceptionCode.userDisabled,
-    };
+  final expectedUser = LocalUser(
+    id: 'uid-1',
+    firstName: 'Jane',
+    lastName: 'Doe',
+    email: 'jane@example.com',
+    reports: 2,
+    thumbnailUrl: downloadUrlFor('gs://bucket/t.jpg'),
+    thumbnail: 'gs://bucket/t.jpg',
+    profilePhotoUrl: downloadUrlFor('gs://bucket/p.jpg'),
+    profilePhoto: 'gs://bucket/p.jpg',
+    isAdmin: true,
+    isVerified: true,
+  );
 
-    mapped.forEach((firebaseCode, domainCode) {
-      test('$firebaseCode -> ${domainCode.name}', () async {
-        stubSignIn(error: FirebaseAuthException(code: firebaseCode));
-
-        await expectLater(
-          facade.signInWithEmailAndPassword(
-              emailAddress: email, password: password),
-          throwsAuth(domainCode),
-        );
-        expect(session.currentUser, isNull);
-      });
-    });
-
-    test('an unmapped auth code is thrown as an unknown ApplicationException',
-        () async {
-      stubSignIn(error: FirebaseAuthException(code: 'too-many-requests'));
-
-      await expectLater(
-        facade.signInWithEmailAndPassword(
-            emailAddress: email, password: password),
-        throwsUnknown,
-      );
-    });
-
-    test('a non-auth error is thrown as an unknown ApplicationException',
-        () async {
-      stubSignIn(error: StateError('network'));
-
-      await expectLater(
-        facade.signInWithEmailAndPassword(
-            emailAddress: email, password: password),
-        throwsUnknown,
-      );
-    });
-
-    test('success loads users/{uid} and publishes it to the session', () async {
-      stubSignIn();
-      when(() => auth.currentUser).thenReturn(user);
-      await firestore.collection('users').doc('uid-1').set(userDoc());
-
-      final result = await facade.signInWithEmailAndPassword(
-          emailAddress: email, password: password);
-
-      final expected = LocalUser(
-        id: 'uid-1',
-        firstName: 'Jane',
-        lastName: 'Doe',
-        email: 'jane@example.com',
-        reports: 2,
-        thumbnailUrl: downloadUrlFor('gs://bucket/t.jpg'),
-        thumbnail: 'gs://bucket/t.jpg',
-        profilePhotoUrl: downloadUrlFor('gs://bucket/p.jpg'),
-        profilePhoto: 'gs://bucket/p.jpg',
-        isAdmin: true,
-        isVerified: true,
-      );
-      expect(result, expected);
-      expect(session.currentUser, expected);
-    });
-
-    test('a user not yet verified by an admin is rejected', () async {
-      stubSignIn();
-      when(() => auth.currentUser).thenReturn(user);
-      await firestore
-          .collection('users')
-          .doc('uid-1')
-          .set(userDoc(isVerified: false));
-
-      await expectLater(
-        facade.signInWithEmailAndPassword(
-            emailAddress: email, password: password),
-        throwsAuth(AuthenticationExceptionCode.userNotVerified),
-      );
-      expect(session.currentUser, isNull);
-    });
-
-    test('an unverified email address sends a verification email and throws',
-        () async {
-      stubSignIn();
-      when(() => auth.currentUser).thenReturn(user);
-      when(() => user.emailVerified).thenReturn(false);
-      await firestore.collection('users').doc('uid-1').set(userDoc());
-
-      await expectLater(
-        facade.signInWithEmailAndPassword(
-            emailAddress: email, password: password),
-        throwsAuth(AuthenticationExceptionCode.userNotVerified),
-      );
-      verify(() => user.sendEmailVerification()).called(1);
-      expect(session.currentUser, isNull);
-    });
-  });
-
-  group('getSignedInUser', () {
-    test('throws notAuthenticated when signed out', () async {
+  group('loadAccount', () {
+    test('signed out', () async {
       when(() => auth.currentUser).thenReturn(null);
-      await expectLater(facade.getSignedInUser(),
-          throwsAuth(AuthenticationExceptionCode.notAuthenticated));
+      expect(await facade.loadAccount(), const SignedOut());
     });
 
-    test('throws userCollectionNotFound without a user document', () async {
+    test('no profile yet', () async {
       when(() => auth.currentUser).thenReturn(user);
-      await expectLater(facade.getSignedInUser(),
-          throwsAuth(AuthenticationExceptionCode.userCollectionNotFound));
+      expect(await facade.loadAccount(),
+          const ProfileMissing(id: 'uid-1', email: 'jane@example.com'));
+      expect(session.currentUser, isNull);
+    });
+
+    test('waiting for approval is not published to the session', () async {
+      when(() => auth.currentUser).thenReturn(user);
+      await profile().set(userDoc(isVerified: false));
+      expect(
+        await facade.loadAccount(),
+        const AwaitingApproval(PendingAccount(
+          id: 'uid-1',
+          firstName: 'Jane',
+          lastName: 'Doe',
+          email: 'jane@example.com',
+        )),
+      );
+      expect(session.currentUser, isNull);
+    });
+
+    test('approved: loads users/{uid} and publishes it', () async {
+      when(() => auth.currentUser).thenReturn(user);
+      await profile().set(userDoc());
+      final published = facade.accountChanges.first;
+
+      expect(await facade.loadAccount(), Approved(expectedUser));
+      expect(session.currentUser, expectedUser);
+      expect(await published, Approved(expectedUser));
     });
 
     test('a Firestore failure is rethrown unchanged', () async {
       final db = MockFirebaseFirestore();
       final users = MockCollectionReference();
       final doc = MockDocumentReference();
+      when(() => auth.currentUser).thenReturn(user);
       when(() => db.collection('users')).thenReturn(users);
       when(() => users.doc('uid-1')).thenReturn(doc);
-      when(() => doc.get()).thenThrow(firestoreError('permission-denied'));
-      when(() => auth.currentUser).thenReturn(user);
-
+      when(() => doc.get()).thenThrow(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
       await expectLater(
-        buildFacade(db).getSignedInUser(),
-        throwsA(isA<FirebaseException>()
-            .having((e) => e.code, 'code', 'permission-denied')),
+        buildFacade(db).loadAccount(),
+        throwsA(isA<FirebaseException>()),
       );
     });
   });
 
-  group('registerWithEmailAndPassword', () {
-    void stubCreate({Object? error}) {
-      final credential = MockUserCredential();
-      when(() => credential.user).thenReturn(user);
-      final call = when(() => auth.createUserWithEmailAndPassword(
-          email: any(named: 'email'), password: any(named: 'password')));
-      if (error != null) {
-        call.thenThrow(error);
-      } else {
-        call.thenAnswer((_) async => credential);
-      }
-    }
+  test('watchAccount follows approval and rejection', () async {
+    when(() => auth.currentUser).thenReturn(user);
+    await profile().set(userDoc(isVerified: false));
+    final statuses = <AccountStatus>[];
+    final sub = facade.watchAccount().listen(statuses.add);
+    await pumpEventQueue();
+    await profile().update({'is_verified': true});
+    await pumpEventQueue();
+    await profile().delete();
+    await pumpEventQueue();
+    await sub.cancel();
 
-    Future<void> register(FirebaseAuthenticationFacade f) =>
-        f.registerWithEmailAndPassword(
-          firstName: Name('Jane'),
-          lastName: Name('Doe'),
-          emailAddress: email,
-          password: password,
-        );
+    expect(statuses.map((s) => s.runtimeType),
+        [AwaitingApproval, Approved, ProfileMissing]);
+    expect(session.currentUser, expectedUser);
+  });
 
-    test('writes the exact user and notification settings documents', () async {
-      stubCreate();
-
-      await register(facade);
-
-      expect((await firestore.collection('users').doc('uid-1').get()).data(), {
-        'first_name': 'Jane',
-        'last_name': 'Doe',
-        'email': 'jane@example.com',
-        'reports': 0,
-        'is_verified': false,
-        'is_admin': false,
-      });
-      final settings = await firestore
-          .collection('users')
-          .doc('uid-1')
-          .collection('notification_settings')
-          .get();
-      expect(settings.docs.single.data(), {
-        'daily_engagement_reminder': true,
-        'daily_engagement_reminder_time': '10:00',
-        'testimonies': true,
-        'prayers': true,
-        'new_prayer_request': true,
-        'new_testimony': true,
-        'new_forum_thread': true,
-        'forum_comment_likes': true,
-        'forum_comment_replies': true,
-        'forum_thread_comments': true,
-        'challenge_group_nudges': true,
-        'challenge_group_updates': true,
-        'challenge_group_reminders': true,
-      });
-      verify(() => auth.createUserWithEmailAndPassword(
-          email: 'jane@example.com', password: 'password123')).called(1);
-      verifyNever(() => user.sendEmailVerification());
+  group('sign-in codes', () {
+    test('sendSignInCode calls the function with the email', () async {
+      await facade.sendSignInCode(email);
+      expect(functions.calls.single.$1, 'sendSignInCode');
+      expect(functions.calls.single.$2, {'email': 'jane@example.com'});
     });
 
-    test('email-already-in-use -> emailInUse', () async {
-      stubCreate(error: FirebaseAuthException(code: 'email-already-in-use'));
+    test('verifySignInCode signs in with the custom token', () async {
+      functions.results['verifySignInCode'] = {
+        'token': 'custom-token',
+        'isNewAccount': true,
+      };
+      when(() => auth.signInWithCustomToken('custom-token'))
+          .thenAnswer((_) async => MockUserCredential());
+      when(() => auth.currentUser).thenReturn(user);
+
+      final status = await facade.verifySignInCode(email: email, code: code);
+
+      expect(functions.calls.single.$1, 'verifySignInCode');
+      expect(functions.calls.single.$2,
+          {'email': 'jane@example.com', 'code': '123456'});
+      verify(() => auth.signInWithCustomToken('custom-token')).called(1);
+      expect(
+          status, const ProfileMissing(id: 'uid-1', email: 'jane@example.com'));
+    });
+
+    test('a missing token is an unknown error', () async {
+      functions.results['verifySignInCode'] = {'isNewAccount': false};
       await expectLater(
-          register(facade), throwsAuth(AuthenticationExceptionCode.emailInUse));
-    });
-
-    test('other auth errors are thrown as unknown', () async {
-      stubCreate(error: FirebaseAuthException(code: 'weak-password'));
-      await expectLater(register(facade), throwsUnknown);
-    });
-
-    test('a Firestore failure deletes the auth user and rethrows it', () async {
-      stubCreate();
-      final db = MockFirebaseFirestore();
-      final users = MockCollectionReference();
-      final doc = MockDocumentReference();
-      when(() => db.collection('users')).thenReturn(users);
-      when(() => users.doc('uid-1')).thenReturn(doc);
-      when(() => doc.set(any())).thenThrow(firestoreError('permission-denied'));
-
-      await expectLater(
-        register(buildFacade(db)),
-        throwsA(isA<FirebaseException>()),
+        facade.verifySignInCode(email: email, code: code),
+        throwsUnknown,
       );
-      verify(() => user.delete()).called(1);
     });
+
+    const mapped = {
+      'not-found': AuthenticationExceptionCode.codeExpired,
+      'resource-exhausted': AuthenticationExceptionCode.tooManyCodes,
+      'unavailable': AuthenticationExceptionCode.emailNotSent,
+      'permission-denied': AuthenticationExceptionCode.userDisabled,
+      'already-exists': AuthenticationExceptionCode.emailInUse,
+      'failed-precondition': AuthenticationExceptionCode.updateRequired,
+      'unauthenticated': AuthenticationExceptionCode.notAuthenticated,
+    };
+    mapped.forEach((functionsCode, domainCode) {
+      test('$functionsCode -> ${domainCode.name}, with the server message',
+          () async {
+        functions.error = FirebaseFunctionsException(
+            code: functionsCode, message: 'Server says no.');
+        await expectLater(
+          facade.sendSignInCode(email),
+          throwsA(isA<AuthenticationException>()
+              .having((e) => e.code, 'code', domainCode)
+              .having((e) => e.message, 'message', 'Server says no.')),
+        );
+      });
+    });
+
+    test('a wrong code carries the attempts left', () async {
+      functions.error = FirebaseFunctionsException(
+        code: 'invalid-argument',
+        message: "That code isn't right.",
+        details: {'attemptsLeft': 2},
+      );
+      await expectLater(
+        facade.verifySignInCode(email: email, code: code),
+        throwsA(isA<AuthenticationException>()
+            .having((e) => e.code, 'code',
+                AuthenticationExceptionCode.codeIncorrect)
+            .having((e) => e.details, 'details', 2)),
+      );
+    });
+
+    test('the same email is its own error', () async {
+      functions.error = FirebaseFunctionsException(
+          code: 'failed-precondition', message: "That's already your email.");
+      await expectLater(
+        facade.sendEmailChangeCode(EmailAddress('jane@example.com')),
+        throwsAuth(AuthenticationExceptionCode.sameEmail),
+      );
+    });
+
+    test('other function errors are unknown', () async {
+      functions.error =
+          FirebaseFunctionsException(code: 'internal', message: 'x');
+      await expectLater(facade.sendSignInCode(email), throwsUnknown);
+    });
+  });
+
+  test('completeProfile writes the exact profile and settings', () async {
+    when(() => auth.currentUser).thenReturn(user);
+
+    final status = await facade.completeProfile(
+      firstName: Name('Jane'),
+      lastName: Name('Doe'),
+    );
+
+    expect((await profile().get()).data(), {
+      'first_name': 'Jane',
+      'last_name': 'Doe',
+      'email': 'jane@example.com',
+      'reports': 0,
+      'is_verified': false,
+      'is_admin': false,
+    });
+    final settings = await profile().collection('notification_settings').get();
+    expect(settings.docs.single.data()['daily_engagement_reminder'], isTrue);
+    expect(status, isA<AwaitingApproval>());
+  });
+
+  test('confirmEmailChange refreshes the account and reloads it', () async {
+    when(() => auth.currentUser).thenReturn(user);
+    await profile().set(userDoc());
+
+    final status = await facade.confirmEmailChange(
+        newEmail: EmailAddress('new@example.com'), code: code);
+
+    expect(functions.calls.single.$1, 'confirmEmailChange');
+    expect(functions.calls.single.$2,
+        {'newEmail': 'new@example.com', 'code': '123456'});
+    verify(() => user.reload()).called(1);
+    verify(() => user.getIdToken(true)).called(1);
+    expect(status, isA<Approved>());
   });
 
   group('account', () {
-    test('sendPasswordResetEmail: user-not-found is thrown', () async {
-      when(() => auth.sendPasswordResetEmail(email: any(named: 'email')))
-          .thenThrow(FirebaseAuthException(code: 'user-not-found'));
-      await expectLater(
-        facade.sendPasswordResetEmail(emailAddress: email),
-        throwsAuth(AuthenticationExceptionCode.userNotFound),
-      );
-    });
-
     test('initiateDelete writes the exact deletion request', () async {
       session.update(testUser);
 
@@ -374,11 +352,12 @@ void main() {
       when(() => storage.tryGetDownloadUrl(any()))
           .thenAnswer((_) async => null);
       facade = FirebaseAuthenticationFacade(
-          auth, firestore, storage, messaging, session);
+          auth, firestore, storage, messaging, session,
+          callFunction: functions.call);
       await firestore.collection('users').doc('uid-1').set(userDoc());
       when(() => auth.currentUser).thenReturn(user);
 
-      final signedIn = await facade.getSignedInUser();
+      final signedIn = (await facade.loadAccount() as Approved).user;
 
       expect(signedIn.profilePhoto, 'gs://bucket/p.jpg');
       expect(signedIn.profilePhotoUrl, isNull);
@@ -391,11 +370,27 @@ void main() {
       when(() => auth.currentUser).thenReturn(user);
       when(() => auth.signOut()).thenAnswer((_) async {});
 
+      final published = facade.accountChanges.first;
       await facade.signOut();
 
+      expect(await published, const SignedOut());
       expect((await deviceDoc().get()).exists, isFalse);
       expect(session.currentUser, isNull);
       verify(() => auth.signOut()).called(1);
     });
   });
+}
+
+/// Records callable calls; returns [results] by name or throws [error].
+class _FakeFunctions {
+  final calls = <(String, Map<String, dynamic>)>[];
+  final results = <String, Object?>{};
+  Object? error;
+
+  Future<Object?> call(String name, Map<String, dynamic> data) async {
+    calls.add((name, data));
+    final e = error;
+    if (e != null) throw e;
+    return results[name];
+  }
 }

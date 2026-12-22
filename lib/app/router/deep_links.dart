@@ -68,6 +68,9 @@ Uri? locationForNotification(Map<String, dynamic> data) {
       ).uri;
     case 'userSignUp':
       return Routes.userVerification.uri;
+    // "You're in!": the app opens once approved.
+    case 'accountApproved':
+      return Routes.engage.uri;
     case 'newPrayerRequestForApproval':
       return Routes.prayerRequestApproval.uri;
     case 'newTestimonyForApproval':

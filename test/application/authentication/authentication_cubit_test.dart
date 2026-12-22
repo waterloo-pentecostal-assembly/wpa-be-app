@@ -1,6 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wpa_app/application/authentication/authentication_cubit.dart';
+import 'package:wpa_app/domain/authentication/entities.dart';
+import 'package:wpa_app/domain/authentication/value_objects.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -74,9 +76,9 @@ void main() {
     );
 
     blocTest<AuthenticationCubit, AuthenticationState>(
-      'unauthenticated when the facade throws (e.g. not verified)',
+      'unauthenticated when the facade throws (e.g. offline)',
       build: () {
-        facade.failOn('getSignedInUser');
+        facade.failOn('loadAccount');
         return AuthenticationCubit(facade, session);
       },
       act: (c) => c.checkAuthentication(),
@@ -163,5 +165,120 @@ void main() {
       expect(cubit.state.errorId, isNot(first));
       await cubit.close();
     });
+  });
+
+  group('accounts not in the app yet', () {
+    const pending = PendingAccount(
+      id: 'u-2',
+      firstName: 'Sam',
+      lastName: 'Lee',
+      email: 'sam@example.com',
+    );
+
+    blocTest<AuthenticationCubit, AuthenticationState>(
+      'a new account needs a profile',
+      build: () {
+        facade.status =
+            const ProfileMissing(id: 'u-2', email: 'sam@example.com');
+        return AuthenticationCubit(facade, session);
+      },
+      act: (c) => c.checkAuthentication(),
+      expect: () => [
+        const AuthenticationState(
+          status: AuthStatus.needsProfile,
+          email: 'sam@example.com',
+        ),
+      ],
+      verify: (c) {
+        expect(c.state.isWaiting, isTrue);
+        expect(c.state.signedInEmail, 'sam@example.com');
+        expect(facade.calls, isNot(contains('watchAccount')));
+      },
+    );
+
+    blocTest<AuthenticationCubit, AuthenticationState>(
+      'waiting for approval watches the profile and lets them in once '
+      'approved',
+      build: () {
+        facade.status = const AwaitingApproval(pending);
+        return AuthenticationCubit(facade, session);
+      },
+      act: (c) async {
+        await c.checkAuthentication();
+        facade.watch(Approved(user));
+        await pumpEventQueue();
+      },
+      expect: () => [
+        const AuthenticationState(
+          status: AuthStatus.awaitingApproval,
+          pending: pending,
+        ),
+        AuthenticationState(status: AuthStatus.authenticated, user: user),
+      ],
+      verify: (c) {
+        expect(facade.calls, contains('watchAccount'));
+        expect(session.currentUser, user);
+      },
+    );
+
+    blocTest<AuthenticationCubit, AuthenticationState>(
+      'a profile deleted while waiting means not approved',
+      build: () {
+        facade.status = const AwaitingApproval(pending);
+        return AuthenticationCubit(facade, session);
+      },
+      act: (c) async {
+        await c.checkAuthentication();
+        facade.watch(const ProfileMissing(id: 'u-2', email: 'sam@example.com'));
+        await pumpEventQueue();
+      },
+      skip: 1,
+      expect: () => [
+        const AuthenticationState(
+          status: AuthStatus.notApproved,
+          email: 'sam@example.com',
+        ),
+      ],
+    );
+
+    blocTest<AuthenticationCubit, AuthenticationState>(
+      'finishing the profile (published by the facade) starts the wait',
+      build: () {
+        facade.status =
+            const ProfileMissing(id: 'u-2', email: 'sam@example.com');
+        return AuthenticationCubit(facade, session);
+      },
+      act: (c) async {
+        await c.checkAuthentication();
+        await facade.completeProfile(
+            firstName: Name('Sam'), lastName: Name('Lee'));
+        await pumpEventQueue();
+      },
+      skip: 1,
+      expect: () => [
+        isA<AuthenticationState>()
+            .having((s) => s.status, 'status', AuthStatus.awaitingApproval)
+            .having((s) => s.pending?.firstName, 'firstName', 'Sam'),
+      ],
+    );
+
+    blocTest<AuthenticationCubit, AuthenticationState>(
+      'signing out while waiting goes back to sign-in and stops watching',
+      build: () {
+        facade.status = const AwaitingApproval(pending);
+        return AuthenticationCubit(facade, session);
+      },
+      act: (c) async {
+        await c.checkAuthentication();
+        await c.signOut();
+        // A late snapshot after signing out is ignored.
+        facade.watchController.add(Approved(user));
+        await pumpEventQueue();
+      },
+      skip: 1,
+      expect: () => [
+        const AuthenticationState(status: AuthStatus.unauthenticated),
+      ],
+    );
   });
 }

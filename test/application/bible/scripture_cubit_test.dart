@@ -759,7 +759,7 @@ void main() {
     test('else in the fallback version', () async {
       final cubit = await loadedFeatured();
       expect(cubit.state.seriesBibleId, isNull);
-      expect(cubit.state.bibleId, 'de4e12af7f28f599-02');
+      expect(cubit.state.bibleId, '78a9f6124f344018-01'); // NIV
       expect(cubit.state.passages[_john.id]!.status, LoadStatus.success);
       await cubit.close();
     });

@@ -11,8 +11,11 @@ import '../../presentation/foundation/navigation/app_navigator.dart';
 abstract final class Paths {
   static const splash = '/splash';
   static const signIn = '/sign-in';
-  static const signUp = '/sign-up';
-  static const passwordReset = '/password-reset';
+
+  /// Signed in but not in the app yet: "What's your name?", waiting for
+  /// approval, or not approved.
+  static const pending = '/pending';
+  static const changeEmail = '/change-email';
 
   static const engage = '/engage';
   static const community = '/community';
@@ -20,7 +23,10 @@ abstract final class Paths {
   static const admin = '/admin';
 
   /// Unauthenticated routes.
-  static const auth = {signIn, signUp, passwordReset};
+  static const auth = {signIn};
+
+  /// Routes of an account that isn't in the app yet ([pending]).
+  static const waiting = {pending, changeEmail};
 
   // Children of [engage] (relative).
   static const allSeries = 'series';
@@ -73,8 +79,8 @@ class _Fixed extends AppRoute {
 abstract final class Routes {
   static const splash = _Fixed(Paths.splash);
   static const signIn = _Fixed(Paths.signIn);
-  static const signUp = _Fixed(Paths.signUp);
-  static const passwordReset = _Fixed(Paths.passwordReset);
+  static const pending = _Fixed(Paths.pending);
+  static const changeEmail = _Fixed(Paths.changeEmail);
   static const engage = _Fixed(Paths.engage);
   static const allSeries = _Fixed('${Paths.engage}/${Paths.allSeries}');
   static const community = _Fixed(Paths.community);

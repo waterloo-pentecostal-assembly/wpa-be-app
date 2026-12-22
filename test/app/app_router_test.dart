@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -95,8 +97,8 @@ class _CommunityStubState extends State<_CommunityStub> {
 RouteScreens _stubScreens() => RouteScreens(
       splash: () => _stub('splash'),
       signIn: () => _stub('sign in'),
-      signUp: () => _stub('sign up'),
-      passwordReset: () => _stub('reset'),
+      pending: () => _stub('pending'),
+      changeEmail: () => _stub('change email'),
       engageHome: () => _stub('engage home', links: [
         ('open series', '/engage/series'),
         ('open devotional', '/community/devotionals/D1'),
@@ -134,12 +136,16 @@ void main() {
   late AuthenticationCubit auth;
   late GoRouter router;
   late AudioPlayerCubit audio;
+  late StreamController<AccountStatus> accounts;
 
   // Created inside each test so stream events run in the test's fake-async
   // zone.
   void createApp() {
+    accounts = StreamController<AccountStatus>.broadcast();
+    addTearDown(accounts.close);
     session = AppSession();
     facade = _MockFacade();
+    when(() => facade.accountChanges).thenAnswer((_) => accounts.stream);
     auth = AuthenticationCubit(facade, session);
     router = buildAppRouter(auth: auth, screens: _stubScreens());
     audio = AudioPlayerCubit(FakeAudioPlayer());
@@ -185,7 +191,7 @@ void main() {
 
   testWidgets('splash -> sign in when unauthenticated', (tester) async {
     await pumpApp(tester);
-    when(facade.getSignedInUser).thenThrow(Exception('none'));
+    when(facade.loadAccount).thenThrow(Exception('none'));
     expect(find.text('splash'), findsOneWidget);
     await auth.checkAuthentication();
     await tester.pumpAndSettle();

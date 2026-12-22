@@ -178,12 +178,13 @@ LocalUser buildUser({
   bool isAdmin = false,
   String? profilePhotoUrl,
   String? profilePhoto,
+  String? email,
 }) =>
     LocalUser(
       id: id,
       firstName: firstName,
       lastName: lastName,
-      email: '$id@example.com',
+      email: email ?? '$id@example.com',
       reports: 0,
       thumbnailUrl: null,
       thumbnail: null,
@@ -378,20 +379,51 @@ class FakeAuthenticationFacade with FakeCalls implements IAuthenticationFacade {
   FakeAuthenticationFacade({this.session, LocalUser? user})
       : user = user ?? buildUser();
 
-  /// When set, sign-in / sign-out / deletion update this session like the
-  /// real facade does.
+  /// When set, an approved sign-in / sign-out / deletion updates this
+  /// session like the real facade does.
   final FakeSession? session;
 
-  /// User returned by sign-in and [getSignedInUser].
+  /// The approved user ([Approved] status).
   LocalUser user;
+
+  /// What [loadAccount] and [verifySignInCode] return; defaults to
+  /// [Approved] with [user].
+  AccountStatus? status;
   bool deviceTokenExistsResult = true;
 
+  /// Makes the next code calls throw.
+  Object? sendCodeError;
+  Object? verifyError;
+  Object? completeProfileError;
+
+  final _changes = StreamController<AccountStatus>.broadcast();
+
+  /// What [watchAccount] emits (push with [watch]).
+  final watchController = StreamController<AccountStatus>.broadcast();
+
   EmailAddress? lastEmail;
-  Password? lastPassword;
+  SignInCode? lastCode;
   Name? lastFirstName;
   Name? lastLastName;
   String? lastDeletedUserId;
   String? lastDeviceTokenUserId;
+
+  AccountStatus get _current => status ?? Approved(user);
+
+  AccountStatus _publish(AccountStatus status) {
+    if (status is Approved) session?.user = status.user;
+    _changes.add(status);
+    return status;
+  }
+
+  /// Emits [status] from [watchAccount].
+  void watch(AccountStatus status) {
+    if (status is Approved) session?.user = status.user;
+    watchController.add(status);
+  }
+
+  @override
+  Stream<AccountStatus> get accountChanges => _changes.stream;
 
   @override
   Future<bool> deviceTokenExists(String userId) async {
@@ -406,57 +438,85 @@ class FakeAuthenticationFacade with FakeCalls implements IAuthenticationFacade {
   }
 
   @override
-  Future<LocalUser> getSignedInUser() async {
-    record('getSignedInUser');
-    session?.user = user;
-    return user;
+  Future<AccountStatus> loadAccount() async {
+    record('loadAccount');
+    return _publish(_current);
   }
 
   @override
-  Future<void> registerWithEmailAndPassword({
+  Stream<AccountStatus> watchAccount() {
+    record('watchAccount');
+    return watchController.stream;
+  }
+
+  @override
+  Future<void> sendSignInCode(EmailAddress email) async {
+    lastEmail = email;
+    record('sendSignInCode');
+    final error = sendCodeError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<AccountStatus> verifySignInCode({
+    required EmailAddress email,
+    required SignInCode code,
+  }) async {
+    lastEmail = email;
+    lastCode = code;
+    record('verifySignInCode');
+    final error = verifyError;
+    if (error != null) throw error;
+    return _publish(_current);
+  }
+
+  @override
+  Future<AccountStatus> completeProfile({
     required Name firstName,
     required Name lastName,
-    required EmailAddress emailAddress,
-    required Password password,
   }) async {
     lastFirstName = firstName;
     lastLastName = lastName;
-    lastEmail = emailAddress;
-    lastPassword = password;
-    record('registerWithEmailAndPassword');
+    record('completeProfile');
+    final error = completeProfileError;
+    if (error != null) throw error;
+    final next = AwaitingApproval(PendingAccount(
+      id: user.id,
+      firstName: firstName.value,
+      lastName: lastName.value,
+      email: user.email,
+    ));
+    status = next;
+    return _publish(next);
   }
 
   @override
-  Future<LocalUser> signInWithEmailAndPassword({
-    required EmailAddress emailAddress,
-    required Password password,
+  Future<void> sendEmailChangeCode(EmailAddress newEmail) async {
+    lastEmail = newEmail;
+    record('sendEmailChangeCode');
+    final error = sendCodeError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<AccountStatus> confirmEmailChange({
+    required EmailAddress newEmail,
+    required SignInCode code,
   }) async {
-    lastEmail = emailAddress;
-    lastPassword = password;
-    record('signInWithEmailAndPassword');
-    session?.user = user;
-    return user;
-  }
-
-  @override
-  Future<void> sendPasswordResetEmail(
-      {required EmailAddress emailAddress}) async {
-    lastEmail = emailAddress;
-    record('sendPasswordResetEmail');
-  }
-
-  @override
-  Future<void> sendAccountVerificationEmail({
-    required EmailAddress emailAddress,
-    required Password password,
-  }) async {
-    record('sendAccountVerificationEmail');
+    lastEmail = newEmail;
+    lastCode = code;
+    record('confirmEmailChange');
+    final error = verifyError;
+    if (error != null) throw error;
+    user = buildUser(id: user.id, email: newEmail.value);
+    return _publish(_current);
   }
 
   @override
   Future<void> signOut() async {
     record('signOut');
     if (session?.currentUser != null) session?.user = null;
+    _changes.add(const SignedOut());
   }
 
   @override

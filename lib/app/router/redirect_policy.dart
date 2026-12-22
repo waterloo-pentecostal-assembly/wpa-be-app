@@ -24,23 +24,33 @@ class RedirectPolicy {
     _lastStatus = status;
     final path = Uri.parse(location).path;
     final isAuthRoute = Paths.auth.contains(path);
+    final isWaitingRoute = Paths.waiting.contains(path);
     final isSplash = path == Paths.splash;
+    final isAppRoute = !isAuthRoute && !isWaitingRoute && !isSplash;
 
     switch (status) {
       case AuthStatus.unknown:
         if (isSplash) return null;
-        if (!isAuthRoute) _pending = location;
+        if (isAppRoute) _pending = location;
         return Paths.splash;
       case AuthStatus.unauthenticated:
         if (signedOut) {
           _pending = null;
-        } else if (!isAuthRoute && !isSplash) {
+        } else if (isAppRoute) {
           _pending = location;
         }
         if (isAuthRoute) return null;
         return Paths.signIn;
+      case AuthStatus.needsProfile:
+      case AuthStatus.awaitingApproval:
+      case AuthStatus.notApproved:
+        // Not in the app yet. A location they opened (e.g. a notification)
+        // is kept for when they're approved.
+        if (isAppRoute) _pending = location;
+        if (isWaitingRoute) return null;
+        return Paths.pending;
       case AuthStatus.authenticated:
-        if (isSplash || isAuthRoute) {
+        if (isSplash || isAuthRoute || path == Paths.pending) {
           final target = _pending ?? Paths.engage;
           _pending = null;
           return _authorised(target, isAdmin);

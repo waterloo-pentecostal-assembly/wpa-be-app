@@ -10,7 +10,7 @@ import 'package:wpa_app/application/admin/admin_queue_cubit.dart';
 import 'package:wpa_app/application/appearance/appearance_cubit.dart';
 import 'package:wpa_app/application/audio_player/audio_player_cubit.dart';
 import 'package:wpa_app/application/authentication/authentication_cubit.dart';
-import 'package:wpa_app/application/authentication/sign_in_cubit.dart';
+import 'package:wpa_app/application/authentication/email_sign_in_cubit.dart';
 import 'package:wpa_app/application/bible/bible_notes_cubit.dart';
 import 'package:wpa_app/application/bible/scripture_cubit.dart';
 import 'package:wpa_app/application/bible_series/all_bible_series_cubit.dart';
@@ -532,12 +532,13 @@ void main() {
           await pumpScreen(
             tester,
             BlocProvider(
-              create: (_) => SignInCubit(_MockFacade()),
+              create: (_) => EmailSignInCubit(_MockFacade()),
               child: const SignInPage(),
             ),
             width: width,
           );
-          expect(find.text('Email Address'), findsOneWidget);
+          expect(find.text('Email address'), findsOneWidget);
+          expect(find.text('Continue'), findsOneWidget);
         });
 
         testWidgets('engage home ($w)', (tester) async {

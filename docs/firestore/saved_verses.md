@@ -1,6 +1,6 @@
 ## Field: `users/{uid}.preferred_bible_id`
 
-*(string, optional)* Bible API id of the version the user chose in the scripture reader or from a saved verse on the profile screen (e.g. `de4e12af7f28f599-02`). All scripture, including saved verses and featured content, is shown in this version. When it is missing, each series is read in its own `scripture_bible_id` (saved verses in the `scripture_bible_id` of the series they were saved from), and featured content (and verses saved from it) in the `scripture_bible_id` of the series running now, else the King James Version (`de4e12af7f28f599-02`). Written with `update()`; choosing "Series version" deletes the field (`FieldValue.delete()`).
+*(string, optional)* Bible API id of the version the user chose in the scripture reader or from a saved verse on the profile screen (e.g. `d6e14a625393b4da-01`). All scripture, including saved verses and featured content, is shown in this version. When it is missing, each series is read in its own `scripture_bible_id` (saved verses in the `scripture_bible_id` of the series they were saved from), and featured content (and verses saved from it) in the `scripture_bible_id` of the series running now, else the New International Version (`78a9f6124f344018-01`). A stored version the Bible proxy no longer allows (not in `GET /v1/bibles`) is ignored, as if missing, but left in place, so it applies again if the version is allowed again. Written with `update()`; choosing "Series version" deletes the field (`FieldValue.delete()`).
 
 ## Sub-collection: `users/{uid}/saved_verses`
 

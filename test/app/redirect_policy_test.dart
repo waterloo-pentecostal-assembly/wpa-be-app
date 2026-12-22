@@ -27,15 +27,53 @@ void main() {
   });
 
   group('unauthenticated', () {
-    test('auth routes are allowed', () {
-      for (final path in ['/sign-in', '/sign-up', '/password-reset']) {
-        expect(redirect(AuthStatus.unauthenticated, path), isNull);
-      }
+    test('sign-in is allowed', () {
+      expect(redirect(AuthStatus.unauthenticated, '/sign-in'), isNull);
     });
 
     test('everything else goes to sign-in', () {
       expect(redirect(AuthStatus.unauthenticated, '/splash'), '/sign-in');
       expect(redirect(AuthStatus.unauthenticated, '/profile'), '/sign-in');
+      expect(redirect(AuthStatus.unauthenticated, '/pending'), '/sign-in');
+      expect(redirect(AuthStatus.unauthenticated, '/change-email'), '/sign-in');
+    });
+  });
+
+  group('signed in, not in the app yet', () {
+    const waiting = [
+      AuthStatus.needsProfile,
+      AuthStatus.awaitingApproval,
+      AuthStatus.notApproved,
+    ];
+
+    test('the pending screen and change email are allowed', () {
+      for (final status in waiting) {
+        expect(redirect(status, '/pending'), isNull);
+        expect(redirect(status, '/change-email'), isNull);
+      }
+    });
+
+    test('everything else goes to the pending screen', () {
+      for (final status in waiting) {
+        expect(redirect(status, '/sign-in'), '/pending');
+        expect(redirect(status, '/splash'), '/pending');
+        expect(redirect(status, '/engage'), '/pending');
+        expect(redirect(status, '/admin'), '/pending');
+      }
+    });
+
+    test('approval opens the app, or the link they opened while waiting', () {
+      expect(redirect(AuthStatus.awaitingApproval, '/pending'), isNull);
+      expect(redirect(AuthStatus.authenticated, '/pending'), '/engage');
+
+      redirect(AuthStatus.awaitingApproval, '/community/groups/g1');
+      expect(redirect(AuthStatus.authenticated, '/pending'),
+          '/community/groups/g1');
+    });
+
+    test('signing out from the pending screen goes to sign-in', () {
+      redirect(AuthStatus.awaitingApproval, '/pending');
+      expect(redirect(AuthStatus.unauthenticated, '/pending'), '/sign-in');
     });
   });
 

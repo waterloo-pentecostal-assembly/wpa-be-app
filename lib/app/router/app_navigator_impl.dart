@@ -15,13 +15,7 @@ class GoRouterAppNavigator implements AppNavigator {
   void _push(AppRoute route) => _router.push(route.location);
 
   @override
-  void openSignUp() => _router.push(Routes.signUp.location);
-
-  @override
-  void openPasswordReset() => _router.push(Routes.passwordReset.location);
-
-  @override
-  void goToSignIn() => _router.go(Routes.signIn.location);
+  void openChangeEmail() => _router.push(Routes.changeEmail.location);
 
   @override
   void openAllBibleSeries() => _push(Routes.allSeries);

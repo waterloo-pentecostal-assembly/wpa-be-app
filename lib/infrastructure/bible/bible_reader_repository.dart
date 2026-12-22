@@ -9,18 +9,22 @@ import '../common/firestore_page_cursor.dart';
 import 'saved_verse_documents.dart';
 
 /// [IBibleReaderRepository] on Firestore:
-/// - the preferred version is `users/{uid}.preferred_bible_id`;
+/// - the preferred version is `users/{uid}.preferred_bible_id`, used only
+///   while [IBibleVersionRepository] still offers it;
 /// - saved verses (each with an optional note) are documents of
 ///   `users/{uid}/saved_verses`.
 class BibleReaderRepository implements IBibleReaderRepository {
   BibleReaderRepository(
     this._firestore,
     this._session, {
+    IBibleVersionRepository? versions,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  })  : _versions = versions,
+        _clock = clock ?? DateTime.now;
 
   final FirebaseFirestore _firestore;
   final ISession _session;
+  final IBibleVersionRepository? _versions;
   final DateTime Function() _clock;
 
   /// User id -> preferred Bible id, once read or written.
@@ -32,8 +36,24 @@ class BibleReaderRepository implements IBibleReaderRepository {
   CollectionReference<Map<String, dynamic>> _savedVerses() =>
       _user(_session.requireUser().id).collection('saved_verses');
 
+  /// `null` too when the stored version is no longer offered (the Bible
+  /// proxy restricts the versions), so the reader falls back to the series'
+  /// version. The stored choice is kept: it applies again if the version
+  /// comes back. If the versions can't be loaded, the stored one is tried.
   @override
   Future<String?> getPreferredBibleId() async {
+    final id = await _storedPreferredBibleId();
+    final versions = _versions;
+    if (id == null || versions == null) return id;
+    try {
+      final offered = await versions.getBibles();
+      return offered.any((v) => v.id == id) ? id : null;
+    } catch (_) {
+      return id; // the reader reports the version list failing
+    }
+  }
+
+  Future<String?> _storedPreferredBibleId() async {
     final userId = _session.requireUser().id;
     if (_preferred.containsKey(userId)) return _preferred[userId];
     final doc = await _user(userId).get();

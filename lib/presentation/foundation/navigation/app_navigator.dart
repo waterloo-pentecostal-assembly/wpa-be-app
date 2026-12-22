@@ -33,9 +33,8 @@ enum PostsTab {
 /// route paths or the routing package. Back navigation uses
 /// `Navigator.maybePop(context)`.
 abstract class AppNavigator {
-  void openSignUp();
-  void openPasswordReset();
-  void goToSignIn();
+  /// Change email (signed in, or waiting for approval).
+  void openChangeEmail();
 
   void openAllBibleSeries();
   void openBibleSeries(String seriesId);

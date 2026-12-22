@@ -135,6 +135,10 @@ void configureDependencies(
         getIt(),
         getIt(),
         getIt<AppSession>(),
+        callFunction: (name, data) async => (await getIt<FirebaseFunctions>()
+                .httpsCallable(name)
+                .call<Object?>(data))
+            .data,
       ),
     )
     ..registerLazySingleton<IBibleSeriesRepository>(
@@ -151,7 +155,7 @@ void configureDependencies(
     ..registerLazySingleton<IBibleVersionRepository>(
         () => getIt<BibleApiRepository>())
     ..registerLazySingleton<IBibleReaderRepository>(
-        () => BibleReaderRepository(getIt(), getIt()))
+        () => BibleReaderRepository(getIt(), getIt(), versions: getIt()))
     ..registerLazySingleton<ICompletionsRepository>(
         () => CompletionsRepository(getIt(), getIt(), getIt()))
     ..registerLazySingleton<IAchievementsRepository>(

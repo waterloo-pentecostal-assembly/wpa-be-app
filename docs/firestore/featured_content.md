@@ -15,7 +15,7 @@ Several items can be featured at once. The home screen shows them in the "A mome
 | `end_date` *(timestamp)* | Last moment it is featured (e.g. `23:59:59` of the last day). **Required**: content without it is never featured |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | Admin bookkeeping; not read by the app |
 
-The passage text is **not stored**: the app reads it from the Bible API proxy, in the user's `preferred_bible_id`, else in the `scripture_bible_id` of the series running now, else in the King James Version (`de4e12af7f28f599-02`, `kFallbackBibleId`).
+The passage text is **not stored**: the app reads it from the Bible API proxy, in the user's `preferred_bible_id`, else in the `scripture_bible_id` of the series running now, else in the New International Version (`78a9f6124f344018-01`, `kFallbackBibleId`). Until December 2026 the fallback was the King James Version, which the Bible proxy no longer serves.
 
 ### Featured verse (`type: 'verse'`)
 

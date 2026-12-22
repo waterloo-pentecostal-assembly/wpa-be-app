@@ -2,9 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/admin/admin_queue_cubit.dart';
-import '../../application/authentication/password_reset_cubit.dart';
-import '../../application/authentication/sign_in_cubit.dart';
-import '../../application/authentication/sign_up_cubit.dart';
+import '../../application/authentication/change_email_cubit.dart';
+import '../../application/authentication/email_sign_in_cubit.dart';
+import '../../application/authentication/finish_sign_up_cubit.dart';
 import '../../application/bible/bible_notes_cubit.dart';
 import '../../application/bible/scripture_cubit.dart';
 import '../../application/bible_series/all_bible_series_cubit.dart';
@@ -33,9 +33,9 @@ import '../../domain/prayer_requests/entities.dart';
 import '../../domain/testimonies/entities.dart';
 import '../../presentation/features/admin/admin_home_page.dart';
 import '../../presentation/features/admin/admin_queue_page.dart';
-import '../../presentation/features/auth/password_reset_page.dart';
+import '../../presentation/features/auth/change_email_page.dart';
+import '../../presentation/features/auth/pending_page.dart';
 import '../../presentation/features/auth/sign_in_page.dart';
-import '../../presentation/features/auth/sign_up_page.dart';
 import '../../presentation/features/auth/splash_page.dart';
 import '../../presentation/features/bible_notes/bible_notes_page.dart';
 import '../../presentation/features/bible_series/all_bible_series_page.dart';
@@ -71,18 +71,18 @@ abstract final class ScreenRegistry {
   static Widget splash() => const SplashPage();
 
   static Widget signIn() => BlocProvider(
-        create: (_) => SignInCubit(getIt()),
+        create: (_) => EmailSignInCubit(getIt()),
         child: const SignInPage(),
       );
 
-  static Widget signUp() => BlocProvider(
-        create: (_) => SignUpCubit(getIt()),
-        child: const SignUpPage(),
+  static Widget pending() => BlocProvider(
+        create: (_) => FinishSignUpCubit(getIt()),
+        child: const PendingPage(),
       );
 
-  static Widget passwordReset() => BlocProvider(
-        create: (_) => PasswordResetCubit(getIt()),
-        child: const PasswordResetPage(),
+  static Widget changeEmail() => BlocProvider(
+        create: (_) => ChangeEmailCubit(getIt()),
+        child: const ChangeEmailPage(),
       );
 
   // ---- engage ------------------------------------------------------------

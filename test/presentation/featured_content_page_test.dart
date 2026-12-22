@@ -54,9 +54,9 @@ void main() {
             bibleVersionRepository: FakeBibleVersionRepository()
               ..versions = const [
                 BibleVersion(
-                  id: 'de4e12af7f28f599-02',
-                  name: 'King James Version',
-                  abbreviation: 'KJV',
+                  id: '78a9f6124f344018-01',
+                  name: 'New International Version 2011',
+                  abbreviation: 'NIV',
                 ),
               ],
             bibleReaderRepository: reader,
@@ -82,7 +82,7 @@ void main() {
       expect(find.text('Featured verse'), findsOneWidget);
       expect(find.text('John 3:16-17'), findsOneWidget);
       expect(find.textContaining('sent not his Son'), findsOneWidget);
-      expect(find.text('KJV'), findsOneWidget); // fallback: no series running
+      expect(find.text('NIV'), findsOneWidget); // fallback: no series running
       expect(find.text('NOTE'), findsOneWidget);
       expect(
         find.text('For God so loved the world: the heart of the gospel.'),

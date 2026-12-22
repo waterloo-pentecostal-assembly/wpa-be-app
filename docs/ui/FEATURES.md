@@ -20,9 +20,9 @@ Business-rule constants now live in their domain feature, in `lib/domain/<featur
 | `kPrayerRequestPerUserLimit` | `10` | `domain/prayer_requests/rules.dart` | `PrayerRequestsRepository.canAddPrayerRequest()` (counts the user's **approved** requests) | **[KEPT] Not enforced.** No cubit calls `canAddPrayerRequest()`. |
 | `kTestimoniesPerUserLimit` | `10` | `domain/testimonies/rules.dart` | `TestimoniesRepository.canAddTestimony()` | **[KEPT] Not enforced.** Never called. |
 | `kPrayerRequestsReportsLimit` / `kTestimoniesReportsLimit` | `2` | `domain/*/rules.dart` | — | Unused. A single report already sets `is_approved=false`. |
-| `kEmailRegex` | `^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_\`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+` | `domain/authentication/rules.dart` | `validateEmailAddress` → `EmailAddress` (input trimmed) | Message: `Invalid email address.` |
-| `kMinPasswordLength` | `8` | `domain/authentication/rules.dart` | `validatePassword` → `Password` (input trimmed) | Message: `Password must be at least 8 characters.` |
-| `kPasswordRegex` | `^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$` | `domain/authentication/rules.dart` | — | Unused (documented as "not enforced"). |
+| `kEmailRegex` | `local@domain.tld` (see `domain/authentication/rules.dart`; the domain may have subdomains and hyphens, the TLD 2+ letters) | `domain/authentication/rules.dart` | `validateEmailAddress` → `EmailAddress` (input trimmed) | Message: `Enter a valid email address.` |
+| `kSignInCodeLength` | `6` | `domain/authentication/rules.dart` | `validateSignInCode` → `SignInCode` (spaces removed) | Message: `Enter the 6-digit code.` The server enforces the rest (10-minute expiry, 5 tries, 5 codes an hour). |
+| `kResendCodeDelay` | `Duration(seconds: 60)` | `domain/authentication/rules.dart` | `EmailSignInCubit.resendCode`, `ChangeEmailCubit.resendCode`, `ResendCodeButton` | "Resend code in <n>s" until then. |
 | `kForumEditWindow` | `Duration(minutes: 15)` | `domain/forum/policies.dart` | `canEditThread`, `canEditComment` | Strict: `now - created_at` must be under 15 whole minutes. |
 | `kWpaGiveUrl` | `https://www.canadahelps.org/en/dne/15479` | `app/constants.dart` | `GiveCard` on Engage home (passed as `EngageHomePage.fallbackGiveUrl` by `ScreenRegistry.engageHome`) | Fallback giving page, used only when the `links` doc has no usable `give_link`. |
 | `kHelpEmailSubject` | `WPA_BE_APP_Help_Request` | `presentation/features/profile/profile_page.dart` | Profile → Help (mailto subject) | Moved out of `constants.dart`. |
@@ -62,51 +62,37 @@ Other rules and limits:
 
 ## 1. Authentication
 
+There are no passwords. People sign in, and sign up, with a 6-digit code emailed to them (wpa-be-firebase `auth/signInCode.js`). A correct code returns a Firebase custom token, and the app signs in to Firebase Auth with it as usual, so the rules, functions and Bible proxy are unchanged. New accounts wait for a pastor's approval (`users/{uid}.is_verified`).
+
 **User stories**
-- As a new member I can sign up with first name, last name, email and password. My account then waits for **manual admin verification** before I can sign in.
-- As a member I can sign in with email and password. If I'm not verified yet, I'm told so.
-- As a member I can request a password-reset email.
+- As anyone I enter my email, get a code, and enter it. If I'm new, I give my name and see that a pastor will approve my account, usually within a day or two.
+- While I wait, I can see where things stand, change my email, or sign out. Once approved I get a notification ("You're in!") and the app opens by itself.
+- As a member I can change the email I sign in with (Profile → Change Email), confirmed with a code sent to the new address.
 - As a signed-in member the app remembers my session. On launch, Splash resolves it and the router takes me to the main shell (or to a pending deep link).
 - I can sign out (Profile → Logout) and request account deletion (Profile → Delete my Account).
 
 **Business rules**
-- Validation runs on every keystroke (`emailChanged`, `passwordChanged`, `firstNameChanged`, `lastNameChanged`). The domain value objects are the source of truth:
-  - Email: trimmed, must match `kEmailRegex` → `Invalid email address.`
-  - Password: trimmed, length ≥ `kMinPasswordLength` → `Password must be at least 8 characters.`
-  - First/last name: length > 0, not trimmed → `Name must be at least one letter.`
-- Submit buttons are disabled until every field is filled and error-free (`isValid` on `SignInState`, `SignUpState`, `PasswordResetState`), and while `status == FormStatus.submitting`. `submit()` also guards against both cases.
-- **Sign-up** (`FirebaseAuthenticationFacade.registerWithEmailAndPassword`):
-  - Creates a Firebase Auth user, then writes `users/{uid}` = `{first_name, last_name, email, reports: 0, is_verified: false, is_admin: false}` (`newUserDocument`).
-  - Adds a `users/{uid}/notification_settings/{auto}` doc with all twelve flags set to `true` (`defaultNotificationSettings()`).
-  - No verification email is sent at sign-up. If a Firestore write fails, the Auth user is deleted.
-  - `email-already-in-use` → `A user with this email already exists. Please try signing in`.
-  - On success the page shows **Registration Successful!** and then goes to Sign in.
-- **Sign-in gate** (`getSignedInUser`, also used on app launch by `AuthenticationCubit.checkAuthentication`):
-  1. no Firebase user → `User not authenticated`
-  2. reading `users/{uid}` fails → the mapped Firestore exception is thrown (fix B4)
-  3. `users/{uid}` missing → `User details not found`
-  4. `is_verified == false` → `User not verified`
-  5. Firebase `emailVerified == false` → a verification email is sent, then `Email not verified. See verification email sent to <email>`
-  6. otherwise the user is published to the `ISession` (`AppSession.update`)
-- Auth errors (`_mapSignInError`):
+- **Validation:** email (trimmed, `kEmailRegex`, `Enter a valid email address.`, shown after leaving the field), code (`SignInCode`, six digits), first/last name (trimmed, not empty, `Enter your name.`). Buttons are disabled until valid and show a spinner while submitting.
+- **Codes (server):** `sendSignInCode` always emails a code (an account is created on the first correct code), at most 5 per email per hour. Codes expire in 10 minutes, allow 5 tries and work once. They are stored HMAC-hashed in `sign_in_codes` (server-only, TTL policy). Prod requires App Check. App Store review accounts (`app_config/review_accounts`) sign in with a fixed code and get no email.
+- **Errors** (`FirebaseAuthenticationFacade._mapFunctionError`, with the server's message):
 
-  | Firebase code | Message |
-  |---|---|
-  | `invalid-email`, `wrong-password`, `invalid-credential` | `Invalid Email or Password` |
-  | `user-disabled` | `User disabled` |
-  | `user-not-found` | `User not found` |
-  | anything else | `An unknown error occurred` |
+  | Functions code | `AuthenticationExceptionCode` | Message |
+  |---|---|---|
+  | `invalid-argument` (with `attemptsLeft`) | `codeIncorrect` | `That code isn't right.` + `<n> tries left.` (the field clears) |
+  | `not-found` | `codeExpired` | `This code has expired. Request a new one.` |
+  | `resource-exhausted` | `tooManyCodes` | `Too many codes requested. Try again later.` |
+  | `unavailable` | `emailNotSent` | `We couldn't send the email. Please try again in a few minutes.` |
+  | `permission-denied` | `userDisabled` | `This account is disabled. Please contact the church office.` |
+  | `already-exists` | `emailInUse` | `Another account uses this email.` |
+  | `failed-precondition` | `sameEmail` / `updateRequired` | `That's already your email.` / `Please update the app and try again.` |
 
-  `invalid-credential` is newly mapped; current SDKs return it for a wrong password.
-- On any sign-in error, `SignInCubit` calls `signOut()` and shows the error above the form.
-- **On successful sign-in:**
-  - The device token is saved to `users/{uid}/devices/{fcmToken}` = `{token, created_at: Timestamp.now(), platform}` if it doesn't exist yet. `platform` is `defaultTargetPlatform.name.toLowerCase()`, e.g. `ios` / `android`. Registration is best-effort: without an FCM token (simulator, notifications denied) nothing is written, and a failure never fails the sign-in.
-  - The session change moves `AuthenticationCubit` to `authenticated`, and `RedirectPolicy` sends the user to the remembered location or `/engage`.
-- **Password reset:**
-  - `user-not-found` → `User not found, please verify email and try again`.
-  - Other `FirebaseAuthException`s are treated as success, unchanged from before.
-  - Non-auth errors → `An unknown error occurred`.
-  - Success shows **Password Reset Successful!** and then goes to Sign in.
+  These are expected outcomes, so they aren't reported as errors (`authErrorMessage`).
+- **Account status** (`loadAccount`, on launch and after each step): no Firebase user → `SignedOut`; no `users/{uid}` → `ProfileMissing` (**What's your name?**); `is_verified == false` → `AwaitingApproval` (**Almost there**); otherwise `Approved`, published to the `ISession`. Only approved users get into the app; the others are kept on `/pending`.
+- **New account** (`completeProfile`): writes `users/{uid}` = `{first_name, last_name, email, reports: 0, is_verified: false, is_admin: false}` and a `notification_settings` doc with every flag on (`defaultNotificationSettings()`). Admins get "New sign-up: <name> signed up. Tap to review."
+- **Waiting:** `AuthenticationCubit` watches `users/{uid}`. Approval → the app opens (the remembered location or `/engage`); the profile deleted (an admin rejected the sign-up) → **Your sign-up wasn't approved** with a link to the office's help email.
+- **On sign-in** (any account, approved or not): the device token is saved to `users/{uid}/devices/{fcmToken}` = `{token, created_at, platform}` if missing (best-effort). Its notification topics are held back until approval (`newDeviceEngagementSub`); approval subscribes the user's devices and pushes "You're in!" (`userApproved`, notification type `accountApproved` → `/engage`).
+- **Change email** (`sendEmailChangeCode`, `confirmEmailChange`): the code goes to the new address; the function refuses an address another account uses, then updates the Firebase account (confirmed) and `users/{uid}.email`. The app reloads the account and its ID token.
+- **Older builds** (3.0.1) still sign in with passwords. A correct code marks the account's email confirmed, so people stuck on "Email not verified" there can sign in too. Accounts created with codes have no password and can't use 3.0.1.
 - **Sign-out** (`AuthenticationCubit.signOut`): best-effort delete of `users/{uid}/devices/{token}`, then the session is cleared, Firebase signs out, and the router redirects to Sign in.
   - `RedirectPolicy` forgets the current location on sign-out, so the next sign-in starts on Engage (as before the refactor).
 - **Account deletion** (`AuthenticationCubit.initiateDelete`): writes `account_deletion_requests/{auto}` = `{account_disabled: false, user_data_deleted: false, user_id, request_date: Timestamp.now()}` and clears the session, so the app shows Sign in.
@@ -119,15 +105,17 @@ Other rules and limits:
 
 **Implemented by**
 - Domain: `domain/authentication/`
-  - `entities.dart`: `LocalUser`
-  - `value_objects.dart`: `EmailAddress`, `Password`, `Name`
+  - `entities.dart`: `LocalUser`, `PendingAccount`, `AccountStatus` (`SignedOut`, `ProfileMissing`, `AwaitingApproval`, `Approved`)
+  - `value_objects.dart`: `EmailAddress`, `SignInCode`, `Name`
   - `validators.dart`, `rules.dart`
   - `exceptions.dart`: `AuthenticationException`, `AuthenticationExceptionCode`
   - `interfaces.dart`: `IAuthenticationFacade`
   - `session.dart`: `ISession`, `requireUser()`
-- Application: `AuthenticationCubit` (app-scope; `AuthStatus {unknown, authenticated, unauthenticated}`, `user`, `isAdmin`), `SignInCubit`, `SignUpCubit`, `PasswordResetCubit`, `FormStatus`
-- Infrastructure: `FirebaseAuthenticationFacade`, `user_document.dart` (`parseUser`, `newUserDocument`, `defaultNotificationSettings`), `AppSession`
-- Routing: `RedirectPolicy` (`app/router/redirect_policy.dart`)
+- Application: `AuthenticationCubit` (app-scope; `AuthStatus {unknown, unauthenticated, needsProfile, awaitingApproval, notApproved, authenticated}`), `EmailSignInCubit`, `FinishSignUpCubit`, `ChangeEmailCubit`, `form_messages.dart` (`validationError`, `authErrorMessage`), `FormStatus`
+- Infrastructure: `FirebaseAuthenticationFacade` (callables `sendSignInCode`, `verifySignInCode`, `sendEmailChangeCode`, `confirmEmailChange` via the injected `callFunction`), `user_document.dart` (`parseUser`, `newUserDocument`, `defaultNotificationSettings`), `AppSession`
+- Presentation: `SignInPage`, `PendingPage`, `ChangeEmailPage`, `auth_layout.dart` (`AuthLayout`, `AuthTextField`, `AuthCodeField`), `resend_code_button.dart`
+- Routing: `RedirectPolicy` (`app/router/redirect_policy.dart`): `/pending` and `/change-email` for accounts not in the app yet
+- Backend (wpa-be-firebase): `auth/signInCode.js`, `auth/userApproved.js`, `mail/mailer.js` (`MAIL_TRANSPORT`: `log` in dev, `gmail-api` as noreply@wpa.church in prod)
 
 ---
 
@@ -339,7 +327,7 @@ Testimonies mirror prayer requests and share the same generic cubits, `PostActio
 **Business rules**
 - Data: `featured_content` documents with `type: 'verse'` or `'pastors_encouragement'` (schema, query and the index it needs: `docs/firestore/featured_content.md`). Featured now means `start_date <= now <= end_date`; the most recently started comes first. With none, the home section is hidden (also while loading and on errors).
 - An encouragement's pastor is read from `users/{author_uid}`; without one (or when it can't be read) the encouragement shows without the byline.
-- The passage text comes from the Bible API, in the user's `preferred_bible_id`, else the `scripture_bible_id` of the series running now, else the King James Version (`kFallbackBibleId`, `domain/bible/rules.dart`).
+- The passage text comes from the Bible API, in the user's `preferred_bible_id`, else the `scripture_bible_id` of the series running now, else the New International Version (`kFallbackBibleId`, `domain/bible/rules.dart`).
 - Saved verses of a featured item belong to it (`featured_content_id`, see `docs/firestore/saved_verses.md`): they are highlighted only on that item, never on a series day, and vice versa.
 - A home card's Save saves every verse of the passage as one saved verse, or, when they are all saved, removes the item's saved verses that overlap them (confirming first when one has a note).
 - **Implemented by**: `domain/featured_content/*` (`FeaturedContent`: `FeaturedVerse`, `PastorsEncouragement`), `FeaturedContentRepository`, `FeaturedContentCubit` (home: the items, and a `ScriptureCubit` per item), `FeaturedContentDetailCubit` (screen: one item and its `ScriptureCubit`), `ScriptureCubit` with `FeaturedContentScripture`, `FeaturedContentSection` (carousel) / `FeaturedVerseCard` / `PastorsEncouragementCard` (home) and `FeaturedContentPage` (`/engage/featured/:featuredId`).

@@ -3,19 +3,15 @@ import 'rules.dart';
 
 String validateEmailAddress(String emailAddress) {
   if (RegExp(kEmailRegex).hasMatch(emailAddress)) return emailAddress;
-  throw const ValueObjectException(message: 'Invalid email address.');
+  throw const ValueObjectException(message: 'Enter a valid email address.');
 }
 
-String validatePassword(String password) {
-  if (password.length >= kMinPasswordLength) return password;
-  throw const ValueObjectException(
-    message: 'Password must be at least 8 characters.',
-  );
+String validateSignInCode(String code) {
+  if (RegExp(r'^\d{6}$').hasMatch(code)) return code;
+  throw const ValueObjectException(message: 'Enter the 6-digit code.');
 }
 
 String validateName(String name) {
   if (name.isNotEmpty) return name;
-  throw const ValueObjectException(
-    message: 'Name must be at least one letter.',
-  );
+  throw const ValueObjectException(message: 'Enter your name.');
 }

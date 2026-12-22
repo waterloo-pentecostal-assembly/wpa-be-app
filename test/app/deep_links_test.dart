@@ -76,6 +76,10 @@ void main() {
       }
     });
 
+    test('accountApproved -> Engage (the app opens once approved)', () {
+      expect(location({'notificationType': 'accountApproved'}), '/engage');
+    });
+
     test('userSignUp -> user verification', () {
       expect(
         location({'notificationType': 'userSignUp'}),

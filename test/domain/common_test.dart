@@ -42,10 +42,12 @@ void main() {
       expect(() => EmailAddress('nope'), throwsA(isA<ValueObjectException>()));
     });
 
-    test('password and name', () {
-      expect(() => Password('short'), throwsA(isA<ValueObjectException>()));
-      expect(Password('longenough').value, 'longenough');
-      expect(() => Name(''), throwsA(isA<ValueObjectException>()));
+    test('sign-in code and name', () {
+      expect(SignInCode(' 123 456 ').value, '123456');
+      expect(() => SignInCode('12345'), throwsA(isA<ValueObjectException>()));
+      expect(() => SignInCode('12345a'), throwsA(isA<ValueObjectException>()));
+      expect(Name(' Jane ').value, 'Jane');
+      expect(() => Name('  '), throwsA(isA<ValueObjectException>()));
     });
 
     test('prayer request body is trimmed and limited', () {

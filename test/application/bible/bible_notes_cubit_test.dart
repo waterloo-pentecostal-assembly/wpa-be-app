@@ -319,7 +319,7 @@ void main() {
       final noSeries = build();
       await noSeries.load();
       await noSeries.loadText('f-a');
-      expect(passages.bibleIds.last, 'de4e12af7f28f599-02');
+      expect(passages.bibleIds.last, '78a9f6124f344018-01'); // NIV
       await noSeries.close();
     });
 

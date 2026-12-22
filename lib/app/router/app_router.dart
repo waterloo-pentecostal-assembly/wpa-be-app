@@ -16,8 +16,8 @@ class RouteScreens {
   const RouteScreens({
     this.splash = ScreenRegistry.splash,
     this.signIn = ScreenRegistry.signIn,
-    this.signUp = ScreenRegistry.signUp,
-    this.passwordReset = ScreenRegistry.passwordReset,
+    this.pending = ScreenRegistry.pending,
+    this.changeEmail = ScreenRegistry.changeEmail,
     this.engageHome = ScreenRegistry.engageHome,
     this.allBibleSeries = ScreenRegistry.allBibleSeries,
     this.bibleSeriesDetail = ScreenRegistry.bibleSeriesDetail,
@@ -43,8 +43,8 @@ class RouteScreens {
 
   final Widget Function() splash;
   final Widget Function() signIn;
-  final Widget Function() signUp;
-  final Widget Function() passwordReset;
+  final Widget Function() pending;
+  final Widget Function() changeEmail;
   final Widget Function() engageHome;
   final Widget Function() allBibleSeries;
   final Widget Function(BibleSeriesRoute) bibleSeriesDetail;
@@ -114,8 +114,8 @@ GoRouter buildAppRouter({
     routes: [
       leaf(Paths.splash, (_) => screens.splash()),
       leaf(Paths.signIn, (_) => screens.signIn()),
-      leaf(Paths.signUp, (_) => screens.signUp()),
-      leaf(Paths.passwordReset, (_) => screens.passwordReset()),
+      leaf(Paths.pending, (_) => screens.pending()),
+      leaf(Paths.changeEmail, (_) => screens.changeEmail()),
       StatefulShellRoute.indexedStack(
         builder: (context, _, shell) =>
             BlocBuilder<AuthenticationCubit, AuthenticationState>(

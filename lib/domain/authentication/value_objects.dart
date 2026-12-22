@@ -11,18 +11,19 @@ class EmailAddress extends ValueObject<String> {
   final String value;
 }
 
-class Password extends ValueObject<String> {
-  factory Password(String password) =>
-      Password._(validatePassword(password.trim()));
+/// The 6-digit code emailed to sign in or confirm a new email address.
+class SignInCode extends ValueObject<String> {
+  factory SignInCode(String code) =>
+      SignInCode._(validateSignInCode(code.replaceAll(RegExp(r'\s'), '')));
 
-  const Password._(this.value);
+  const SignInCode._(this.value);
 
   @override
   final String value;
 }
 
 class Name extends ValueObject<String> {
-  factory Name(String name) => Name._(validateName(name));
+  factory Name(String name) => Name._(validateName(name.trim()));
 
   const Name._(this.value);
 
