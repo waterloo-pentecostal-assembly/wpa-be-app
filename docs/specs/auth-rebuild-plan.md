@@ -9,8 +9,7 @@ this file as phases land.
 ## Resume here (state on December 22, 2026)
 
 **Code:** committed on a `sign-in-codes` branch in wpa-be-app,
-wpa-be-firebase, wpa-be-admin-2 and wpa-be-bible-proxy (not merged into
-`dev`, not pushed). wpa-be-app's commit also contains the Bible version
+wpa-be-firebase, wpa-be-admin-2 and wpa-be-bible-proxy (pushed to GitHub, not merged into `dev`). wpa-be-app's commit also contains the Bible version
 changes (NIV fallback, ignoring a preferred version the proxy no longer
 allows).
 
